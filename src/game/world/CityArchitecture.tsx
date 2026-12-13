@@ -11,6 +11,13 @@ export const CACHE_CITY_BUILDING_COUNT = 220; // 24 CITY_TOWERS + 196 DenseCityD
 export const CAPITAL_BUILDING_COUNT = 140;    // 24 settlementBuildings + 116 DenseCityDistrict
 export const SATELLITE_BUILDING_COUNT = 50;   // 14 settlementBuildings + 36 DenseCityDistrict
 
+export const CACHE_CITY_OUTER_R = 185;
+export const CACHE_CITY_WILDS_MIN_R = 232;
+export const CAPITAL_OUTER_R = 155;
+export const CAPITAL_WILDS_MIN_R = 198;
+export const SATELLITE_OUTER_R = 74;
+export const SATELLITE_WILDS_MIN_R = 108;
+
 export function permittedCityNpcs(buildingCount: number): number {
   return Math.floor(buildingCount * CITY_NPC_PER_BUILDING);
 }
@@ -278,12 +285,39 @@ export function DenseCityDistrict({
     () => makeCurvedBasicMaterial({ color: '#ffffff', vertexColors: true }),
     [],
   );
+  const ringRoadMat = useMemo(
+    () => patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#111630' })),
+    [],
+  );
+  const ringBorderMat = useMemo(
+    () => makeCurvedBasicMaterial({ color: accent }),
+    [accent],
+  );
+  const ringInnerMat = useMemo(
+    () => makeCurvedBasicMaterial({ color: secondary, transparent: true, opacity: 0.72 }),
+    [secondary],
+  );
+
+  const ringInner = maxR + 3;
+  const ringOuter = maxR + (style === 'satellite' ? 8 : 10);
+
+  const boundaryPylons = useMemo(() => {
+    const out: { x: number; z: number }[] = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + 0.19;
+      const dx = Math.cos(a) * ringOuter;
+      const dz = Math.sin(a) * ringOuter;
+      if (Math.abs(dx) < clearCorridorHalfW || Math.abs(dz) < clearCorridorHalfW) continue;
+      out.push({ x: centerX + dx, z: centerZ + dz });
+    }
+    return out;
+  }, [centerX, centerZ, ringOuter, clearCorridorHalfW]);
 
   const placements = useMemo(() => {
     const out: PlacedBuilding[] = [];
     const palette = [accent, secondary, '#ffc95c', '#4dffa0'];
-    const minSpacing = style === 'satellite' ? 6.4 : 10.2;
-    const maxAttempts = count * 18;
+    const minSpacing = style === 'satellite' ? 5.8 : 9.2;
+    const maxAttempts = count * 24;
 
     for (let i = 0; i < maxAttempts && out.length < count; i++) {
       const r1 = hash(seed, i, 1);
@@ -407,6 +441,22 @@ export function DenseCityDistrict({
 
   return (
     <group>
+      {/* Crisp City-Limit Perimeter Ring-Road & Illuminated Boundary Line before Open Buffer Zone */}
+      <mesh position={[centerX, 0.028, centerZ]} rotation={[-Math.PI / 2, 0, 0]} material={ringRoadMat} frustumCulled={false}>
+        <ringGeometry args={[ringInner, ringOuter, 64]} />
+      </mesh>
+      <mesh position={[centerX, 0.048, centerZ]} rotation={[-Math.PI / 2, 0, 0]} material={ringBorderMat} frustumCulled={false}>
+        <ringGeometry args={[ringOuter - 0.65, ringOuter + 0.45, 64]} />
+      </mesh>
+      <mesh position={[centerX, 0.045, centerZ]} rotation={[-Math.PI / 2, 0, 0]} material={ringInnerMat} frustumCulled={false}>
+        <ringGeometry args={[ringInner, ringInner + 0.45, 64]} />
+      </mesh>
+      {boundaryPylons.map((p, i) => (
+        <group key={`pyl-${i}`} position={[p.x, 0, p.z]}>
+          <mesh position={[0, 2.2, 0]} material={ringRoadMat} frustumCulled={false}><boxGeometry args={[0.7, 4.4, 0.7]} /></mesh>
+          <mesh position={[0, 4.85, 0]} material={ringBorderMat} frustumCulled={false}><octahedronGeometry args={[0.52, 0]} /></mesh>
+        </group>
+      ))}
       <instancedMesh ref={aBodyRef} args={[geos.arcologyBody, bodyMat, Math.max(1, byKind.a.length)]} count={0} frustumCulled={false} />
       <instancedMesh ref={aTrimRef} args={[geos.arcologyTrim, trimMat, Math.max(1, byKind.a.length)]} count={0} frustumCulled={false} />
       <instancedMesh ref={tBodyRef} args={[geos.tenementBody, bodyMat, Math.max(1, byKind.t.length)]} count={0} frustumCulled={false} />

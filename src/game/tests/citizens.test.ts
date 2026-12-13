@@ -6,9 +6,10 @@ import {
   advanceNpcSchedule, antagonizeNpc, createCityPopulation, createRegionNpcs, greetNpc, triggerStreetEvent,
 } from '../world/citizens';
 import {
-  CACHE_CITY_BUILDING_COUNT, CAPITAL_BUILDING_COUNT, SATELLITE_BUILDING_COUNT,
-  permittedCityNpcs, permittedWildAnimals,
+  CACHE_CITY_BUILDING_COUNT, CACHE_CITY_WILDS_MIN_R, CAPITAL_BUILDING_COUNT, CAPITAL_WILDS_MIN_R,
+  SATELLITE_BUILDING_COUNT, SATELLITE_WILDS_MIN_R, permittedCityNpcs, permittedWildAnimals,
 } from '../world/CityArchitecture';
+import { memoryTreesNear } from '../world/MemoryWoods';
 import { CAPITALS, SATELLITES } from '../world/universe';
 
 describe('city horizon curvature math', () => {
@@ -39,6 +40,12 @@ describe('deleted-file city NPCs & RDR2 street interactions', () => {
     expect(permittedWildAnimals(100, 150)).toBe(25);
     expect(permittedWildAnimals(10, 0)).toBe(1);
     expect(permittedWildAnimals(0, 0)).toBe(0);
+  });
+
+  it('maintains a clean no-wilds buffer zone between every city limit and the woods', () => {
+    expect(memoryTreesNear(0, 0, CACHE_CITY_WILDS_MIN_R - 1)).toHaveLength(0);
+    expect(memoryTreesNear(CAPITALS[1].x, CAPITALS[1].z, CAPITAL_WILDS_MIN_R - 1)).toHaveLength(0);
+    expect(memoryTreesNear(SATELLITES[0].x, SATELLITES[0].z, SATELLITE_WILDS_MIN_R - 1)).toHaveLength(0);
   });
 
   it('grants Cycles and healing from helpful deleted-file greets', () => {

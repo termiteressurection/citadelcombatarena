@@ -41,7 +41,7 @@ import {
   stepNpcTrafficYield, triggerStreetEvent, type CityNpc,
 } from './world/citizens';
 import { CityCrowds, CitySkyTraffic } from './world/CityCrowds';
-import { CitySearchlights, DenseCityDistrict } from './world/CityArchitecture';
+import { CACHE_CITY_OUTER_R, CitySearchlights, DenseCityDistrict } from './world/CityArchitecture';
 import { consumeMouseLook, keys, pressed } from './input';
 import { useGame } from './store';
 
@@ -2337,7 +2337,7 @@ function CacheCityDistrict({ playerPos }: { playerPos: PosRef }) {
         centerZ={0}
         count={196}
         minR={56}
-        maxR={215}
+        maxR={CACHE_CITY_OUTER_R}
         clearCorridorHalfW={16}
         accent="#3ff0ff"
         secondary="#ff4fd8"

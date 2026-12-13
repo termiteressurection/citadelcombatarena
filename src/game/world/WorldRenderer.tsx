@@ -7,7 +7,7 @@ import { CITY_CURVE_RADIUS, curveDrop, makeCurvedBasicMaterial } from '../art/cu
 import { cloneTex, getPs1Texture, makePs1Material } from '../art/ps1Textures';
 import { useGame } from '../store';
 import { BiomeWeather } from './BiomeWeather';
-import { CitySearchlights, DenseCityDistrict } from './CityArchitecture';
+import { CAPITAL_OUTER_R, CitySearchlights, DenseCityDistrict, SATELLITE_OUTER_R } from './CityArchitecture';
 import { CityCrowds, CitySkyTraffic } from './CityCrowds';
 import { MemoryWoodsAndFlora } from './MemoryWoods';
 import {
@@ -16,11 +16,11 @@ import {
 } from './universe';
 
 const BIOME_GRID_COLORS: Record<BiomeId, { color: string; emissive: string }> = {
-  metropolis: { color: '#aaeaff', emissive: '#11324d' },
-  bazaar: { color: '#ffd084', emissive: '#3b210c' },
-  vault: { color: '#dcd2ff', emissive: '#221a4d' },
-  frontier: { color: '#ff8593', emissive: '#3d0d16' },
-  kernel: { color: '#fff0a8', emissive: '#3b3010' },
+  metropolis: { color: '#568ca8', emissive: '#0a1c2e' },
+  bazaar: { color: '#9c7b4a', emissive: '#26160a' },
+  vault: { color: '#7c72ad', emissive: '#161236' },
+  frontier: { color: '#9c4b59', emissive: '#290a10' },
+  kernel: { color: '#a89962', emissive: '#26200c' },
 };
 
 /** Endless R=200 curved TRON grid & abyss void that steps invisibly beneath the rider. */
@@ -32,10 +32,10 @@ export function InfiniteCurvedFloor({ playerPos }: { playerPos: React.MutableRef
 
   const mats = useMemo(() => ({
     grid: makePs1Material({
-      color: '#8ad8f0',
+      color: '#568ca8',
       map: cloneTex(getPs1Texture('grid'), 95, 95),
-      emissive: '#071b2b',
-      emissiveIntensity: 0.36,
+      emissive: '#0a1c2e',
+      emissiveIntensity: 0.22,
     }),
     abyss: new THREE.MeshBasicMaterial({ color: '#03030a', fog: false }),
   }), []);
@@ -402,7 +402,7 @@ function CapitalView({ s }: { s: Settlement }) {
         centerZ={s.z}
         count={116}
         minR={54}
-        maxR={178}
+        maxR={CAPITAL_OUTER_R}
         clearCorridorHalfW={14}
         accent={s.accent}
         secondary={s.secondary}
@@ -687,7 +687,7 @@ function SatelliteView({ s }: { s: Settlement }) {
         centerZ={s.z}
         count={36}
         minR={32}
-        maxR={84}
+        maxR={SATELLITE_OUTER_R}
         clearCorridorHalfW={10}
         accent={col}
         secondary={s.secondary}

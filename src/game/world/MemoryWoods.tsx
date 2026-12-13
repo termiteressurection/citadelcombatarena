@@ -3,7 +3,9 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CURVE_UNIFORMS, CITY_CURVE_RADIUS, curveDrop, makeCurvedBasicMaterial, patchCurvedMaterial } from '../art/curvature';
 import type { Circle } from './colliders';
-import { permittedWildAnimals } from './CityArchitecture';
+import {
+  CACHE_CITY_WILDS_MIN_R, CAPITAL_WILDS_MIN_R, SATELLITE_WILDS_MIN_R, permittedWildAnimals,
+} from './CityArchitecture';
 import { CAPITALS, compassBearing, SETTLEMENTS, type BiomeId } from './universe';
 
 export interface MemoryEchoDef {
@@ -318,68 +320,68 @@ interface TreeSpec {
 
 const TREE_SPECS: Record<TreeVariantId, TreeSpec> = {
   wireframe: {
-    trunkHeight: 5.6, trunkScale: 1.0, mainBoughCount: 8, spreadAngle: 0.56, boughLenScale: 1.0, limbSides: 6,
-    trunkColors: ['#2e1065', '#4c1d95'],
-    boughColors: ['#581c87', '#6b21a8', '#7e22ce'],
-    wireColors: ['#c084fc', '#22d3ee', '#fbbf24'],
-    canopyPalette: ['#f472b6', '#fb923c', '#fbbf24', '#22d3ee', '#2dd4bf', '#c084fc', '#fde68a', '#38bdf8'],
-    accentColor: '#22d3ee',
+    trunkHeight: 5.4, trunkScale: 1.0, mainBoughCount: 7, spreadAngle: 0.54, boughLenScale: 1.0, limbSides: 6,
+    trunkColors: ['#231b4d', '#31256b'],
+    boughColors: ['#3c2e7c', '#4a3d8f', '#52499e'],
+    wireColors: ['#6096ba', '#4c73b3', '#9bb8d3'],
+    canopyPalette: ['#3b5998', '#4c73b3', '#6096ba', '#7eb6d9'],
+    accentColor: '#6096ba',
   },
   dream: {
-    trunkHeight: 6.2, trunkScale: 1.18, mainBoughCount: 9, spreadAngle: 0.72, boughLenScale: 1.15, limbSides: 6,
-    trunkColors: ['#6d4c41', '#8d6e63'],
-    boughColors: ['#8e6b9e', '#a1887f', '#ba68c8'],
-    wireColors: ['#f9e4c8', '#fbe4ee', '#fff3b0'],
-    canopyPalette: ['#f48fb1', '#f8bbd0', '#fff3b0', '#ce93d8', '#a5d6a7', '#ffccbc', '#b39ddb', '#ffffff'],
-    accentColor: '#f8bbd0',
+    trunkHeight: 5.8, trunkScale: 1.08, mainBoughCount: 7, spreadAngle: 0.64, boughLenScale: 1.08, limbSides: 6,
+    trunkColors: ['#4a3742', '#5c4552'],
+    boughColors: ['#684d66', '#785a73', '#8c6985'],
+    wireColors: ['#b885ab', '#d4a5c7', '#e6c6dc'],
+    canopyPalette: ['#9d6b94', '#b885ab', '#d4a5c7', '#e6c6dc'],
+    accentColor: '#d4a5c7',
   },
   acid: {
-    trunkHeight: 6.4, trunkScale: 1.15, mainBoughCount: 10, spreadAngle: 0.68, boughLenScale: 1.2, limbSides: 6,
-    trunkColors: ['#2d0647', '#ff007f'],
-    boughColors: ['#7928ca', '#ff007f', '#00f0ff'],
-    wireColors: ['#39ff14', '#00f0ff', '#ffe600'],
-    canopyPalette: ['#ff007f', '#39ff14', '#00f0ff', '#ffe600', '#bf00ff', '#00ffaa', '#ff00ff', '#7fff00'],
-    accentColor: '#39ff14',
+    trunkHeight: 5.6, trunkScale: 1.05, mainBoughCount: 7, spreadAngle: 0.62, boughLenScale: 1.08, limbSides: 6,
+    trunkColors: ['#143038', '#1b424c'],
+    boughColors: ['#1e525c', '#256973', '#2e7d87'],
+    wireColors: ['#2a8c82', '#3da697', '#5fc4b2'],
+    canopyPalette: ['#1f6f78', '#2a8c82', '#3da697', '#5fc4b2'],
+    accentColor: '#3da697',
   },
   ukiyoe: {
-    trunkHeight: 5.0, trunkScale: 1.25, mainBoughCount: 7, spreadAngle: 0.75, boughLenScale: 1.22, limbSides: 6,
-    trunkColors: ['#2b1d14', '#3d281d'],
-    boughColors: ['#3d281d', '#1d3557', '#5c3d24'],
-    wireColors: ['#d62828', '#e63946', '#f4ebd9'],
-    canopyPalette: ['#d62828', '#e63946', '#f4ebd9', '#1d3557', '#2a9d8f', '#f4a261', '#e9c46a', '#ffb5a7'],
-    accentColor: '#e63946',
+    trunkHeight: 5.0, trunkScale: 1.12, mainBoughCount: 6, spreadAngle: 0.68, boughLenScale: 1.1, limbSides: 6,
+    trunkColors: ['#36241c', '#4a3226'],
+    boughColors: ['#5c3e2c', '#6e4c36', '#7d563c'],
+    wireColors: ['#ad5745', '#c97855', '#deb07a'],
+    canopyPalette: ['#8f4238', '#ad5745', '#c97855', '#deb07a'],
+    accentColor: '#c97855',
   },
   cathedral: {
-    trunkHeight: 7.2, trunkScale: 1.08, mainBoughCount: 8, spreadAngle: 0.42, boughLenScale: 1.15, limbSides: 6,
-    trunkColors: ['#160c28', '#23133d'],
-    boughColors: ['#23133d', '#3a1c5e', '#4c1d95'],
-    wireColors: ['#ffb703', '#ff006e', '#3a86ff'],
-    canopyPalette: ['#ff006e', '#ffb703', '#3a86ff', '#8338ec', '#fb5607', '#06d6a0', '#ffbe0b', '#e0aaff'],
-    accentColor: '#ffb703',
+    trunkHeight: 6.4, trunkScale: 1.02, mainBoughCount: 7, spreadAngle: 0.44, boughLenScale: 1.08, limbSides: 6,
+    trunkColors: ['#1f1738', '#2b204d'],
+    boughColors: ['#372963', '#44337a', '#523e91'],
+    wireColors: ['#6854a3', '#8570bf', '#a390d9'],
+    canopyPalette: ['#4f3d85', '#6854a3', '#8570bf', '#a390d9'],
+    accentColor: '#8570bf',
   },
   crt: {
-    trunkHeight: 6.2, trunkScale: 1.05, mainBoughCount: 8, spreadAngle: 0.52, boughLenScale: 1.1, limbSides: 4,
-    trunkColors: ['#031608', '#05240d'],
-    boughColors: ['#05240d', '#073614', '#0a471b'],
-    wireColors: ['#22ff66', '#39ff14', '#ffb000'],
-    canopyPalette: ['#22ff66', '#39ff14', '#ffb000', '#80ff9f', '#00e640', '#ffd166', '#16a34a', '#bbf7d0'],
-    accentColor: '#22ff66',
+    trunkHeight: 5.8, trunkScale: 1.0, mainBoughCount: 7, spreadAngle: 0.52, boughLenScale: 1.04, limbSides: 5,
+    trunkColors: ['#0d261a', '#133625'],
+    boughColors: ['#184730', '#1e593c', '#266b49'],
+    wireColors: ['#2c7a56', '#3d966d', '#62b58e'],
+    canopyPalette: ['#1f5e41', '#2c7a56', '#3d966d', '#62b58e'],
+    accentColor: '#3d966d',
   },
   kintsugi: {
-    trunkHeight: 5.4, trunkScale: 1.2, mainBoughCount: 7, spreadAngle: 0.62, boughLenScale: 1.12, limbSides: 4,
-    trunkColors: ['#141218', '#1f1c24'],
-    boughColors: ['#141218', '#1f1c24', '#292530'],
-    wireColors: ['#ffd166', '#ffb703', '#ffe599'],
-    canopyPalette: ['#ffd166', '#ffb703', '#ffe599', '#f4ebd9', '#292530', '#fb8500', '#ffffff', '#d4a373'],
-    accentColor: '#ffd166',
+    trunkHeight: 5.2, trunkScale: 1.1, mainBoughCount: 6, spreadAngle: 0.58, boughLenScale: 1.06, limbSides: 5,
+    trunkColors: ['#1c1c26', '#262633'],
+    boughColors: ['#303040', '#3a3a4d', '#47475e'],
+    wireColors: ['#b89758', '#d6b87c', '#7c82a3'],
+    canopyPalette: ['#3d4259', '#525875', '#b89758', '#d6b87c'],
+    accentColor: '#b89758',
   },
   biolume: {
-    trunkHeight: 5.8, trunkScale: 1.15, mainBoughCount: 10, spreadAngle: 0.66, boughLenScale: 1.16, limbSides: 6,
-    trunkColors: ['#041f36', '#073454'],
-    boughColors: ['#073454', '#0a4870', '#0d5c8c'],
-    wireColors: ['#00f5d4', '#f15bb5', '#7bf1a8'],
-    canopyPalette: ['#00f5d4', '#f15bb5', '#00bbf9', '#7bf1a8', '#fee440', '#9b5de5', '#4cc9f0', '#ff70a6'],
-    accentColor: '#00f5d4',
+    trunkHeight: 5.6, trunkScale: 1.06, mainBoughCount: 7, spreadAngle: 0.6, boughLenScale: 1.08, limbSides: 6,
+    trunkColors: ['#11273d', '#183754'],
+    boughColors: ['#1f486e', '#265987', '#306ca3'],
+    wireColors: ['#3980a8', '#529ec2', '#7cc4de'],
+    canopyPalette: ['#29648a', '#3980a8', '#529ec2', '#7cc4de'],
+    accentColor: '#529ec2',
   },
 };
 
@@ -412,10 +414,14 @@ function approxBiome(x: number, z: number): BiomeId {
 }
 
 function insideAnySettlement(x: number, z: number): boolean {
-  if (Math.hypot(x, z) < 96) return true;
+  if (Math.hypot(x, z) < CACHE_CITY_WILDS_MIN_R) return true;
   for (const s of SETTLEMENTS) {
-    const pad = s.kind === 'capital' ? (s.id === 'cache_city' ? 28 : 24) : 16;
-    if (Math.hypot(x - s.x, z - s.z) < s.radius + pad) return true;
+    const minR = s.id === 'cache_city'
+      ? CACHE_CITY_WILDS_MIN_R
+      : s.kind === 'capital'
+        ? CAPITAL_WILDS_MIN_R
+        : SATELLITE_WILDS_MIN_R;
+    if (Math.hypot(x - s.x, z - s.z) < minR) return true;
   }
   return false;
 }
@@ -430,7 +436,7 @@ export function memoryTreesInCell(cx: number, cz: number): MemoryTreePlacement[]
 
   const list: MemoryTreePlacement[] = [];
   const groveWeight = hashCell(cx >> 1, cz >> 1, 17);
-  const count = groveWeight > 0.56 ? 13 : groveWeight > 0.22 ? 11 : 9;
+  const count = groveWeight > 0.62 ? 5 : groveWeight > 0.25 ? 4 : 3;
 
   for (let i = 0; i < count; i++) {
     const rx = hashCell(cx, cz, i * 11 + 1);
@@ -440,10 +446,10 @@ export function memoryTreesInCell(cx: number, cz: number): MemoryTreePlacement[]
     if (Math.abs(wx) > 1960 || Math.abs(wz) > 1960) continue;
     if (insideAnySettlement(wx, wz)) continue;
 
-    // Avoid overlapping existing trees inside the same cell
+    // Leave breathable meadow sightlines between trees
     let overlap = false;
     for (const prev of list) {
-      if (Math.hypot(prev.x - wx, prev.z - wz) < 9.5) { overlap = true; break; }
+      if (Math.hypot(prev.x - wx, prev.z - wz) < 18) { overlap = true; break; }
     }
     if (overlap) continue;
 
@@ -451,7 +457,7 @@ export function memoryTreesInCell(cx: number, cz: number): MemoryTreePlacement[]
     const pool = BIOME_TREE_POOLS[biome];
     const vPick = hashCell(cx, cz, i * 11 + 3);
     const variant = pool[Math.floor(vPick * pool.length) % pool.length];
-    const scale = 0.85 + hashCell(cx, cz, i * 11 + 4) * 1.2;
+    const scale = 0.78 + hashCell(cx, cz, i * 11 + 4) * 0.5;
     const yaw = hashCell(cx, cz, i * 11 + 5) * Math.PI * 2;
     const tintIdx = Math.floor(hashCell(cx, cz, i * 11 + 6) * BIOME_TINTS.length) % BIOME_TINTS.length;
     const spec = TREE_SPECS[variant];
@@ -761,110 +767,23 @@ function getVariantBundle(variant: TreeVariantId): VariantGeoBundle {
   }
   petalGeo.dispose();
 
-  // Signature Illuminated Ornaments per Variant (Sigil base ring + Variant Crown)
-  const baseRingGeo = new THREE.RingGeometry(1.1, 1.48, 8);
+  // Understated illuminated base ring + small quiet finial crystal (no spinning clutter halos)
+  const baseRingGeo = new THREE.RingGeometry(1.1, 1.38, 8);
   dummy.position.set(0, 0.05, 0);
   dummy.rotation.set(-Math.PI / 2, 0, 0);
   dummy.scale.set(1, 1, 1);
   dummy.updateMatrix();
-  ornamentPieces.push({ geo: baseRingGeo, matrix: dummy.matrix.clone(), color: spec.wireColors[1] });
+  ornamentPieces.push({ geo: baseRingGeo, matrix: dummy.matrix.clone(), color: spec.wireColors[0] });
   baseRingGeo.dispose();
 
-  const topY = trunkH + 1.2;
-  if (variant === 'wireframe' || variant === 'kintsugi') {
-    const tGeo = new THREE.TorusGeometry(4.6, 0.09, 5, 16);
-    dummy.position.set(0, topY + 2.4, 0);
-    dummy.rotation.set(Math.PI / 3, 0.3, 0);
-    dummy.updateMatrix();
-    ornamentPieces.push({ geo: tGeo, matrix: dummy.matrix.clone(), color: spec.wireColors[1] });
-    dummy.rotation.set(-Math.PI / 3, Math.PI / 2, 0.2);
-    dummy.updateMatrix();
-    ornamentPieces.push({ geo: tGeo, matrix: dummy.matrix.clone(), color: spec.wireColors[2] });
-    tGeo.dispose();
-    const oGeo = new THREE.OctahedronGeometry(0.95, 0);
-    dummy.position.set(0, topY + 6.2, 0);
-    dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    ornamentPieces.push({ geo: oGeo, matrix: dummy.matrix.clone(), color: spec.wireColors[0] });
-    oGeo.dispose();
-  } else if (variant === 'dream') {
-    const oGeo = new THREE.OctahedronGeometry(0.28, 0);
-    for (let g = 0; g < 8; g++) {
-      const a = (g / 8) * Math.PI * 2;
-      const r = 4.6 + (g % 2) * 1.1;
-      for (let st = 0; st < 4; st++) {
-        dummy.position.set(Math.cos(a) * r, topY + 1.8 - st * 0.72, Math.sin(a) * r);
-        dummy.scale.setScalar(1 - st * 0.16);
-        dummy.updateMatrix();
-        ornamentPieces.push({ geo: oGeo, matrix: dummy.matrix.clone(), color: st % 2 === 0 ? '#f8bbd0' : '#fff3b0' });
-      }
-    }
-    oGeo.dispose();
-    dummy.scale.set(1, 1, 1);
-  } else if (variant === 'acid') {
-    const capGeo = new THREE.ConeGeometry(4.8, 1.8, 10, 1, true);
-    dummy.position.set(0, topY + 4.4, 0);
-    dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    ornamentPieces.push({ geo: capGeo, matrix: dummy.matrix.clone(), color: '#ff007f' });
-    capGeo.dispose();
-    const rGeo = new THREE.TorusGeometry(5.6, 0.11, 5, 16);
-    dummy.position.set(0, topY + 2.2, 0);
-    dummy.rotation.set(Math.PI / 4, 0, 0);
-    dummy.updateMatrix();
-    ornamentPieces.push({ geo: rGeo, matrix: dummy.matrix.clone(), color: '#39ff14' });
-    rGeo.dispose();
-  } else if (variant === 'ukiyoe') {
-    const sunGeo = new THREE.CircleGeometry(4.4, 16);
-    dummy.position.set(0, topY + 2.2, -2.2);
-    dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    ornamentPieces.push({ geo: sunGeo, matrix: dummy.matrix.clone(), color: '#e63946' });
-    sunGeo.dispose();
-  } else if (variant === 'cathedral') {
-    const roseGeo = new THREE.TorusGeometry(4.6, 0.15, 6, 16);
-    dummy.position.set(0, topY + 2.8, 0);
-    dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    ornamentPieces.push({ geo: roseGeo, matrix: dummy.matrix.clone(), color: '#ffb703' });
-    roseGeo.dispose();
-    const spireGeo = new THREE.ConeGeometry(0.26, 2.8, 4);
-    for (let p = 0; p < 6; p++) {
-      const a = (p / 6) * Math.PI * 2;
-      dummy.position.set(Math.cos(a) * 1.9, 1.4, Math.sin(a) * 1.9);
-      dummy.rotation.set(0, a, 0);
-      dummy.updateMatrix();
-      ornamentPieces.push({ geo: spireGeo, matrix: dummy.matrix.clone(), color: '#ffb703' });
-    }
-    spireGeo.dispose();
-  } else if (variant === 'crt') {
-    for (let k = 0; k < 3; k++) {
-      const scanGeo = new THREE.TorusGeometry(4.8 - k * 0.9, 0.08, 4, 16);
-      dummy.position.set(0, topY + 0.6 + k * 1.6, 0);
-      dummy.rotation.set(Math.PI / 2, 0, 0);
-      dummy.updateMatrix();
-      ornamentPieces.push({ geo: scanGeo, matrix: dummy.matrix.clone(), color: '#22ff66' });
-      scanGeo.dispose();
-    }
-    const coreGeo = new THREE.OctahedronGeometry(1.1, 0);
-    dummy.position.set(0, topY + 4.8, 0);
-    dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    ornamentPieces.push({ geo: coreGeo, matrix: dummy.matrix.clone(), color: '#ffb000' });
-    coreGeo.dispose();
-  } else {
-    // biolume coral spires
-    const finGeo = new THREE.OctahedronGeometry(0.5, 0);
-    for (let f = 0; f < 6; f++) {
-      const a = (f / 6) * Math.PI * 2;
-      dummy.position.set(Math.cos(a) * 3.8, topY + 3.2 + (f % 2) * 0.9, Math.sin(a) * 3.8);
-      dummy.scale.set(0.65, 2.2, 0.65);
-      dummy.updateMatrix();
-      ornamentPieces.push({ geo: finGeo, matrix: dummy.matrix.clone(), color: f % 2 === 0 ? '#00f5d4' : '#f15bb5' });
-    }
-    finGeo.dispose();
-    dummy.scale.set(1, 1, 1);
-  }
+  const crownGeo = new THREE.OctahedronGeometry(0.45, 0);
+  dummy.position.set(0, trunkH + 5.2, 0);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(0.8, 1.4, 0.8);
+  dummy.updateMatrix();
+  ornamentPieces.push({ geo: crownGeo, matrix: dummy.matrix.clone(), color: spec.wireColors[1] });
+  crownGeo.dispose();
+  dummy.scale.set(1, 1, 1);
 
   const bundle: VariantGeoBundle = {
     limbs: mergeColoredPieces(limbPieces),
@@ -1120,7 +1039,7 @@ function getFloraGeos() {
   lampArm.dispose();
   lampOrb.dispose();
 
-  // Giant Bioluminescent Wonderland Mushroom (curving pale stem, glowing collar, cyan under-gill, spotted cap)
+  // Giant Bioluminescent Wonderland Mushroom (calm velvet plum cap, cream stem, soft cyan gills)
   const shStemLow = new THREE.CylinderGeometry(0.24, 0.42, 1.3, 7);
   const shStemTop = new THREE.CylinderGeometry(0.22, 0.26, 1.15, 7);
   const shCollar = new THREE.TorusGeometry(0.32, 0.08, 5, 10);
@@ -1132,24 +1051,24 @@ function getFloraGeos() {
   dummy.rotation.set(0, 0, 0.12);
   dummy.scale.set(1, 1, 1);
   dummy.updateMatrix();
-  shroomPieces.push({ geo: shStemLow, matrix: dummy.matrix.clone(), color: '#b8f4ff' });
+  shroomPieces.push({ geo: shStemLow, matrix: dummy.matrix.clone(), color: '#94a3b8' });
   dummy.position.set(0.08, 1.65, 0.02);
   dummy.rotation.set(0.06, 0, -0.1);
   dummy.updateMatrix();
-  shroomPieces.push({ geo: shStemTop, matrix: dummy.matrix.clone(), color: '#effcff' });
+  shroomPieces.push({ geo: shStemTop, matrix: dummy.matrix.clone(), color: '#cbd5e1' });
   dummy.position.set(0.06, 1.48, 0.02);
   dummy.rotation.set(Math.PI / 2, 0, 0);
   dummy.updateMatrix();
-  shroomPieces.push({ geo: shCollar, matrix: dummy.matrix.clone(), color: '#ffe066' });
+  shroomPieces.push({ geo: shCollar, matrix: dummy.matrix.clone(), color: '#e2e8f0' });
   dummy.position.set(0.08, 2.22, 0.02);
   dummy.rotation.set(0, 0, -0.06);
   dummy.updateMatrix();
-  shroomPieces.push({ geo: shGill, matrix: dummy.matrix.clone(), color: '#3ff0ff' });
+  shroomPieces.push({ geo: shGill, matrix: dummy.matrix.clone(), color: '#38bdf8' });
   dummy.position.set(0.08, 2.68, 0.02);
   dummy.rotation.set(0, 0.2, -0.06);
   dummy.updateMatrix();
-  shroomPieces.push({ geo: shCap, matrix: dummy.matrix.clone(), color: '#ff4fd8' });
-  const spotCols = ['#ffe066', '#4dffa0', '#5ef2ff', '#ffffff'];
+  shroomPieces.push({ geo: shCap, matrix: dummy.matrix.clone(), color: '#7c3aed' });
+  const spotCols = ['#a7f3d0', '#fde68a', '#bae6fd', '#e2e8f0'];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.3;
     const rad = i % 2 === 0 ? 0.72 : 1.04;
@@ -1166,7 +1085,7 @@ function getFloraGeos() {
   shCap.dispose();
   shSpot.dispose();
 
-  // Wonderland Spiral Bell Wildflower (tall curved neon stem + leaf blades + hanging lantern bloom)
+  // Wonderland Spiral Bell Wildflower (calm woodland sage & twilight lavender)
   const flStem = new THREE.CylinderGeometry(0.06, 0.11, 2.1, 5);
   const flLeaf = new THREE.ConeGeometry(0.22, 0.72, 4);
   const flBell = new THREE.ConeGeometry(0.56, 0.78, 7);
@@ -1176,24 +1095,24 @@ function getFloraGeos() {
   dummy.rotation.set(0.18, 0, -0.14);
   dummy.scale.set(1, 1, 1);
   dummy.updateMatrix();
-  flowerPieces.push({ geo: flStem, matrix: dummy.matrix.clone(), color: '#4dffa0' });
+  flowerPieces.push({ geo: flStem, matrix: dummy.matrix.clone(), color: '#1e6b5e' });
   for (let i = 0; i < 2; i++) {
     const side = i === 0 ? -1 : 1;
     dummy.position.set(side * 0.24, 0.55 + i * 0.28, 0);
     dummy.rotation.set(0.3, i * 1.9, side * 0.85);
     dummy.scale.set(1, 1, 0.4);
     dummy.updateMatrix();
-    flowerPieces.push({ geo: flLeaf, matrix: dummy.matrix.clone(), color: '#2dd4bf' });
+    flowerPieces.push({ geo: flLeaf, matrix: dummy.matrix.clone(), color: '#2c8a78' });
   }
   dummy.position.set(0.28, 1.85, 0.26);
   dummy.rotation.set(Math.PI - 0.35, 0, -0.2);
   dummy.scale.set(1, 1, 1);
   dummy.updateMatrix();
-  flowerPieces.push({ geo: flBell, matrix: dummy.matrix.clone(), color: '#c084fc' });
+  flowerPieces.push({ geo: flBell, matrix: dummy.matrix.clone(), color: '#8b74bd' });
   dummy.position.set(0.32, 1.48, 0.32);
   dummy.rotation.set(0, 0.4, 0);
   dummy.updateMatrix();
-  flowerPieces.push({ geo: flCore, matrix: dummy.matrix.clone(), color: '#ffe066' });
+  flowerPieces.push({ geo: flCore, matrix: dummy.matrix.clone(), color: '#e5c97b' });
   flStem.dispose();
   flLeaf.dispose();
   flBell.dispose();
@@ -1257,7 +1176,7 @@ function getFloraGeos() {
   btCrest.dispose();
   btHorn.dispose();
 
-  // Gliding Neon Sky-Manta (soaring figure-8 ribbon ray)
+  // Gliding Neon Sky-Manta (serene twilight ray)
   const mnBody = new THREE.ConeGeometry(0.24, 1.15, 5);
   const mnWing = new THREE.ConeGeometry(0.75, 1.45, 3);
   const mnTail = new THREE.BoxGeometry(0.07, 0.05, 1.25);
@@ -1266,24 +1185,24 @@ function getFloraGeos() {
   dummy.rotation.set(Math.PI / 2, 0, 0);
   dummy.scale.set(1, 1, 0.45);
   dummy.updateMatrix();
-  mantaPieces.push({ geo: mnBody, matrix: dummy.matrix.clone(), color: '#ffe066' });
+  mantaPieces.push({ geo: mnBody, matrix: dummy.matrix.clone(), color: '#d4c089' });
   for (const side of [-1, 1]) {
     dummy.position.set(side * 0.72, 0.06, -0.05);
     dummy.rotation.set(Math.PI / 2, side * 0.32, side * -Math.PI / 2);
     dummy.scale.set(0.35, 1.1, 1.0);
     dummy.updateMatrix();
-    mantaPieces.push({ geo: mnWing, matrix: dummy.matrix.clone(), color: side < 0 ? '#ff4fd8' : '#3ff0ff' });
+    mantaPieces.push({ geo: mnWing, matrix: dummy.matrix.clone(), color: side < 0 ? '#8c6dc4' : '#4f9ec4' });
   }
   dummy.position.set(0, 0, -0.85);
   dummy.rotation.set(0, 0, 0);
   dummy.scale.set(1, 1, 1);
   dummy.updateMatrix();
-  mantaPieces.push({ geo: mnTail, matrix: dummy.matrix.clone(), color: '#c084fc' });
+  mantaPieces.push({ geo: mnTail, matrix: dummy.matrix.clone(), color: '#6b7eb8' });
   mnBody.dispose();
   mnWing.dispose();
   mnTail.dispose();
 
-  // Colossal Derelict-Motherboard Archway (up to ~40m tall scaled ruin rising above the canopy)
+  // Colossal Derelict-Motherboard Archway (rare dignified horizon ruin)
   const caPillar = new THREE.CylinderGeometry(1.15, 1.85, 22, 7);
   const caCap = new THREE.BoxGeometry(12.5, 2.2, 3.2);
   const caTrim = new THREE.BoxGeometry(13.2, 0.45, 3.5);
@@ -1295,32 +1214,32 @@ function getFloraGeos() {
     dummy.rotation.set(0, 0, sx * 0.015);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
-    caPieces.push({ geo: caPillar, matrix: dummy.matrix.clone(), color: '#27315c' });
+    caPieces.push({ geo: caPillar, matrix: dummy.matrix.clone(), color: '#222a4a' });
     dummy.position.set(sx, 22.8, 0);
     dummy.rotation.set(0, 0.4, 0);
     dummy.scale.set(0.65, 1.35, 0.65);
     dummy.updateMatrix();
-    caPieces.push({ geo: caCrystal, matrix: dummy.matrix.clone(), color: sx < 0 ? '#3ff0ff' : '#ff4fd8' });
+    caPieces.push({ geo: caCrystal, matrix: dummy.matrix.clone(), color: sx < 0 ? '#4d88a8' : '#7c65a8' });
   }
   dummy.position.set(0, 21.6, 0);
   dummy.rotation.set(0, 0, 0);
   dummy.scale.set(1, 1, 1);
   dummy.updateMatrix();
-  caPieces.push({ geo: caCap, matrix: dummy.matrix.clone(), color: '#39467a' });
+  caPieces.push({ geo: caCap, matrix: dummy.matrix.clone(), color: '#313b66' });
   dummy.position.set(0, 22.9, 0);
   dummy.updateMatrix();
-  caPieces.push({ geo: caTrim, matrix: dummy.matrix.clone(), color: '#ffe066' });
+  caPieces.push({ geo: caTrim, matrix: dummy.matrix.clone(), color: '#c9a85c' });
   dummy.position.set(-4.6, 8.5, 0);
   dummy.rotation.set(Math.PI / 2.2, 0.2, 0);
   dummy.updateMatrix();
-  caPieces.push({ geo: caVine, matrix: dummy.matrix.clone(), color: '#4dffa0' });
+  caPieces.push({ geo: caVine, matrix: dummy.matrix.clone(), color: '#2d7a66' });
   caPillar.dispose();
   caCap.dispose();
   caTrim.dispose();
   caCrystal.dispose();
   caVine.dispose();
 
-  // Floating Wonderland Sky-Island (inverted crystal keel + neon meadow cap + mini mushroom spire)
+  // Floating Wonderland Sky-Island (serene indigo crystal & muted teal plateau)
   const siRoot = new THREE.ConeGeometry(4.4, 7.2, 6);
   const siPlate = new THREE.CylinderGeometry(5.1, 4.5, 1.35, 7);
   const siSpire = new THREE.ConeGeometry(1.15, 2.8, 6);
@@ -1330,17 +1249,17 @@ function getFloraGeos() {
   dummy.rotation.set(Math.PI, 0, 0);
   dummy.scale.set(1, 1, 1);
   dummy.updateMatrix();
-  siPieces.push({ geo: siRoot, matrix: dummy.matrix.clone(), color: '#4d46a8' });
+  siPieces.push({ geo: siRoot, matrix: dummy.matrix.clone(), color: '#35386b' });
   dummy.position.set(0, 0.65, 0);
   dummy.rotation.set(0, 0, 0);
   dummy.updateMatrix();
-  siPieces.push({ geo: siPlate, matrix: dummy.matrix.clone(), color: '#2dd4bf' });
+  siPieces.push({ geo: siPlate, matrix: dummy.matrix.clone(), color: '#1e6b62' });
   dummy.position.set(1.4, 2.4, -0.8);
   dummy.updateMatrix();
-  siPieces.push({ geo: siSpire, matrix: dummy.matrix.clone(), color: '#3ff0ff' });
+  siPieces.push({ geo: siSpire, matrix: dummy.matrix.clone(), color: '#5ea8c9' });
   dummy.position.set(-1.3, 2.55, 1.1);
   dummy.updateMatrix();
-  siPieces.push({ geo: siCap, matrix: dummy.matrix.clone(), color: '#ff4fd8' });
+  siPieces.push({ geo: siCap, matrix: dummy.matrix.clone(), color: '#8a5eb8' });
   siRoot.dispose();
   siPlate.dispose();
   siSpire.dispose();
@@ -1370,24 +1289,24 @@ function getFloraGeos() {
   return floraGeosCache;
 }
 
-const MAX_TREES_PER_VARIANT = 64;
-const MAX_FERNS = 560;
-const MAX_BLOOMS = 460;
-const MAX_BAMBOO = 320;
-const MAX_STONES = 200;
-const MAX_LANTERNS = 180;
-const MAX_ARCHES = 90;
-const MAX_SHRINES = 90;
-const MAX_GEODES = 200;
-const MAX_WAYLAMPS = 140;
-const MAX_SHROOMS = 420;
-const MAX_WONDER_FLOWERS = 440;
-const MAX_COLOSSAL_ARCHES = 36;
-const MAX_SKY_ISLES = 28;
-const MAX_RABBITS = 56;
-const MAX_BEETLES = 64;
-const MAX_MANTAS = 32;
-const MAX_RINGS = 32;
+const MAX_TREES_PER_VARIANT = 24;
+const MAX_FERNS = 160;
+const MAX_BLOOMS = 1;
+const MAX_BAMBOO = 1;
+const MAX_STONES = 70;
+const MAX_LANTERNS = 45;
+const MAX_ARCHES = 1;
+const MAX_SHRINES = 1;
+const MAX_GEODES = 1;
+const MAX_WAYLAMPS = 1;
+const MAX_SHROOMS = 120;
+const MAX_WONDER_FLOWERS = 110;
+const MAX_COLOSSAL_ARCHES = 10;
+const MAX_SKY_ISLES = 8;
+const MAX_RABBITS = 28;
+const MAX_BEETLES = 28;
+const MAX_MANTAS = 16;
+const MAX_RINGS = 24;
 const MAX_ECHOES = MEMORY_ECHOES.length;
 
 interface RoamingCritter {
@@ -1451,10 +1370,10 @@ export function MemoryWoodsAndFlora({
 
   const mats = useMemo(() => ({
     limbMat: patchCurvedMaterial(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true })),
-    canopyMat: patchCurvedMaterial(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, emissive: '#221c4a', emissiveIntensity: 0.36 })),
+    canopyMat: patchCurvedMaterial(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, emissive: '#13162e', emissiveIntensity: 0.16 })),
     ornamentMat: makeCurvedBasicMaterial({ color: '#ffffff', vertexColors: true, side: THREE.DoubleSide }),
-    floraMat: makeCurvedBasicMaterial({ color: '#ffffff', vertexColors: true }),
-    stoneMat: patchCurvedMaterial(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, emissive: '#141a33', emissiveIntensity: 0.25 })),
+    floraMat: patchCurvedMaterial(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, emissive: '#0e1326', emissiveIntensity: 0.2 })),
+    stoneMat: patchCurvedMaterial(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true, emissive: '#101428', emissiveIntensity: 0.18 })),
   }), []);
 
   const treeLimbRefs = useRef<Record<string, THREE.InstancedMesh | null>>({});
@@ -1577,90 +1496,78 @@ export function MemoryWoodsAndFlora({
         if (cMesh.instanceColor) cMesh.instanceColor.needsUpdate = true;
       }
 
-      // 2. Populate lush Alice-in-Wonderland flora (colossal mushroom clusters, mega-arches, sky-islands, spiral bells, ferns, geodes)
-      const cMinX = Math.floor((px - 205) / CELL_SIZE);
-      const cMaxX = Math.floor((px + 205) / CELL_SIZE);
-      const cMinZ = Math.floor((pz - 205) / CELL_SIZE);
-      const cMaxZ = Math.floor((pz + 205) / CELL_SIZE);
+      // 2. Populate cohesive, uncluttered Wonderland meadows (5 curated elements: ferns, wildflowers, tidy mushroom clusters, mossy stones, soft trail lanterns)
+      const cMinX = Math.floor((px - 190) / CELL_SIZE);
+      const cMaxX = Math.floor((px + 190) / CELL_SIZE);
+      const cMinZ = Math.floor((pz - 190) / CELL_SIZE);
+      const cMaxZ = Math.floor((pz + 190) / CELL_SIZE);
 
-      let fIdx = 0, bIdx = 0, bmIdx = 0, sIdx = 0, lIdx = 0, aIdx = 0, shIdx = 0, gIdx = 0, wIdx = 0;
+      let fIdx = 0, sIdx = 0, lIdx = 0;
       let mshIdx = 0, wfIdx = 0, caIdx = 0, siIdx = 0;
       for (let cx = cMinX; cx <= cMaxX; cx++) {
         for (let cz = cMinZ; cz <= cMaxZ; cz++) {
-          // Colossal Mother-Arches & Floating Sky-Islands anchored cleanly across wild cells
+          // Rare dignified horizon ruins & drifting sky-islands
           const archRoll = hashCell(cx, cz, 701);
-          if (archRoll > 0.32 && caIdx < MAX_COLOSSAL_ARCHES) {
+          if (archRoll > 0.78 && caIdx < MAX_COLOSSAL_ARCHES) {
             const ax = cx * CELL_SIZE + hashCell(cx, cz, 702) * CELL_SIZE;
             const az = cz * CELL_SIZE + hashCell(cx, cz, 703) * CELL_SIZE;
-            if ((ax - px) * (ax - px) + (az - pz) * (az - pz) <= 215 * 215 && Math.abs(ax) < 1940 && Math.abs(az) < 1940 && !insideAnySettlement(ax, az)) {
+            if ((ax - px) * (ax - px) + (az - pz) * (az - pz) <= 205 * 205 && Math.abs(ax) < 1940 && Math.abs(az) < 1940 && !insideAnySettlement(ax, az)) {
               dummy.position.set(ax, 0, az);
               dummy.rotation.set(0, hashCell(cx, cz, 704) * Math.PI * 2, 0);
-              dummy.scale.setScalar(1.0 + hashCell(cx, cz, 705) * 0.72);
+              dummy.scale.setScalar(0.85 + hashCell(cx, cz, 705) * 0.35);
               dummy.updateMatrix();
               colossalArchRef.current?.setMatrixAt(caIdx++, dummy.matrix);
             }
           }
           const skyRoll = hashCell(cx, cz, 711);
-          if (skyRoll > 0.36 && siIdx < MAX_SKY_ISLES) {
+          if (skyRoll > 0.82 && siIdx < MAX_SKY_ISLES) {
             const sx = cx * CELL_SIZE + hashCell(cx, cz, 712) * CELL_SIZE;
             const sz = cz * CELL_SIZE + hashCell(cx, cz, 713) * CELL_SIZE;
-            if ((sx - px) * (sx - px) + (sz - pz) * (sz - pz) <= 220 * 220 && Math.abs(sx) < 1950 && Math.abs(sz) < 1950) {
-              const sy = 19 + hashCell(cx, cz, 714) * 23;
+            if ((sx - px) * (sx - px) + (sz - pz) * (sz - pz) <= 210 * 210 && Math.abs(sx) < 1950 && Math.abs(sz) < 1950 && !insideAnySettlement(sx, sz)) {
+              const sy = 28 + hashCell(cx, cz, 714) * 16;
               dummy.position.set(sx, sy, sz);
               dummy.rotation.set(0, hashCell(cx, cz, 715) * Math.PI * 2, 0);
-              dummy.scale.setScalar(1.15 + hashCell(cx, cz, 716) * 1.45);
+              dummy.scale.setScalar(0.95 + hashCell(cx, cz, 716) * 0.4);
               dummy.updateMatrix();
               skyIslandRef.current?.setMatrixAt(siIdx++, dummy.matrix);
             }
           }
 
-          for (let k = 0; k < 52; k++) {
+          for (let k = 0; k < 14; k++) {
             const rx = hashCell(cx, cz, 800 + k * 5);
             const rz = hashCell(cx, cz, 801 + k * 5);
             const fx = cx * CELL_SIZE + rx * CELL_SIZE;
             const fz = cz * CELL_SIZE + rz * CELL_SIZE;
-            if ((fx - px) * (fx - px) + (fz - pz) * (fz - pz) > 190 * 190) continue;
+            if ((fx - px) * (fx - px) + (fz - pz) * (fz - pz) > 180 * 180) continue;
             if (Math.abs(fx) > 1970 || Math.abs(fz) > 1970 || insideAnySettlement(fx, fz)) continue;
 
             const kindRoll = hashCell(cx, cz, 802 + k * 5);
             const yaw = hashCell(cx, cz, 803 + k * 5) * Math.PI * 2;
-            const sc = 0.76 + hashCell(cx, cz, 804 + k * 5) * 0.84;
-            const isGiantShroom = kindRoll >= 0.36 && kindRoll < 0.54;
+            const sc = 0.72 + hashCell(cx, cz, 804 + k * 5) * 0.56;
+            const isGiantShroom = kindRoll >= 0.56 && kindRoll < 0.76;
             dummy.position.set(fx, 0, fz);
             dummy.rotation.set(0, yaw, 0);
-            dummy.scale.setScalar(isGiantShroom ? 2.1 + hashCell(cx, cz, 804 + k * 5) * 2.1 : sc);
+            dummy.scale.setScalar(isGiantShroom ? 0.95 + hashCell(cx, cz, 804 + k * 5) * 0.9 : sc);
             dummy.updateMatrix();
 
-            if (kindRoll < 0.16 && fIdx < MAX_FERNS) {
+            if (kindRoll < 0.34 && fIdx < MAX_FERNS) {
               fernRef.current?.setMatrixAt(fIdx++, dummy.matrix);
-            } else if (kindRoll < 0.26 && bIdx < MAX_BLOOMS) {
-              bloomRef.current?.setMatrixAt(bIdx++, dummy.matrix);
-            } else if (kindRoll < 0.36 && wfIdx < MAX_WONDER_FLOWERS) {
+            } else if (kindRoll < 0.56 && wfIdx < MAX_WONDER_FLOWERS) {
               wonderFlowerRef.current?.setMatrixAt(wfIdx++, dummy.matrix);
             } else if (isGiantShroom && mshIdx < MAX_SHROOMS) {
               shroomRef.current?.setMatrixAt(mshIdx++, dummy.matrix);
-              for (let c = 0; c < 2 && mshIdx < MAX_SHROOMS; c++) {
-                const ca = yaw + c * 2.2 + 0.8;
-                dummy.position.set(fx + Math.cos(ca) * 2.6, 0, fz + Math.sin(ca) * 2.6);
+              if (mshIdx < MAX_SHROOMS) {
+                const ca = yaw + 1.1;
+                dummy.position.set(fx + Math.cos(ca) * 2.1, 0, fz + Math.sin(ca) * 2.1);
                 dummy.rotation.set(0, ca, 0);
-                dummy.scale.setScalar(0.75 + c * 0.55);
+                dummy.scale.setScalar(0.55 + hashCell(cx, cz, 804 + k * 5) * 0.3);
                 dummy.updateMatrix();
                 shroomRef.current?.setMatrixAt(mshIdx++, dummy.matrix);
               }
-            } else if (kindRoll < 0.66 && bmIdx < MAX_BAMBOO) {
-              bambooRef.current?.setMatrixAt(bmIdx++, dummy.matrix);
-            } else if (kindRoll < 0.74 && sIdx < MAX_STONES) {
+            } else if (kindRoll < 0.90 && sIdx < MAX_STONES) {
               stoneRef.current?.setMatrixAt(sIdx++, dummy.matrix);
-            } else if (kindRoll < 0.80 && lIdx < MAX_LANTERNS) {
+            } else if (lIdx < MAX_LANTERNS) {
               lanternRef.current?.setMatrixAt(lIdx++, dummy.matrix);
-            } else if (kindRoll < 0.87 && gIdx < MAX_GEODES) {
-              geodeRef.current?.setMatrixAt(gIdx++, dummy.matrix);
-            } else if (kindRoll < 0.92 && wIdx < MAX_WAYLAMPS) {
-              waylampRef.current?.setMatrixAt(wIdx++, dummy.matrix);
-            } else if (kindRoll < 0.96 && aIdx < MAX_ARCHES) {
-              archRef.current?.setMatrixAt(aIdx++, dummy.matrix);
-            } else if (shIdx < MAX_SHRINES) {
-              shrineRef.current?.setMatrixAt(shIdx++, dummy.matrix);
             }
           }
         }
@@ -1672,16 +1579,16 @@ export function MemoryWoodsAndFlora({
       if (colossalArchRef.current) { colossalArchRef.current.count = caIdx; colossalArchRef.current.instanceMatrix.needsUpdate = true; }
       if (skyIslandRef.current) { skyIslandRef.current.count = siIdx; skyIslandRef.current.instanceMatrix.needsUpdate = true; }
       if (fernRef.current) { fernRef.current.count = fIdx; fernRef.current.instanceMatrix.needsUpdate = true; }
-      if (bloomRef.current) { bloomRef.current.count = bIdx; bloomRef.current.instanceMatrix.needsUpdate = true; }
+      if (bloomRef.current) { bloomRef.current.count = 0; }
       if (wonderFlowerRef.current) { wonderFlowerRef.current.count = wfIdx; wonderFlowerRef.current.instanceMatrix.needsUpdate = true; }
       if (shroomRef.current) { shroomRef.current.count = mshIdx; shroomRef.current.instanceMatrix.needsUpdate = true; }
-      if (bambooRef.current) { bambooRef.current.count = bmIdx; bambooRef.current.instanceMatrix.needsUpdate = true; }
+      if (bambooRef.current) { bambooRef.current.count = 0; }
       if (stoneRef.current) { stoneRef.current.count = sIdx; stoneRef.current.instanceMatrix.needsUpdate = true; }
       if (lanternRef.current) { lanternRef.current.count = lIdx; lanternRef.current.instanceMatrix.needsUpdate = true; }
-      if (geodeRef.current) { geodeRef.current.count = gIdx; geodeRef.current.instanceMatrix.needsUpdate = true; }
-      if (waylampRef.current) { waylampRef.current.count = wIdx; waylampRef.current.instanceMatrix.needsUpdate = true; }
-      if (archRef.current) { archRef.current.count = aIdx; archRef.current.instanceMatrix.needsUpdate = true; }
-      if (shrineRef.current) { shrineRef.current.count = shIdx; shrineRef.current.instanceMatrix.needsUpdate = true; }
+      if (geodeRef.current) { geodeRef.current.count = 0; }
+      if (waylampRef.current) { waylampRef.current.count = 0; }
+      if (archRef.current) { archRef.current.count = 0; }
+      if (shrineRef.current) { shrineRef.current.count = 0; }
 
       // 3. Populate Overclock Boost-Archways
       const nearbyRings = boostRingsNear(px, pz, 185);
@@ -1858,13 +1765,13 @@ export function MemoryWoodsAndFlora({
       ))}
       <instancedMesh ref={fernRef} args={[floraGeos.fern, mats.floraMat, MAX_FERNS]} count={0} frustumCulled={false} />
       <instancedMesh ref={bloomRef} args={[floraGeos.bloom, mats.floraMat, MAX_BLOOMS]} count={0} frustumCulled={false} />
-      <instancedMesh ref={wonderFlowerRef} args={[floraGeos.wonderFlower, mats.ornamentMat, MAX_WONDER_FLOWERS]} count={0} frustumCulled={false} />
-      <instancedMesh ref={shroomRef} args={[floraGeos.giantShroom, mats.ornamentMat, MAX_SHROOMS]} count={0} frustumCulled={false} />
+      <instancedMesh ref={wonderFlowerRef} args={[floraGeos.wonderFlower, mats.floraMat, MAX_WONDER_FLOWERS]} count={0} frustumCulled={false} />
+      <instancedMesh ref={shroomRef} args={[floraGeos.giantShroom, mats.floraMat, MAX_SHROOMS]} count={0} frustumCulled={false} />
       <instancedMesh ref={colossalArchRef} args={[floraGeos.colossalArch, mats.stoneMat, MAX_COLOSSAL_ARCHES]} count={0} frustumCulled={false} />
-      <instancedMesh ref={skyIslandRef} args={[floraGeos.skyIsland, mats.ornamentMat, MAX_SKY_ISLES]} count={0} frustumCulled={false} />
+      <instancedMesh ref={skyIslandRef} args={[floraGeos.skyIsland, mats.floraMat, MAX_SKY_ISLES]} count={0} frustumCulled={false} />
       <instancedMesh ref={rabbitRef} args={[floraGeos.dataRabbit, mats.floraMat, MAX_RABBITS]} count={0} frustumCulled={false} />
       <instancedMesh ref={beetleRef} args={[floraGeos.bitBeetle, mats.floraMat, MAX_BEETLES]} count={0} frustumCulled={false} />
-      <instancedMesh ref={mantaRef} args={[floraGeos.skyManta, mats.ornamentMat, MAX_MANTAS]} count={0} frustumCulled={false} />
+      <instancedMesh ref={mantaRef} args={[floraGeos.skyManta, mats.floraMat, MAX_MANTAS]} count={0} frustumCulled={false} />
       <instancedMesh ref={bambooRef} args={[floraGeos.bamboo, mats.floraMat, MAX_BAMBOO]} count={0} frustumCulled={false} />
       <instancedMesh ref={stoneRef} args={[floraGeos.stone, mats.stoneMat, MAX_STONES]} count={0} frustumCulled={false} />
       <instancedMesh ref={lanternRef} args={[floraGeos.lantern, mats.ornamentMat, MAX_LANTERNS]} count={0} frustumCulled={false} />
