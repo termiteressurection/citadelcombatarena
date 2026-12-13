@@ -2281,6 +2281,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         color={playerDyeHex}
         accent={playerTrimHex}
         visorColor={cosmetics.visorColor}
+        appearance={cosmetics}
         auraId={cosmetics.auraId}
         trailColor={playerTrailHex}
         upgradeGlow={upgradeGlow}

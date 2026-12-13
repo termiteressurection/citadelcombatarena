@@ -78,3 +78,62 @@ canvas { display: block; }
   50% { opacity: 0.35; }
 }
 .limb-crit { animation: limbPulse 0.45s ease-in-out infinite; }
+
+.creator { --ink: #e7e0d1; --muted: #a7aaa7; --gold: #f1bd61; --line: #565549; position: fixed; inset: 0; overflow: auto; color: var(--ink); background: repeating-linear-gradient(0deg, #12151a 0, #12151a 2px, #14171b 2px, #14171b 4px); font-family: 'Menlo', monospace; user-select: auto; }
+.creator button, .creator input, .creator select { font: inherit; }
+.creator button { cursor: pointer; }
+.creator button:focus-visible, .creator input:focus-visible, .creator select:focus-visible { outline: 2px solid #6be4db; outline-offset: 3px; }
+.creator-header { min-height: 100px; padding: 22px 5%; border-bottom: 1px solid var(--line); display: flex; align-items: end; justify-content: space-between; gap: 20px; }
+.creator-kicker { color: #e2b761; font-size: 10px; font-weight: bold; letter-spacing: 0; }
+.creator-header h1 { margin-top: 6px; font-family: 'Menlo', monospace; font-size: 28px; letter-spacing: 0; }
+.creator-step-label { color: #e2b761; font-size: 11px; white-space: nowrap; }
+.creator-step-label span { color: var(--muted); margin-left: 12px; }
+.creator-layout { max-width: 1440px; margin: auto; min-height: calc(100% - 100px); display: grid; grid-template-columns: minmax(280px, 42%) 1fr; }
+.creator-preview { position: relative; min-height: 620px; border-right: 1px solid var(--line); display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 52%, #334043 0%, #1b2428 42%, #11181b 80%); }
+.creator-preview-heading { padding: 25px 30px 0; display: grid; gap: 8px; z-index: 1; }
+.creator-preview-heading span, .creator-preview-footer { color: #a9beb9; font-size: 10px; }
+.creator-preview-heading strong { color: #f0dfb8; font-size: 14px; overflow-wrap: anywhere; }
+.creator-canvas { flex: 1; min-height: 400px; }
+.creator-preview-footer { position: relative; z-index: 1; padding: 20px 30px; border-top: 1px solid #4d605b; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.creator-preview-footer div { display: flex; gap: 5px; }
+.creator-preview-footer button, .creator-stat button { width: 36px; height: 32px; border: 1px solid #78847b; background: #182322; color: #d3eee2; font-size: 18px; }
+.creator-content { display: flex; flex-direction: column; min-width: 0; }
+.creator-steps { display: flex; border-bottom: 1px solid var(--line); }
+.creator-steps button { flex: 1; min-height: 62px; padding: 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #92958f; font-size: 10px; }
+.creator-steps button span { color: #e2b761; margin-right: 5px; }
+.creator-steps button[aria-current] { border-bottom-color: var(--gold); color: #fff3d4; background: #26241f; }
+.creator-body { padding: 35px clamp(22px, 5%, 60px); flex: 1; }
+.creator-body h2 { font-family: 'Menlo', monospace; font-size: 27px; letter-spacing: 0; margin: 10px 0; }
+.creator-copy { max-width: 520px; color: #b6b9b2; font-size: 12px; line-height: 1.7; margin-bottom: 24px; }
+.creator-label, .creator-swatches legend, .creator-stat-heading { display: block; color: #dbd3bd; font-size: 10px; font-weight: bold; margin: 20px 0 9px; }
+.creator-name { display: flex; max-width: 420px; border: 1px solid #777264; background: #0c1112; }
+.creator-name input { min-width: 0; flex: 1; padding: 12px; border: 0; background: transparent; color: white; text-transform: uppercase; }
+.creator-name span { padding: 12px; color: #e1b45f; }
+.creator-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+.creator-options button { min-height: 90px; padding: 14px; text-align: left; border: 1px solid #555c58; background: #1b2222; color: #e8e2d4; display: grid; align-content: start; gap: 6px; }
+.creator-options button:hover, .creator-options button.selected { background: #34372d; border-color: #e3b55e; }
+.creator-options button strong { font-size: 11px; color: #f6db9d; }
+.creator-options button span { font-size: 10px; color: #80c4b8; }
+.creator-options button small { font-size: 10px; line-height: 1.5; color: #b5bcb4; }
+.creator-check { display: flex; gap: 9px; align-items: center; margin-top: 20px; font-size: 11px; color: #c3c4b9; }
+.creator-check input { accent-color: #e1b45f; }
+.creator-stat-heading { display: flex; justify-content: space-between; color: #bfc9be; }
+.creator-stat-heading strong { color: #e3bd6f; }
+.creator-stats { border-top: 1px solid #4d5751; }
+.creator-stat { display: grid; grid-template-columns: 1fr 32px 32px 32px; align-items: center; gap: 6px; border-bottom: 1px solid #3b4742; padding: 7px 0; font-size: 11px; }
+.creator-stat span small { display: block; margin-top: 4px; color: #899e92; font-size: 9px; }
+.creator-stat strong { text-align: center; }
+.creator-stat button { width: 32px; }
+.creator button:disabled { opacity: .35; cursor: default; }
+.creator-body select { width: 100%; max-width: 420px; padding: 10px; background: #10191a; color: #ede4ce; border: 1px solid #777264; }
+.creator-swatches { border: 0; margin-top: 17px; }
+.creator-swatches legend { margin: 0 0 8px; }
+.creator-swatches div { display: flex; flex-wrap: wrap; gap: 8px; }
+.creator-swatch { width: 30px; height: 30px; border: 2px solid #15191a; box-shadow: 0 0 0 1px #636d65; }
+.creator-swatch.selected { box-shadow: 0 0 0 2px #f4cf77; }
+.creator-footer { display: flex; justify-content: space-between; padding: 20px clamp(22px, 5%, 60px); gap: 15px; border-top: 1px solid var(--line); }
+.creator-back, .creator-next { border: 1px solid #807963; padding: 13px 20px; font-size: 11px !important; font-weight: bold !important; }
+.creator-back { color: #d5d3c7; background: transparent; }
+.creator-next { color: #181711; background: #e3b55e; border-color: #e3b55e; }
+.creator-next span { margin-left: 18px; }
+@media (max-width: 700px) { .creator-header { min-height: 80px; } .creator-header h1 { font-size: 22px; } .creator-step-label span { display: none; } .creator-layout { display: flex; flex-direction: column; } .creator-preview { min-height: 330px; height: 42vh; border-right: 0; border-bottom: 1px solid var(--line); } .creator-canvas { min-height: 180px; } .creator-preview-heading { padding: 15px 20px 0; } .creator-preview-footer { padding: 10px 20px; } .creator-body { padding: 25px 20px; } .creator-steps button { font-size: 9px; } }

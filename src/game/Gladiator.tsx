@@ -116,6 +116,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
   gear?: GearVisuals;
   civilian?: boolean;
   sheathed?: boolean;
+  appearance?: { skinColor: string; hairKind: 'crop' | 'ponytail' | 'hood' | 'spikes'; hairColor: string; pantsColor: string };
 }>(
   function Gladiator({
     color,
@@ -131,6 +132,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
     gear,
     civilian = false,
     sheathed = false,
+    appearance,
   }, ref) {
     const armed = !civilian && !sheathed;
     const v = civilian ? CIVILIAN_VISUALS : (gear ?? gearFromStyle(style).visuals);
@@ -175,23 +177,23 @@ export const Gladiator = forwardRef<GladiatorHandle, {
     const charStyle = useMemo(() => {
       const idx = Math.abs(seed | 0);
       const racePool = race ? JACKET_BY_RACE[race] : JACKET_BY_RACE.executables;
-      const skinHex = civilian ? SKIN_TONES[idx % SKIN_TONES.length] : '#ecd0b4';
-      const hairHex = HAIR_TONES[(idx * 3 + 1) % HAIR_TONES.length];
+      const skinHex = appearance?.skinColor ?? (civilian ? SKIN_TONES[idx % SKIN_TONES.length] : '#ecd0b4');
+      const hairHex = appearance?.hairColor ?? HAIR_TONES[(idx * 3 + 1) % HAIR_TONES.length];
       const jacketHex = civilian ? racePool[idx % racePool.length] : color;
-      const pantsHex = civilian
+      const pantsHex = appearance?.pantsColor ?? (civilian
         ? PANT_TONES[(idx * 2 + 1) % PANT_TONES.length]
-        : new THREE.Color(color).lerp(new THREE.Color('#394466'), 0.65).getStyle();
+        : new THREE.Color(color).lerp(new THREE.Color('#394466'), 0.65).getStyle());
       const bootHex = BOOT_TONES[idx % BOOT_TONES.length];
       const hairKind: 'crop' | 'ponytail' | 'hood' | 'spikes' =
-        race === 'scratch'
+        appearance?.hairKind ?? (race === 'scratch'
           ? (idx % 2 === 0 ? 'hood' : 'crop')
           : race === 'media'
             ? (idx % 2 === 0 ? 'ponytail' : 'spikes')
             : race === 'archives'
               ? (idx % 3 === 0 ? 'ponytail' : 'crop')
-              : 'crop';
+              : 'crop');
       return { skinHex, hairHex, jacketHex, pantsHex, bootHex, hairKind };
-    }, [seed, race, civilian, color]);
+    }, [seed, race, civilian, color, appearance]);
 
     const colors = useMemo(() => ({
       faceBase: new THREE.Color(charStyle.skinHex),

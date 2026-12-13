@@ -155,7 +155,7 @@ function newWorld(
     const mods = buildPlayerMods(gs.stats, playerGear, gs.dailyBuffs, modsFor(boons));
     const player = makeFighter(0, 'player', -4.2, 0, mods, queryStyle ?? gs.style, playerGear);
     player.yaw = Math.PI / 2;
-    player.stats = { ...player.stats, color: dyeHex };
+    player.stats = { ...player.stats, color: dyeHex, name: gs.characterName || player.stats.name };
     if (carry > 0) player.hp = Math.min(player.maxHp, carry + Math.max(0, player.maxHp - carryMax));
     else if (gs.streakCount >= 2 && gs.streakCarryHpRatio < 1) {
       player.hp = Math.max(18, Math.min(player.maxHp, Math.round(player.maxHp * gs.streakCarryHpRatio)));
@@ -762,6 +762,7 @@ function FighterView({ w, index }: { w: ArenaWorld; index: number }) {
       color={f.stats.color}
       accent={isPlayer ? w.playerTrim : f.team === 'p' ? '#ffc95c' : '#e9e6ff'}
       visorColor={isPlayer ? w.playerVisor : undefined}
+      appearance={isPlayer ? useGame.getState().cosmetics : undefined}
       auraId={isPlayer ? w.playerAura : 'none'}
       trailColor={isPlayer ? w.trailColor : undefined}
       upgradeGlow={isPlayer ? w.upgradeGlow : 0}

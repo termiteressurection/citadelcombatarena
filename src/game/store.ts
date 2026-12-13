@@ -19,6 +19,7 @@ import {
 } from './rpg/cosmetics';
 import { createDerelictBossFightCard, DERELICT_BOSSES } from './world/derelictBosses';
 import type { RaceId } from './world/races';
+import { allocatedTotal, CLASS_PRESETS, formatFullFilename, RACIAL_TRAITS, STARTER_STAT_POINTS, type CharacterDraft } from './rpg/characterCreation';
 import {
   CONSUMABLES, DEFAULT_STATS, MAX_FLASKS, applyXp,
   type ConsumableId, type DailyBuffId, type RpgStats, type StatKey,
@@ -154,6 +155,8 @@ export interface BoutOutcome {
 }
 
 interface Save {
+  characterCreated: boolean;
+  characterName: string;
   day: number;
   timeOfDay: TimeOfDay;
   denarii: number;
@@ -225,6 +228,8 @@ const VALID_TRAILS = new Set<string>(TRAILS.map((t) => t.id));
 const VALID_BOSSES = new Set(DERELICT_BOSSES.map((b) => b.id));
 
 const blank = (): Save => ({
+  characterCreated: false,
+  characterName: '',
   day: 1,
   timeOfDay: 'morning',
   denarii: 65,
@@ -368,9 +373,15 @@ export function loadSave(): Save {
       visorColor: typeof rawCos.visorColor === 'string' ? rawCos.visorColor : DEFAULT_COSMETICS.visorColor,
       auraId: typeof rawCos.auraId === 'string' && VALID_AURAS.has(rawCos.auraId) ? (rawCos.auraId as AuraId) : 'none',
       trailId: typeof rawCos.trailId === 'string' && VALID_TRAILS.has(rawCos.trailId) ? (rawCos.trailId as TrailId) : 'none',
+      skinColor: typeof rawCos.skinColor === 'string' ? rawCos.skinColor : DEFAULT_COSMETICS.skinColor,
+      hairKind: ['crop', 'ponytail', 'hood', 'spikes'].includes(rawCos.hairKind) ? rawCos.hairKind : DEFAULT_COSMETICS.hairKind,
+      hairColor: typeof rawCos.hairColor === 'string' ? rawCos.hairColor : DEFAULT_COSMETICS.hairColor,
+      pantsColor: typeof rawCos.pantsColor === 'string' ? rawCos.pantsColor : DEFAULT_COSMETICS.pantsColor,
     };
 
     return {
+      characterCreated: p.characterCreated !== false,
+      characterName: typeof p.characterName === 'string' ? p.characterName : '',
       day: Number.isFinite(p.day) ? Math.max(1, p.day) : 1,
       timeOfDay: p.timeOfDay === 'dusk' ? 'dusk' : 'morning',
       denarii,
@@ -459,6 +470,7 @@ export interface BeaconHud {
 }
 
 interface GameState extends Save {
+  createCharacter: (draft: CharacterDraft) => boolean;
   scene: Scene;
   panel: StationId | null;
   near: StationId | null;
@@ -626,6 +638,8 @@ export const useGame = create<GameState>((set, get) => {
   const save = () => {
     const s = get();
     const payload: Save = {
+      characterCreated: s.characterCreated,
+      characterName: s.characterName,
       day: s.day,
       timeOfDay: s.timeOfDay,
       denarii: s.denarii,
@@ -694,6 +708,31 @@ export const useGame = create<GameState>((set, get) => {
 
   return {
     ...loadSave(),
+    createCharacter: (draft) => {
+      const state = get();
+      const preset = CLASS_PRESETS.find((item) => item.id === draft.presetId);
+      if (state.characterCreated || !preset || !RACIAL_TRAITS[draft.race] || allocatedTotal(draft.allocated) !== STARTER_STAT_POINTS ||
+          Object.values(draft.allocated).some((value) => !Number.isInteger(value) || value < 0)) return false;
+      const trait = RACIAL_TRAITS[draft.race];
+      const stats = { ...DEFAULT_STATS };
+      for (const key of Object.keys(stats) as StatKey[]) stats[key] += draft.allocated[key];
+      stats[trait.statKey] += 1;
+      set({
+        characterCreated: true,
+        characterName: formatFullFilename(draft.handleBase, draft.race, draft.corruptedShell),
+        stats,
+        style: preset.style,
+        loadout: { ...state.loadout, weaponId: preset.weaponId, offhandId: preset.offhandId, helmId: draft.helmId },
+        ownedWeapons: Array.from(new Set([...state.ownedWeapons, preset.weaponId])),
+        ownedOffhands: Array.from(new Set([...state.ownedOffhands, preset.offhandId])),
+        ownedHelms: Array.from(new Set([...state.ownedHelms, draft.helmId])),
+        ownedDyes: Array.from(new Set([...state.ownedDyes, draft.armorDye])),
+        ownedTrims: Array.from(new Set([...state.ownedTrims, draft.trimGlow])),
+        cosmetics: { ...state.cosmetics, armorDye: draft.armorDye, trimGlow: draft.trimGlow, visorColor: draft.visorColor, skinColor: draft.skinColor, hairKind: draft.hairKind, hairColor: draft.hairColor, pantsColor: draft.pantsColor },
+      });
+      save();
+      return true;
+    },
     scene: typeof location !== 'undefined' && location.search.includes('arena') ? 'arena' : 'ludus',
     panel: null,
     near: null,

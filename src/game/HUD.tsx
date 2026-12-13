@@ -121,6 +121,7 @@ function TownStatusStrip() {
           display: 'grid', gap: 5, width: 244,
         }}
       >
+        {g.characterName && <div style={{ color: '#ffc95c', fontSize: 11, overflowWrap: 'anywhere' }}>{g.characterName}</div>}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, letterSpacing: '.12em' }}>
           <span style={{ color: g.timeOfDay === 'morning' ? '#3ff0ff' : '#ff4fd8' }}>
             CYCLE {g.day}
