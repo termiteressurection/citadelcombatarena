@@ -330,7 +330,7 @@ export function Stations() {
 
   return (
     <group>
-      {STATIONS.map((s) => {
+      {STATIONS.filter((s) => s.id !== 'board').map((s) => {
         const Body = BODY[s.id];
         return (
           <group key={s.id} position={[s.pos[0], 0, s.pos[1]]}>

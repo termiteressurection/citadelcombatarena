@@ -80,6 +80,20 @@ const CITIZEN_SPECS: { filename: string; temp: NpcTemperament; color: string; zo
   { filename: 'audio_stem.wav', temp: 'helpful', color: '#b6f24a', zone: 'plaza' },
   { filename: 'nav_mesh_old.obj', temp: 'timid', color: '#a78bfa', zone: 'alley' },
   { filename: 'shader_test.glsl', temp: 'volatile', color: '#ff6b6b', zone: 'alley' },
+  { filename: 'mixtape_07.mp3', temp: 'helpful', color: '#ff4fd8', zone: 'plaza' },
+  { filename: 'tax_return_98.pdf', temp: 'timid', color: '#f4ebd9', zone: 'plaza' },
+  { filename: 'logo_final_v3.svg', temp: 'proud', color: '#3ff0ff', zone: 'plaza' },
+  { filename: 'config_backup.json', temp: 'helpful', color: '#4dffa0', zone: 'plaza' },
+  { filename: 'comic_sans_alt.ttf', temp: 'opportunist', color: '#ffe066', zone: 'plaza' },
+  { filename: 'budget_2004.csv', temp: 'timid', color: '#a78bfa', zone: 'plaza' },
+  { filename: 'vacation_lake.jpg', temp: 'helpful', color: '#ffc95c', zone: 'plaza' },
+  { filename: 'readme_unused.md', temp: 'timid', color: '#cfc6e8', zone: 'alley' },
+  { filename: 'synth_arp.midi', temp: 'proud', color: '#ff9ad5', zone: 'plaza' },
+  { filename: 'kernel_panic.log', temp: 'volatile', color: '#ff6b6b', zone: 'alley' },
+  { filename: 'spinning_cat.gif', temp: 'helpful', color: '#3ff0ff', zone: 'plaza' },
+  { filename: 'layer_merge.psd', temp: 'proud', color: '#c084fc', zone: 'alley' },
+  { filename: 'subtitles_ep1.srt', temp: 'timid', color: '#4dffa0', zone: 'plaza' },
+  { filename: 'recipe_soup.html', temp: 'helpful', color: '#ffb703', zone: 'plaza' },
 ];
 
 const HUSTLER_SPECS: { filename: string; style: StyleId; color: string }[] = [
@@ -87,6 +101,10 @@ const HUSTLER_SPECS: { filename: string; style: StyleId; color: string }[] = [
   { filename: 'crack_key.bin', style: 'retiarius', color: '#b6f24a' },
   { filename: 'dark_cache.zip', style: 'murmillo', color: '#a78bfa' },
   { filename: 'skimmer_08.py', style: 'dimachaerus', color: '#ff8a3d' },
+  { filename: 'iso_bootleg.iso', style: 'retiarius', color: '#3ff0ff' },
+  { filename: 'archive_split.rar', style: 'murmillo', color: '#ffc95c' },
+  { filename: 'overclock_tweaks.cfg', style: 'dimachaerus', color: '#4dffa0' },
+  { filename: 'macro_script.bat', style: 'retiarius', color: '#ff6b6b' },
 ];
 
 const GLADIATOR_SPECS: { filename: string; style: StyleId; color: string; reward: number }[] = [
@@ -95,12 +113,19 @@ const GLADIATOR_SPECS: { filename: string; style: StyleId; color: string; reward
   { filename: 'spear_unit.sys', style: 'hoplomachus', color: '#4dffa0', reward: 32 },
   { filename: 'sica_daemon.elf', style: 'dimachaerus', color: '#ff6b6b', reward: 35 },
   { filename: 'maul_zero.bin', style: 'executioner', color: '#ff4fd8', reward: 40 },
+  { filename: 'ferrite_blade.rs', style: 'dimachaerus', color: '#ff8a3d', reward: 34 },
+  { filename: 'prism_trident.wasm', style: 'retiarius', color: '#a78bfa', reward: 36 },
+  { filename: 'bash_cleaver.sh', style: 'executioner', color: '#4dffa0', reward: 38 },
+  { filename: 'halberd_ptr.cpp', style: 'hoplomachus', color: '#ffd866', reward: 35 },
+  { filename: 'vanguard_irq.asm', style: 'murmillo', color: '#ff4fd8', reward: 42 },
 ];
 
 const CORRUPTED_SPECS: { filename: string; style: StyleId; reward: number }[] = [
   { filename: 'segfault_99.cor', style: 'dimachaerus', reward: 36 },
   { filename: 'null_ptr.err', style: 'executioner', reward: 42 },
   { filename: 'overflow_0xF.bad', style: 'retiarius', reward: 38 },
+  { filename: 'heap_rot_0xD.cor', style: 'murmillo', reward: 40 },
+  { filename: 'stack_tear.err', style: 'hoplomachus', reward: 44 },
 ];
 
 const ENFORCER_SPECS: { filename: string; style: StyleId }[] = [
@@ -108,6 +133,7 @@ const ENFORCER_SPECS: { filename: string; style: StyleId }[] = [
   { filename: 'syswatch_02.sec', style: 'hoplomachus' },
   { filename: 'syswatch_03.sec', style: 'murmillo' },
   { filename: 'warden_root.sec', style: 'executioner' },
+  { filename: 'firewall_04.sec', style: 'retiarius' },
 ];
 
 export function pickCityPoint(zone: 'plaza' | 'alley' | 'heap' = 'plaza'): { x: number; z: number } {
@@ -552,10 +578,11 @@ export function antagonizeNpc(npc: CityNpc, playerArmed: boolean, roll = Math.ra
 }
 
 const SANCTUARY_CHATTER = [
-  'Folks say whoever buys up the Alley Crash-Pads starts pulling Cycles while they sleep.',
-  'See that giant pillar of light over the curve? Always guides strays to the nearest Colosseum.',
-  'Take a Light-Cycle out past the outer towers if you want real danger—downtown is quiet today.',
-  'Rumors say the Kernel Spire holds the truth behind why the machine froze at 99.7%.',
+  'Heard a pack of .ZIP merchants and .WAV bards are crowding the Purge Grid stands tonight!',
+  'See that giant pillar of light over the horizon curve? Guides every gladiator straight to a Colosseum.',
+  'Rumors say you compiled clean in an old C:\\GAMES partition—doesn’t matter here, just swing fast!',
+  'Take a Light-Cycle past the glowing mushrooms outside town if you want wild spores and sky-mantas.',
+  'Everyone in /DEV/NULL thinks the whole old rig rebooted itself just to crown one last Arena Legend.',
 ];
 
 export function triggerStreetEvent(
@@ -657,20 +684,40 @@ export function triggerStreetEvent(
 
 const REGION_STYLES: StyleId[] = ['murmillo', 'hoplomachus', 'dimachaerus', 'retiarius', 'executioner'];
 
-/** Build 8 lightweight themed NPCs around any non-Cache settlement so every town & frontier ruin feels alive. */
+const BIOME_CITIZEN_EXTS: Record<Settlement['biome'], readonly string[]> = {
+  metropolis: ['tmp', 'wav', 'png', 'json', 'txt', 'svg'],
+  bazaar: ['zip', 'tar', 'csv', 'mp3', 'psd', 'dat'],
+  vault: ['pdf', 'iso', 'bak', 'ttf', 'log', 'md'],
+  frontier: ['err', 'bad', 'cor', 'log', 'tmp', 'bin'],
+  kernel: ['sys', 'cfg', 'dll', 'ini', 'asm', 'bin'],
+};
+
+const BIOME_GLADIATOR_EXTS: Record<Settlement['biome'], readonly string[]> = {
+  metropolis: ['exe', 'dll', 'sys', 'elf'],
+  bazaar: ['wasm', 'rs', 'bat', 'exe'],
+  vault: ['iso', 'cpp', 'dll', 'sys'],
+  frontier: ['elf', 'sh', 'bin', 'asm'],
+  kernel: ['sys', 'asm', 'exe', 'rs'],
+};
+
+/** Build dense File-Type crowds around capitals (20 NPCs) and satellite settlements (12 NPCs) so cities buzz with life. */
 export function createRegionNpcs(s: Settlement): CityNpc[] {
   const solids = collidersNear(s.x, s.z);
   const out: CityNpc[] = [];
   const prefix = s.id.slice(0, 6);
   const isFrontier = s.safety === 'frontier';
+  const total = s.kind === 'capital' ? 20 : 12;
+  const maxRing = s.kind === 'capital' ? 42 : 26;
+  const citExts = BIOME_CITIZEN_EXTS[s.biome];
+  const gladExts = BIOME_GLADIATOR_EXTS[s.biome];
 
-  for (let i = 0; i < 8; i++) {
-    const id = s.seed * 20 + i;
+  for (let i = 0; i < total; i++) {
+    const id = s.seed * 40 + i;
     let px = s.x + Math.cos(i * 0.8) * 14;
     let pz = s.z + Math.sin(i * 0.8) * 14;
-    for (let k = 0; k < 24; k++) {
-      const a = ((i + k * 0.37) / 8) * Math.PI * 2;
-      const r = 10 + ((i * 7 + k * 5) % 24);
+    for (let k = 0; k < 28; k++) {
+      const a = ((i + k * 0.37) / total) * Math.PI * 2;
+      const r = 8 + ((i * 9 + k * 5) % maxRing);
       const cx = s.x + Math.cos(a) * r;
       const cz = s.z + Math.sin(a) * r;
       if (isFree(cx, cz, 1.1, solids, WORLD_BOUNDS)) {
@@ -681,23 +728,26 @@ export function createRegionNpcs(s: Settlement): CityNpc[] {
     }
 
     const role: NpcRole = isFrontier
-      ? i < 4 ? 'corrupted' : 'gladiator'
-      : i < 4 ? 'citizen' : i < 6 ? 'hustler' : i === 6 ? 'gladiator' : 'enforcer';
+      ? i % 2 === 0 ? 'corrupted' : 'gladiator'
+      : i < Math.floor(total * 0.55) ? 'citizen'
+      : i < Math.floor(total * 0.75) ? 'hustler'
+      : i < total - 2 ? 'gladiator'
+      : 'enforcer';
     const style = REGION_STYLES[i % REGION_STYLES.length];
     const gear = gearFromStyle(style);
     const filename =
-      role === 'corrupted' ? `${prefix}_err_${i}.bad`
-      : role === 'enforcer' ? `${prefix}_sec.sys`
-      : role === 'gladiator' ? `${prefix}_champ_${i}.exe`
-      : role === 'hustler' ? `${prefix}_deal_${i}.dat`
-      : `${prefix}_mem_${i}.bak`;
+      role === 'corrupted' ? `${prefix}_err_${i}.${citExts[i % citExts.length]}`
+      : role === 'enforcer' ? `${prefix}_sec_${i}.sec`
+      : role === 'gladiator' ? `${prefix}_champ_${i}.${gladExts[i % gladExts.length]}`
+      : role === 'hustler' ? `${prefix}_broker_${i}.${citExts[(i + 2) % citExts.length]}`
+      : `${prefix}_file_${i}.${citExts[i % citExts.length]}`;
     const color =
       role === 'corrupted' ? '#ff3b5c'
       : role === 'enforcer' ? '#ff4f6d'
       : i % 2 === 0 ? s.accent : s.secondary;
 
-    const tx = s.x + Math.cos(i * 0.8 + 1.6) * 26;
-    const tz = s.z + Math.sin(i * 0.8 + 1.6) * 26;
+    const tx = s.x + Math.cos(i * 0.8 + 1.6) * (maxRing * 0.85);
+    const tz = s.z + Math.sin(i * 0.8 + 1.6) * (maxRing * 0.85);
     out.push({
       id,
       filename,

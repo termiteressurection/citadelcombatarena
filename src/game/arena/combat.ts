@@ -991,6 +991,20 @@ export function checkWallSplat(f: Fighter, limitRadius: number): boolean {
   return false;
 }
 
+/** Tekken Shadow-Box rectangular Wall-Splat when a staggered victim slams into any tunnel/box wall. */
+export function checkBoxWallSplat(f: Fighter, halfX: number, halfZ: number): boolean {
+  if (f.state !== 'stagger' || f.wallSplat > 0) return false;
+  const hitBoundary = Math.abs(f.x) >= halfX - 0.15 || Math.abs(f.z) >= halfZ - 0.15;
+  if (hitBoundary && Math.hypot(f.kx, f.kz) > 4.2) {
+    f.wallSplat = 1.6;
+    f.dazed = 2.8;
+    f.hp = Math.max(1, f.hp - 8);
+    f.stagger = Math.max(f.stagger, 1.35);
+    return true;
+  }
+  return false;
+}
+
 /** Checks if `v` is currently vulnerable to an `[E]` Execution Finisher. */
 export const canExecuteTarget = (v: Fighter): boolean =>
   v.state !== 'dead' && (v.dazed > 0 || (v.state === 'stagger' && v.hp <= v.maxHp * 0.38));

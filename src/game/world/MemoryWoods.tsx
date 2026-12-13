@@ -411,9 +411,9 @@ function approxBiome(x: number, z: number): BiomeId {
 }
 
 function insideAnySettlement(x: number, z: number): boolean {
-  if (Math.hypot(x, z) < 110) return true;
+  if (Math.hypot(x, z) < 96) return true;
   for (const s of SETTLEMENTS) {
-    const pad = s.kind === 'capital' ? 24 : 16;
+    const pad = s.kind === 'capital' ? (s.id === 'cache_city' ? 28 : 24) : 16;
     if (Math.hypot(x - s.x, z - s.z) < s.radius + pad) return true;
   }
   return false;
@@ -429,7 +429,7 @@ export function memoryTreesInCell(cx: number, cz: number): MemoryTreePlacement[]
 
   const list: MemoryTreePlacement[] = [];
   const groveWeight = hashCell(cx >> 1, cz >> 1, 17);
-  const count = groveWeight > 0.56 ? 5 : groveWeight > 0.22 ? 4 : 3;
+  const count = groveWeight > 0.56 ? 6 : groveWeight > 0.22 ? 5 : 4;
 
   for (let i = 0; i < count; i++) {
     const rx = hashCell(cx, cz, i * 11 + 1);
@@ -889,6 +889,11 @@ let floraGeosCache: {
   holoShrine: THREE.BufferGeometry;
   geode: THREE.BufferGeometry;
   waylamp: THREE.BufferGeometry;
+  giantShroom: THREE.BufferGeometry;
+  wonderFlower: THREE.BufferGeometry;
+  dataRabbit: THREE.BufferGeometry;
+  bitBeetle: THREE.BufferGeometry;
+  skyManta: THREE.BufferGeometry;
 } | null = null;
 
 function getFloraGeos() {
@@ -1112,6 +1117,169 @@ function getFloraGeos() {
   lampArm.dispose();
   lampOrb.dispose();
 
+  // Giant Bioluminescent Wonderland Mushroom (curving pale stem, glowing collar, cyan under-gill, spotted cap)
+  const shStemLow = new THREE.CylinderGeometry(0.24, 0.42, 1.3, 7);
+  const shStemTop = new THREE.CylinderGeometry(0.22, 0.26, 1.15, 7);
+  const shCollar = new THREE.TorusGeometry(0.32, 0.08, 5, 10);
+  const shGill = new THREE.CylinderGeometry(1.42, 0.24, 0.22, 9);
+  const shCap = new THREE.ConeGeometry(1.56, 0.92, 9);
+  const shSpot = new THREE.OctahedronGeometry(0.19, 0);
+  const shroomPieces: ColoredGeoPiece[] = [];
+  dummy.position.set(0, 0.62, 0);
+  dummy.rotation.set(0, 0, 0.12);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  shroomPieces.push({ geo: shStemLow, matrix: dummy.matrix.clone(), color: '#b8f4ff' });
+  dummy.position.set(0.08, 1.65, 0.02);
+  dummy.rotation.set(0.06, 0, -0.1);
+  dummy.updateMatrix();
+  shroomPieces.push({ geo: shStemTop, matrix: dummy.matrix.clone(), color: '#effcff' });
+  dummy.position.set(0.06, 1.48, 0.02);
+  dummy.rotation.set(Math.PI / 2, 0, 0);
+  dummy.updateMatrix();
+  shroomPieces.push({ geo: shCollar, matrix: dummy.matrix.clone(), color: '#ffe066' });
+  dummy.position.set(0.08, 2.22, 0.02);
+  dummy.rotation.set(0, 0, -0.06);
+  dummy.updateMatrix();
+  shroomPieces.push({ geo: shGill, matrix: dummy.matrix.clone(), color: '#3ff0ff' });
+  dummy.position.set(0.08, 2.68, 0.02);
+  dummy.rotation.set(0, 0.2, -0.06);
+  dummy.updateMatrix();
+  shroomPieces.push({ geo: shCap, matrix: dummy.matrix.clone(), color: '#ff4fd8' });
+  const spotCols = ['#ffe066', '#4dffa0', '#5ef2ff', '#ffffff'];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    const rad = i % 2 === 0 ? 0.72 : 1.04;
+    dummy.position.set(0.08 + Math.cos(a) * rad, i % 2 === 0 ? 2.86 : 2.66, 0.02 + Math.sin(a) * rad);
+    dummy.rotation.set(0.2, a, 0.2);
+    dummy.scale.set(1.1, 0.55, 1.1);
+    dummy.updateMatrix();
+    shroomPieces.push({ geo: shSpot, matrix: dummy.matrix.clone(), color: spotCols[i % spotCols.length] });
+  }
+  shStemLow.dispose();
+  shStemTop.dispose();
+  shCollar.dispose();
+  shGill.dispose();
+  shCap.dispose();
+  shSpot.dispose();
+
+  // Wonderland Spiral Bell Wildflower (tall curved neon stem + leaf blades + hanging lantern bloom)
+  const flStem = new THREE.CylinderGeometry(0.06, 0.11, 2.1, 5);
+  const flLeaf = new THREE.ConeGeometry(0.22, 0.72, 4);
+  const flBell = new THREE.ConeGeometry(0.56, 0.78, 7);
+  const flCore = new THREE.OctahedronGeometry(0.2, 0);
+  const flowerPieces: ColoredGeoPiece[] = [];
+  dummy.position.set(0, 1.0, 0);
+  dummy.rotation.set(0.18, 0, -0.14);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  flowerPieces.push({ geo: flStem, matrix: dummy.matrix.clone(), color: '#4dffa0' });
+  for (let i = 0; i < 2; i++) {
+    const side = i === 0 ? -1 : 1;
+    dummy.position.set(side * 0.24, 0.55 + i * 0.28, 0);
+    dummy.rotation.set(0.3, i * 1.9, side * 0.85);
+    dummy.scale.set(1, 1, 0.4);
+    dummy.updateMatrix();
+    flowerPieces.push({ geo: flLeaf, matrix: dummy.matrix.clone(), color: '#2dd4bf' });
+  }
+  dummy.position.set(0.28, 1.85, 0.26);
+  dummy.rotation.set(Math.PI - 0.35, 0, -0.2);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  flowerPieces.push({ geo: flBell, matrix: dummy.matrix.clone(), color: '#c084fc' });
+  dummy.position.set(0.32, 1.48, 0.32);
+  dummy.rotation.set(0, 0.4, 0);
+  dummy.updateMatrix();
+  flowerPieces.push({ geo: flCore, matrix: dummy.matrix.clone(), color: '#ffe066' });
+  flStem.dispose();
+  flLeaf.dispose();
+  flBell.dispose();
+  flCore.dispose();
+
+  // Hopping Data-Rabbit Critter (faces +Z forward)
+  const rbBody = new THREE.DodecahedronGeometry(0.32, 0);
+  const rbHead = new THREE.DodecahedronGeometry(0.21, 0);
+  const rbEar = new THREE.ConeGeometry(0.065, 0.48, 4);
+  const rbTail = new THREE.OctahedronGeometry(0.11, 0);
+  const rabbitPieces: ColoredGeoPiece[] = [];
+  dummy.position.set(0, 0.26, 0);
+  dummy.rotation.set(0.15, 0, 0);
+  dummy.scale.set(0.86, 0.82, 1.32);
+  dummy.updateMatrix();
+  rabbitPieces.push({ geo: rbBody, matrix: dummy.matrix.clone(), color: '#eafaff' });
+  dummy.position.set(0, 0.46, 0.32);
+  dummy.rotation.set(-0.1, 0, 0);
+  dummy.scale.set(0.95, 0.9, 1.15);
+  dummy.updateMatrix();
+  rabbitPieces.push({ geo: rbHead, matrix: dummy.matrix.clone(), color: '#ffffff' });
+  for (const sx of [-0.08, 0.08]) {
+    dummy.position.set(sx, 0.78, 0.26);
+    dummy.rotation.set(-0.22, 0, -sx * 2.2);
+    dummy.scale.set(1, 1, 0.65);
+    dummy.updateMatrix();
+    rabbitPieces.push({ geo: rbEar, matrix: dummy.matrix.clone(), color: '#ff4fd8' });
+  }
+  dummy.position.set(0, 0.28, -0.4);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  rabbitPieces.push({ geo: rbTail, matrix: dummy.matrix.clone(), color: '#ffe066' });
+  rbBody.dispose();
+  rbHead.dispose();
+  rbEar.dispose();
+  rbTail.dispose();
+
+  // Scuttling Bit-Beetle Critter (iridescent neon carapace + golden crest + antennae)
+  const btShell = new THREE.OctahedronGeometry(0.32, 0);
+  const btCrest = new THREE.BoxGeometry(0.12, 0.08, 0.52);
+  const btHorn = new THREE.ConeGeometry(0.04, 0.24, 4);
+  const beetlePieces: ColoredGeoPiece[] = [];
+  dummy.position.set(0, 0.16, 0);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(0.95, 0.5, 1.25);
+  dummy.updateMatrix();
+  beetlePieces.push({ geo: btShell, matrix: dummy.matrix.clone(), color: '#4dffa0' });
+  dummy.position.set(0, 0.26, 0.02);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  beetlePieces.push({ geo: btCrest, matrix: dummy.matrix.clone(), color: '#ffe066' });
+  for (const sx of [-0.11, 0.11]) {
+    dummy.position.set(sx, 0.2, 0.36);
+    dummy.rotation.set(0.95, sx * 1.4, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    beetlePieces.push({ geo: btHorn, matrix: dummy.matrix.clone(), color: '#3ff0ff' });
+  }
+  btShell.dispose();
+  btCrest.dispose();
+  btHorn.dispose();
+
+  // Gliding Neon Sky-Manta (soaring figure-8 ribbon ray)
+  const mnBody = new THREE.ConeGeometry(0.24, 1.15, 5);
+  const mnWing = new THREE.ConeGeometry(0.75, 1.45, 3);
+  const mnTail = new THREE.BoxGeometry(0.07, 0.05, 1.25);
+  const mantaPieces: ColoredGeoPiece[] = [];
+  dummy.position.set(0, 0, 0.12);
+  dummy.rotation.set(Math.PI / 2, 0, 0);
+  dummy.scale.set(1, 1, 0.45);
+  dummy.updateMatrix();
+  mantaPieces.push({ geo: mnBody, matrix: dummy.matrix.clone(), color: '#ffe066' });
+  for (const side of [-1, 1]) {
+    dummy.position.set(side * 0.72, 0.06, -0.05);
+    dummy.rotation.set(Math.PI / 2, side * 0.32, side * -Math.PI / 2);
+    dummy.scale.set(0.35, 1.1, 1.0);
+    dummy.updateMatrix();
+    mantaPieces.push({ geo: mnWing, matrix: dummy.matrix.clone(), color: side < 0 ? '#ff4fd8' : '#3ff0ff' });
+  }
+  dummy.position.set(0, 0, -0.85);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  mantaPieces.push({ geo: mnTail, matrix: dummy.matrix.clone(), color: '#c084fc' });
+  mnBody.dispose();
+  mnWing.dispose();
+  mnTail.dispose();
+
   floraGeosCache = {
     fern: mergeColoredPieces(fernPieces),
     bloom: mergeColoredPieces(bloomPieces),
@@ -1125,6 +1293,11 @@ function getFloraGeos() {
     holoShrine: mergeColoredPieces(holoShrinePieces),
     geode: mergeColoredPieces(geodePieces),
     waylamp: mergeColoredPieces(waylampPieces),
+    giantShroom: mergeColoredPieces(shroomPieces),
+    wonderFlower: mergeColoredPieces(flowerPieces),
+    dataRabbit: mergeColoredPieces(rabbitPieces),
+    bitBeetle: mergeColoredPieces(beetlePieces),
+    skyManta: mergeColoredPieces(mantaPieces),
   };
   return floraGeosCache;
 }
@@ -1139,12 +1312,58 @@ const MAX_ARCHES = 64;
 const MAX_SHRINES = 64;
 const MAX_GEODES = 110;
 const MAX_WAYLAMPS = 90;
+const MAX_SHROOMS = 160;
+const MAX_WONDER_FLOWERS = 180;
+const MAX_RABBITS = 28;
+const MAX_BEETLES = 32;
+const MAX_MANTAS = 16;
 const MAX_RINGS = 32;
 const MAX_ECHOES = MEMORY_ECHOES.length;
 
+interface RoamingCritter {
+  init: boolean;
+  x: number;
+  z: number;
+  ax: number;
+  az: number;
+  yaw: number;
+  phase: number;
+  speed: number;
+  scale: number;
+  fleeT: number;
+}
+
+function makeCritterPool(count: number): RoamingCritter[] {
+  return Array.from({ length: count }, (_, i) => ({
+    init: false,
+    x: 0,
+    z: 0,
+    ax: 0,
+    az: 0,
+    yaw: i * 1.1,
+    phase: i * 0.87,
+    speed: 2.8 + (i % 4) * 0.5,
+    scale: 0.85 + (i % 5) * 0.14,
+    fleeT: 0,
+  }));
+}
+
+function pickWildPointNear(px: number, pz: number, seed: number, minR = 26, maxR = 115): { x: number; z: number } | null {
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const a = hashCell(seed, attempt, 911) * Math.PI * 2;
+    const r = minR + hashCell(attempt, seed, 917) * (maxR - minR);
+    const wx = px + Math.cos(a) * r;
+    const wz = pz + Math.sin(a) * r;
+    if (Math.abs(wx) < 1940 && Math.abs(wz) < 1940 && !insideAnySettlement(wx, wz)) {
+      return { x: wx, z: wz };
+    }
+  }
+  return null;
+}
+
 /**
- * Streams Citadel Memory-Tree groves (8 variations), lush ground wilderness flora,
- * stones/lanterns, Overclock Boost-Archways, and the 16 Memory Echo Shrines at 60 FPS.
+ * Streams Citadel Memory-Tree groves (8 variations), lush Alice-in-Wonderland flora
+ * (giant glowing mushrooms, crystal wildflowers), roaming critters, Boost-Archways, and Memory Echoes at 60 FPS.
  */
 export function MemoryWoodsAndFlora({
   playerPos,
@@ -1180,18 +1399,29 @@ export function MemoryWoodsAndFlora({
   const shrineRef = useRef<THREE.InstancedMesh>(null!);
   const geodeRef = useRef<THREE.InstancedMesh>(null!);
   const waylampRef = useRef<THREE.InstancedMesh>(null!);
+  const shroomRef = useRef<THREE.InstancedMesh>(null!);
+  const wonderFlowerRef = useRef<THREE.InstancedMesh>(null!);
+  const rabbitRef = useRef<THREE.InstancedMesh>(null!);
+  const beetleRef = useRef<THREE.InstancedMesh>(null!);
+  const mantaRef = useRef<THREE.InstancedMesh>(null!);
   const ringRef = useRef<THREE.InstancedMesh>(null!);
   const echoBaseRef = useRef<THREE.InstancedMesh>(null!);
   const echoCrystalRef = useRef<THREE.InstancedMesh>(null!);
   const claimedSet = useMemo(() => new Set(claimedEchoes), [claimedEchoes]);
 
+  const rabbits = useRef<RoamingCritter[]>(makeCritterPool(MAX_RABBITS));
+  const beetles = useRef<RoamingCritter[]>(makeCritterPool(MAX_BEETLES));
+  const mantas = useRef<RoamingCritter[]>(makeCritterPool(MAX_MANTAS));
+
   const lastGrid = useRef({ cx: 99999, cz: 99999 });
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const tmpColor = useMemo(() => new THREE.Color(), []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, rawDelta) => {
     // Keep uCurveRadius sync active even during initial ticks
     void CURVE_UNIFORMS;
+    const dt = Math.min(rawDelta, 0.05);
+    const t = clock.elapsedTime;
     const px = playerPos.current.x;
     const pz = playerPos.current.z;
     const gcx = Math.round(px / 28);
@@ -1199,10 +1429,9 @@ export function MemoryWoodsAndFlora({
 
     // Gently bob floating lanterns & animate the 16 Memory Echo Obelisks
     if (lanternRef.current && lanternRef.current.count > 0) {
-      lanternRef.current.position.y = Math.sin(clock.elapsedTime * 2.1) * 0.25;
+      lanternRef.current.position.y = Math.sin(t * 2.1) * 0.25;
     }
     if (echoBaseRef.current && echoCrystalRef.current) {
-      const t = clock.elapsedTime;
       echoBaseRef.current.count = MAX_ECHOES;
       echoCrystalRef.current.count = MAX_ECHOES;
       for (let i = 0; i < MAX_ECHOES; i++) {
@@ -1229,6 +1458,125 @@ export function MemoryWoodsAndFlora({
       if (echoCrystalRef.current.instanceColor) echoCrystalRef.current.instanceColor.needsUpdate = true;
     }
 
+    // Animate Alice-in-Wonderland critters (zero per-frame heap allocations)
+    if (rabbitRef.current) {
+      let rCount = 0;
+      for (let i = 0; i < rabbits.current.length; i++) {
+        const rb = rabbits.current[i];
+        const dx = rb.x - px;
+        const dz = rb.z - pz;
+        const d2 = dx * dx + dz * dz;
+        if (!rb.init || d2 > 140 * 140) {
+          const spot = pickWildPointNear(px, pz, i * 19 + gcx * 7 + gcz * 13);
+          if (!spot) {
+            rb.init = false;
+            continue;
+          }
+          rb.init = true;
+          rb.x = spot.x;
+          rb.z = spot.z;
+          rb.ax = spot.x;
+          rb.az = spot.z;
+          rb.fleeT = 0;
+        }
+        if (d2 < 11 * 11 && rb.fleeT <= 0.1) {
+          rb.yaw = Math.atan2(rb.x - px, rb.z - pz);
+          rb.fleeT = 1.8;
+        }
+        rb.fleeT = Math.max(0, rb.fleeT - dt);
+        const speed = rb.fleeT > 0 ? 11.5 : 3.2;
+        if (rb.fleeT <= 0) rb.yaw += Math.sin(t * 0.75 + i * 1.9) * 1.15 * dt;
+        const nx = rb.x + Math.sin(rb.yaw) * speed * dt;
+        const nz = rb.z + Math.cos(rb.yaw) * speed * dt;
+        if (Math.abs(nx) > 1950 || Math.abs(nz) > 1950 || insideAnySettlement(nx, nz)) {
+          rb.yaw += Math.PI * 0.72;
+        } else {
+          rb.x = nx;
+          rb.z = nz;
+        }
+        rb.phase += dt * (rb.fleeT > 0 ? 10.5 : 5.6);
+        const hop = Math.abs(Math.sin(rb.phase));
+        const hopY = hop * (rb.fleeT > 0 ? 1.35 : 0.72);
+        dummy.position.set(rb.x, hopY, rb.z);
+        dummy.rotation.set(-Math.cos(rb.phase) * 0.24, rb.yaw, 0);
+        dummy.scale.setScalar(rb.scale * 1.15);
+        dummy.updateMatrix();
+        rabbitRef.current.setMatrixAt(rCount++, dummy.matrix);
+      }
+      rabbitRef.current.count = rCount;
+      rabbitRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (beetleRef.current) {
+      let bCount = 0;
+      for (let i = 0; i < beetles.current.length; i++) {
+        const bt = beetles.current[i];
+        const dx = bt.x - px;
+        const dz = bt.z - pz;
+        if (!bt.init || dx * dx + dz * dz > 130 * 130) {
+          const spot = pickWildPointNear(px, pz, i * 29 + gcx * 11 + gcz * 5, 18, 105);
+          if (!spot) {
+            bt.init = false;
+            continue;
+          }
+          bt.init = true;
+          bt.x = spot.x;
+          bt.z = spot.z;
+        }
+        bt.yaw += Math.sin(t * 1.35 + i * 2.3) * 1.75 * dt;
+        const nx = bt.x + Math.sin(bt.yaw) * bt.speed * dt;
+        const nz = bt.z + Math.cos(bt.yaw) * bt.speed * dt;
+        if (Math.abs(nx) > 1950 || Math.abs(nz) > 1950 || insideAnySettlement(nx, nz)) {
+          bt.yaw += Math.PI * 0.65;
+        } else {
+          bt.x = nx;
+          bt.z = nz;
+        }
+        dummy.position.set(bt.x, 0.03 + Math.abs(Math.sin(t * 9 + i)) * 0.05, bt.z);
+        dummy.rotation.set(0, bt.yaw, Math.sin(t * 12 + i) * 0.06);
+        dummy.scale.setScalar(bt.scale);
+        dummy.updateMatrix();
+        beetleRef.current.setMatrixAt(bCount++, dummy.matrix);
+      }
+      beetleRef.current.count = bCount;
+      beetleRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (mantaRef.current) {
+      let mCount = 0;
+      for (let i = 0; i < mantas.current.length; i++) {
+        const mn = mantas.current[i];
+        const dx = mn.ax - px;
+        const dz = mn.az - pz;
+        if (!mn.init || dx * dx + dz * dz > 185 * 185) {
+          const spot = pickWildPointNear(px, pz, i * 37 + gcx * 3 + gcz * 17, 24, 145);
+          if (!spot) {
+            mn.init = false;
+            continue;
+          }
+          mn.init = true;
+          mn.ax = spot.x;
+          mn.az = spot.z;
+        }
+        const orbitR = 16 + (i % 4) * 7;
+        const ang = t * (0.28 + (i % 3) * 0.07) + i * 1.7;
+        const mx = mn.ax + Math.cos(ang) * orbitR;
+        const mz = mn.az + Math.sin(ang * 0.5) * orbitR * 0.85;
+        const vx = -Math.sin(ang) * orbitR;
+        const vz = Math.cos(ang * 0.5) * 0.5 * orbitR * 0.85;
+        const yaw = Math.atan2(vx, vz);
+        const my = 9.5 + (i % 4) * 3.2 + Math.sin(t * 1.4 + i) * 1.4;
+        dummy.position.set(mx, my, mz);
+        dummy.rotation.set(0.08 * Math.sin(t * 1.2 + i), yaw, Math.sin(ang) * 0.34);
+        const s = mn.scale * 1.65;
+        dummy.scale.set(s, s * (0.82 + Math.sin(t * 4.2 + i) * 0.24), s);
+        dummy.updateMatrix();
+        mantaRef.current.setMatrixAt(mCount++, dummy.matrix);
+      }
+      mantaRef.current.count = mCount;
+      mantaRef.current.instanceMatrix.needsUpdate = true;
+    }
+
     if (gcx === lastGrid.current.cx && gcz === lastGrid.current.cz) return;
     lastGrid.current.cx = gcx;
     lastGrid.current.cz = gcz;
@@ -1239,7 +1587,7 @@ export function MemoryWoodsAndFlora({
       wireframe: [], dream: [], acid: [], ukiyoe: [],
       cathedral: [], crt: [], kintsugi: [], biolume: [],
     };
-    for (const t of nearbyTrees) grouped[t.variant].push(t);
+    for (const tr of nearbyTrees) grouped[tr.variant].push(tr);
 
     for (const v of TREE_VARIANT_IDS) {
       const items = grouped[v];
@@ -1269,16 +1617,17 @@ export function MemoryWoodsAndFlora({
       if (cMesh.instanceColor) cMesh.instanceColor.needsUpdate = true;
     }
 
-    // 2. Populate lush ground flora, mossy stones & floating lanterns in nearby wilderness cells
+    // 2. Populate lush Alice-in-Wonderland flora (giant mushrooms, spiral bells, ferns, blooms, bamboo, geodes)
     const cMinX = Math.floor((px - 170) / CELL_SIZE);
     const cMaxX = Math.floor((px + 170) / CELL_SIZE);
     const cMinZ = Math.floor((pz - 170) / CELL_SIZE);
     const cMaxZ = Math.floor((pz + 170) / CELL_SIZE);
 
     let fIdx = 0, bIdx = 0, bmIdx = 0, sIdx = 0, lIdx = 0, aIdx = 0, shIdx = 0, gIdx = 0, wIdx = 0;
+    let mshIdx = 0, wfIdx = 0;
     for (let cx = cMinX; cx <= cMaxX; cx++) {
       for (let cz = cMinZ; cz <= cMaxZ; cz++) {
-        for (let k = 0; k < 18; k++) {
+        for (let k = 0; k < 26; k++) {
           const rx = hashCell(cx, cz, 800 + k * 5);
           const rz = hashCell(cx, cz, 801 + k * 5);
           const fx = cx * CELL_SIZE + rx * CELL_SIZE;
@@ -1289,24 +1638,29 @@ export function MemoryWoodsAndFlora({
           const kindRoll = hashCell(cx, cz, 802 + k * 5);
           const yaw = hashCell(cx, cz, 803 + k * 5) * Math.PI * 2;
           const sc = 0.72 + hashCell(cx, cz, 804 + k * 5) * 0.75;
+          const isGiantShroom = kindRoll >= 0.42 && kindRoll < 0.56;
           dummy.position.set(fx, 0, fz);
           dummy.rotation.set(0, yaw, 0);
-          dummy.scale.setScalar(sc);
+          dummy.scale.setScalar(isGiantShroom ? 0.95 + hashCell(cx, cz, 804 + k * 5) * 1.45 : sc);
           dummy.updateMatrix();
 
-          if (kindRoll < 0.25 && fIdx < MAX_FERNS) {
+          if (kindRoll < 0.18 && fIdx < MAX_FERNS) {
             fernRef.current?.setMatrixAt(fIdx++, dummy.matrix);
-          } else if (kindRoll < 0.45 && bIdx < MAX_BLOOMS) {
+          } else if (kindRoll < 0.30 && bIdx < MAX_BLOOMS) {
             bloomRef.current?.setMatrixAt(bIdx++, dummy.matrix);
-          } else if (kindRoll < 0.60 && bmIdx < MAX_BAMBOO) {
+          } else if (kindRoll < 0.42 && wfIdx < MAX_WONDER_FLOWERS) {
+            wonderFlowerRef.current?.setMatrixAt(wfIdx++, dummy.matrix);
+          } else if (kindRoll < 0.56 && mshIdx < MAX_SHROOMS) {
+            shroomRef.current?.setMatrixAt(mshIdx++, dummy.matrix);
+          } else if (kindRoll < 0.68 && bmIdx < MAX_BAMBOO) {
             bambooRef.current?.setMatrixAt(bmIdx++, dummy.matrix);
-          } else if (kindRoll < 0.70 && sIdx < MAX_STONES) {
+          } else if (kindRoll < 0.76 && sIdx < MAX_STONES) {
             stoneRef.current?.setMatrixAt(sIdx++, dummy.matrix);
-          } else if (kindRoll < 0.78 && lIdx < MAX_LANTERNS) {
+          } else if (kindRoll < 0.82 && lIdx < MAX_LANTERNS) {
             lanternRef.current?.setMatrixAt(lIdx++, dummy.matrix);
-          } else if (kindRoll < 0.85 && gIdx < MAX_GEODES) {
+          } else if (kindRoll < 0.88 && gIdx < MAX_GEODES) {
             geodeRef.current?.setMatrixAt(gIdx++, dummy.matrix);
-          } else if (kindRoll < 0.91 && wIdx < MAX_WAYLAMPS) {
+          } else if (kindRoll < 0.92 && wIdx < MAX_WAYLAMPS) {
             waylampRef.current?.setMatrixAt(wIdx++, dummy.matrix);
           } else if (kindRoll < 0.96 && aIdx < MAX_ARCHES) {
             archRef.current?.setMatrixAt(aIdx++, dummy.matrix);
@@ -1319,6 +1673,8 @@ export function MemoryWoodsAndFlora({
 
     if (fernRef.current) { fernRef.current.count = fIdx; fernRef.current.instanceMatrix.needsUpdate = true; }
     if (bloomRef.current) { bloomRef.current.count = bIdx; bloomRef.current.instanceMatrix.needsUpdate = true; }
+    if (wonderFlowerRef.current) { wonderFlowerRef.current.count = wfIdx; wonderFlowerRef.current.instanceMatrix.needsUpdate = true; }
+    if (shroomRef.current) { shroomRef.current.count = mshIdx; shroomRef.current.instanceMatrix.needsUpdate = true; }
     if (bambooRef.current) { bambooRef.current.count = bmIdx; bambooRef.current.instanceMatrix.needsUpdate = true; }
     if (stoneRef.current) { stoneRef.current.count = sIdx; stoneRef.current.instanceMatrix.needsUpdate = true; }
     if (lanternRef.current) { lanternRef.current.count = lIdx; lanternRef.current.instanceMatrix.needsUpdate = true; }
@@ -1377,6 +1733,11 @@ export function MemoryWoodsAndFlora({
       ))}
       <instancedMesh ref={fernRef} args={[floraGeos.fern, mats.floraMat, MAX_FERNS]} count={0} frustumCulled={false} />
       <instancedMesh ref={bloomRef} args={[floraGeos.bloom, mats.floraMat, MAX_BLOOMS]} count={0} frustumCulled={false} />
+      <instancedMesh ref={wonderFlowerRef} args={[floraGeos.wonderFlower, mats.ornamentMat, MAX_WONDER_FLOWERS]} count={0} frustumCulled={false} />
+      <instancedMesh ref={shroomRef} args={[floraGeos.giantShroom, mats.ornamentMat, MAX_SHROOMS]} count={0} frustumCulled={false} />
+      <instancedMesh ref={rabbitRef} args={[floraGeos.dataRabbit, mats.floraMat, MAX_RABBITS]} count={0} frustumCulled={false} />
+      <instancedMesh ref={beetleRef} args={[floraGeos.bitBeetle, mats.floraMat, MAX_BEETLES]} count={0} frustumCulled={false} />
+      <instancedMesh ref={mantaRef} args={[floraGeos.skyManta, mats.ornamentMat, MAX_MANTAS]} count={0} frustumCulled={false} />
       <instancedMesh ref={bambooRef} args={[floraGeos.bamboo, mats.floraMat, MAX_BAMBOO]} count={0} frustumCulled={false} />
       <instancedMesh ref={stoneRef} args={[floraGeos.stone, mats.stoneMat, MAX_STONES]} count={0} frustumCulled={false} />
       <instancedMesh ref={lanternRef} args={[floraGeos.lantern, mats.ornamentMat, MAX_LANTERNS]} count={0} frustumCulled={false} />

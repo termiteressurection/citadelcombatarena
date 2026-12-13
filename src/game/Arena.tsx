@@ -8,12 +8,12 @@ import { cloneTex, getPs1Texture, makePs1Material } from './art/ps1Textures';
 import { sfx } from './art/sfx';
 import Starfield from './art/Starfield';
 import {
-  ATTACKS, DODGE_TIME, KINDS, LIMB_KEYS, NO_INTENT, aiIntent, canExecuteTarget, checkWallSplat, defaultMods, drinkFlask,
+  ATTACKS, DODGE_TIME, KINDS, LIMB_KEYS, NO_INTENT, aiIntent, canExecuteTarget, checkBoxWallSplat, defaultMods, drinkFlask,
   gearOf, makeFighter, parryWindowOf, resolveStrike, spawnDroppedWeapon, stepFighter, stepWeaponProps,
   throwFighterWeapon, tryExecute, tryPickupWeapon, windupOf,
   type ArenaWeaponProp, type Fighter, type HitEvent, type Intent, type LimbKey, type StanceHeight,
 } from './arena/combat';
-import { ARENA_RADIUS, createArenaWorld, initPhysics, RAPIER } from './arena/physics';
+import { createArenaWorld, initPhysics, RAPIER, STAGE_HALF_X, STAGE_HALF_Z } from './arena/physics';
 import { PARTS, Ragdoll, SeveredPiece } from './arena/ragdoll';
 import { DashGhosts, GhostPool, ShardPool, SlashPool, SlashRibbons } from './arena/effects';
 import { fullLimbHud, toLimbHud, useArena, type LimbHud } from './arena/arenaStore';
@@ -27,8 +27,7 @@ import { COLOSSEUMS, type CapitalId } from './world/universe';
 import { consumeMouseLook, keys, pressed } from './input';
 import { useGame, type SpectatorBout } from './store';
 
-const KB_YAW_SENS = 0.06;
-const CAM_DIST = 5.2, CAM_HEIGHT = 3.35 + 1.6, LOOK_AHEAD = 8.8, LOOK_HEIGHT = 1.6 + 1.55, CAM_LERP = 0.18;
+const CAM_LERP = 0.18;
 
 const LIMB_Y: Record<LimbKey, number> = { head: 1.85, torso: 1.25, armL: 1.35, armR: 1.35, legL: 0.45, legR: 0.45 };
 
@@ -136,7 +135,8 @@ function newWorld(
   } else {
     const playerGear = queryStyle ? gearFromStyle(queryStyle) : resolveLoadout(gs.loadout);
     const mods = buildPlayerMods(gs.stats, playerGear, gs.dailyBuffs, modsFor(boons));
-    const player = makeFighter(0, 'player', 0, 8, mods, queryStyle ?? gs.style, playerGear);
+    const player = makeFighter(0, 'player', -4.2, 0, mods, queryStyle ?? gs.style, playerGear);
+    player.yaw = Math.PI / 2;
     player.stats = { ...player.stats, color: lookColor(gs.look) };
     if (carry > 0) player.hp = Math.min(player.maxHp, carry + Math.max(0, player.maxHp - carryMax));
     fighters = [player];
@@ -148,7 +148,9 @@ function newWorld(
         if (specialKind === 'garbage_collector' && i === 0) eMods.maxHp = 180;
         else if (specialKind === 'nemesis' && nemesisRival) eMods.maxHp = nemesisRival.level * 28;
         else if (specialKind === 'v01_boss') eMods.maxHp = 95;
-        const e = makeFighter(i + 1, item.kind, (i - (card.enemies.length - 1) / 2) * 4, -8, eMods, item.style, eGear);
+        const spawnZ = (i - (card.enemies.length - 1) / 2) * 2.1;
+        const e = makeFighter(i + 1, item.kind, 4.2, spawnZ, eMods, item.style, eGear);
+        e.yaw = -Math.PI / 2;
         e.stats = {
           ...e.stats,
           name: item.name,
@@ -158,7 +160,9 @@ function newWorld(
       });
     } else {
       roster.forEach((item, i) => {
-        const e = makeFighter(i + 1, item.kind, (i - (roster.length - 1) / 2) * 4, -8, defaultMods(), item.style);
+        const spawnZ = (i - (roster.length - 1) / 2) * 2.1;
+        const e = makeFighter(i + 1, item.kind, 4.2, spawnZ, defaultMods(), item.style);
+        e.yaw = -Math.PI / 2;
         e.stats = { ...e.stats, color: styleOf(item.style).color };
         fighters.push(e);
       });
@@ -175,7 +179,7 @@ function newWorld(
     hitstop: 0, slowMo: 0, shake: 0, fovKick: 0, time: 0, acc: 0,
     phase: 'intro', phaseT: 0, ragVersion: 0, debrisVersion: 0, propVersion: 0, nextPropId: 100, weaponProps: [],
     buf: { light: 0, heavy: 0, bash: 0, dodge: 0, parry: 0, jump: 0 },
-    camFwd: new THREE.Vector2(0, -1), sideCamDir: new THREE.Vector2(1, 0), lastTapA: -9, lastTapD: -9, yaw: 0, pitch: 0,
+    camFwd: new THREE.Vector2(0, -1), sideCamDir: new THREE.Vector2(0, 1), lastTapA: -9, lastTapD: -9, yaw: 0, pitch: 0,
     lockOn: true, lockedId: fighters[1]?.id ?? null, calloutId: 0, settled: false,
   };
 }
@@ -364,58 +368,31 @@ function onHit(w: ArenaWorld, e: HitEvent) {
   }
 }
 
-function playerIntent(w: ArenaWorld, locked: Fighter | null): Intent {
+function playerIntent(w: ArenaWorld, _locked: Fighter | null): Intent {
   const b = w.buf;
   const upHeld = keys.has('KeyW') || keys.has('ArrowUp');
   const downHeld = keys.has('KeyS') || keys.has('ArrowDown');
   const stance: StanceHeight = upHeld && !downHeld ? 'high' : downHeld && !upHeld ? 'low' : 'mid';
 
-  if (w.lockOn && locked) {
-    // 2.5D Tekken x Nidhogg lane controls perpendicular to sideCamDir
-    const screenRightX = w.sideCamDir.y;
-    const screenRightZ = -w.sideCamDir.x;
-    const fwdCamX = -w.sideCamDir.x;
-    const fwdCamZ = -w.sideCamDir.y;
-    const rightInput = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-    const depthInput = stance === 'high' ? 1 : stance === 'low' ? -1 : 0;
+  // Tekken Shadow-Box 3D movement:
+  // A/D moves Left (-X) / Right (+X); W/S moves smoothly into Background (-Z) / Foreground (+Z) lanes
+  const rightInput =
+    (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
+    (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+  const depthInput = (downHeld ? 1 : 0) - (upHeld ? 1 : 0);
+  const mag = Math.hypot(rightInput, depthInput);
 
-    let moveX = screenRightX * rightInput;
-    let moveZ = screenRightZ * rightInput;
-    if (b.dodge > 0 && depthInput !== 0 && rightInput === 0) {
-      moveX = fwdCamX * depthInput;
-      moveZ = fwdCamZ * depthInput;
-    }
-    return {
-      moveX,
-      moveZ,
-      light: b.light > 0,
-      heavy: b.heavy > 0,
-      bash: b.bash > 0,
-      block: keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyL'),
-      parry: b.parry > 0,
-      dodge: b.dodge > 0,
-      jump: b.jump > 0,
-      stance,
-    };
-  }
-
-  const fx = w.camFwd.x, fz = w.camFwd.y;
-  let fwd = 0, side = 0;
-  if (upHeld) fwd += 1;
-  if (downHeld) fwd -= 1;
-  if (keys.has('KeyD') || keys.has('ArrowRight')) side += 1;
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) side -= 1;
-  const rx = -fz, rz = fx;
-  const l = Math.hypot(fwd, side);
   return {
-    moveX: l > 0 ? (fx * fwd + rx * side) / l : 0,
-    moveZ: l > 0 ? (fz * fwd + rz * side) / l : 0,
-    light: b.light > 0, heavy: b.heavy > 0, bash: b.bash > 0,
-    block: keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyL'),
+    moveX: mag > 1 ? rightInput / mag : rightInput,
+    moveZ: mag > 1 ? depthInput / mag : depthInput,
+    light: b.light > 0,
+    heavy: b.heavy > 0,
+    bash: b.bash > 0,
+    block: keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyL') || keys.has('KeyQ'),
     parry: b.parry > 0,
     dodge: b.dodge > 0,
     jump: b.jump > 0,
-    stance: 'mid',
+    stance,
   };
 }
 
@@ -455,7 +432,7 @@ function simulate(w: ArenaWorld, dt: number, bout: number) {
   } else {
     if (pressed('KeyJ') || pressed('Mouse0')) b.light = 0.22;
     if (pressed('KeyK') || pressed('Mouse2')) b.heavy = 0.22;
-    if (pressed('ShiftLeft') || pressed('ShiftRight') || pressed('KeyL')) b.parry = 0.16;
+    if (pressed('ShiftLeft') || pressed('ShiftRight') || pressed('KeyL') || pressed('KeyQ')) b.parry = 0.16;
 
     // [F]: Hurl Weapon across screen, Grab Fallen Weapon, or Bare-Handed Shove
     if (w.phase === 'fight' && player.state !== 'dead' && pressed('KeyF')) {
@@ -543,68 +520,22 @@ function simulate(w: ArenaWorld, dt: number, bout: number) {
     hud.set({ tauntCd: 4.2, callout: { text: 'CROWD ROARS! +28 FAVOR', color: '#ffd866', id: ++w.calloutId } });
   }
 
-  // Lock-On toggle / cycle target via Tab
-  if (pressed('Tab')) {
-    if (!w.lockOn && liveFoes.length > 0) {
-      w.lockOn = true; w.lockedId = liveFoes[0].id;
-    } else if (w.lockOn) {
-      const idx = liveFoes.findIndex((f) => f.id === w.lockedId);
-      if (idx >= 0 && idx < liveFoes.length - 1) w.lockedId = liveFoes[idx + 1].id;
-      else { w.lockOn = false; w.lockedId = null; }
-    }
+  // Cycle locked rival via Tab (never unlocks the Shadow-Box camera)
+  if (pressed('Tab') && liveFoes.length > 0) {
+    const idx = liveFoes.findIndex((f) => f.id === w.lockedId);
+    w.lockedId = liveFoes[(idx + 1) % liveFoes.length].id;
   }
-  let locked = w.lockOn ? liveFoes.find((f) => f.id === w.lockedId) ?? null : null;
-  if (w.lockOn && !locked && liveFoes.length > 0) {
+  w.lockOn = true;
+  let locked = liveFoes.find((f) => f.id === w.lockedId) ?? null;
+  if (!locked && liveFoes.length > 0) {
     locked = nearestFoe(player, w.fighters);
     w.lockedId = locked?.id ?? null;
   }
 
-  const mouseLook = consumeMouseLook();
-  let pivotLocalVx = 0;
-  // Camera orientation: 2.5D perpendicular side-cam when locked on (+ 3D stationary lane rotation), or free orbit
-  if (w.lockOn && locked) {
-    if (fighting && player.state === 'idle') {
-      const rightInput = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-      if (rightInput === 0) {
-        const upK = keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0;
-        const dnK = keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0;
-        const laneRotate = THREE.MathUtils.clamp((upK - dnK) + (keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyE') ? 1 : 0) - mouseLook.dx * 0.08, -1.6, 1.6);
-        if (Math.abs(laneRotate) > 0.01) {
-          const relX = player.x - locked.x;
-          const relZ = player.z - locked.z;
-          const distOpp = Math.hypot(relX, relZ);
-          if (distOpp > 0.4) {
-            const ang = laneRotate * 1.55 * dt;
-            const c = Math.cos(ang), sn = Math.sin(ang);
-            player.x = locked.x + relX * c - relZ * sn;
-            player.z = locked.z + relX * sn + relZ * c;
-            pivotLocalVx = THREE.MathUtils.clamp(laneRotate * 0.7, -1, 1);
-          }
-        }
-      }
-    }
-    const dx = locked.x - player.x, dz = locked.z - player.z;
-    const d = Math.hypot(dx, dz) || 1;
-    w.camFwd.set(dx / d, dz / d);
-    w.yaw = Math.atan2(-w.camFwd.x, -w.camFwd.y);
-    const n1x = -dz / d, n1z = dx / d;
-    const dot = n1x * w.sideCamDir.x + n1z * w.sideCamDir.y;
-    const goalX = dot >= 0 ? n1x : -n1x;
-    const goalZ = dot >= 0 ? n1z : -n1z;
-    w.sideCamDir.x += (goalX - w.sideCamDir.x) * (1 - Math.exp(-8 * dt));
-    w.sideCamDir.y += (goalZ - w.sideCamDir.y) * (1 - Math.exp(-8 * dt));
-    w.sideCamDir.normalize();
-  } else {
-    let orbit = 0;
-    if (keys.has('KeyQ')) orbit += 1;
-    if (keys.has('KeyE')) orbit -= 1;
-    if (orbit) w.yaw += orbit * KB_YAW_SENS * dt * 60;
-    w.yaw -= mouseLook.dx * 0.0042;
-    w.pitch = Math.max(-1.3, Math.min(1.4, w.pitch - mouseLook.dy * 0.0032));
-    if (keys.has('KeyR')) w.pitch = Math.min(1.4, w.pitch + KB_YAW_SENS * dt * 60);
-    if (keys.has('KeyF')) w.pitch = Math.max(-1.3, w.pitch - KB_YAW_SENS * dt * 60);
-    w.camFwd.set(-Math.sin(w.yaw), -Math.cos(w.yaw));
-  }
+  // Drain mouse look deltas so cursor motion never accumulates or rotates the Shadow-Box camera
+  consumeMouseLook();
+  w.sideCamDir.set(0, 1);
+  w.camFwd.set(0, -1);
 
   if (w.hitstop > 0) { w.hitstop -= dt; return; }
 
@@ -634,7 +565,6 @@ function simulate(w: ArenaWorld, dt: number, bout: number) {
     const strike = stepFighter(f, intent, dt, target);
 
     if (f === player) {
-      if (pivotLocalVx !== 0) f.localVx = pivotLocalVx;
       if (f.state !== 'idle' && prev === 'idle') { b.light = 0; b.heavy = 0; b.bash = 0; b.dodge = 0; b.jump = 0; }
       if (f.airY > 0) b.jump = 0;
       if (f.parryHold > 0 || f.blocking) b.parry = 0;
@@ -662,18 +592,20 @@ function simulate(w: ArenaWorld, dt: number, bout: number) {
       }
     }
 
-    // Keep inside visible arena wall & detect Tekken Wall-Splat!
-    const r = Math.hypot(f.x, f.z), lim = ARENA_RADIUS - f.stats.radius - 0.2;
-    if (r > lim) {
-      f.x *= lim / r;
-      f.z *= lim / r;
-      if (checkWallSplat(f, lim)) {
-        sfx.guardBreak();
-        w.hitstop = Math.max(w.hitstop, 0.12);
-        w.shake = Math.max(w.shake, 0.65);
-        w.shards.burst(f.x, 1.3, f.z, 20, 8, '#ff4fd8');
-        if (f.team === 'e') hud.set({ callout: { text: 'WALL SPLAT!', color: '#ff4fd8', id: ++w.calloutId } });
-      }
+    // Keep inside visible Shadow-Box walls & detect Tekken Wall-Splat!
+    const limX = STAGE_HALF_X - f.stats.radius - 0.15;
+    const limZ = STAGE_HALF_Z - f.stats.radius - 0.15;
+    let clamped = false;
+    if (f.x > limX) { f.x = limX; clamped = true; }
+    else if (f.x < -limX) { f.x = -limX; clamped = true; }
+    if (f.z > limZ) { f.z = limZ; clamped = true; }
+    else if (f.z < -limZ) { f.z = -limZ; clamped = true; }
+    if (clamped && checkBoxWallSplat(f, limX, limZ)) {
+      sfx.guardBreak();
+      w.hitstop = Math.max(w.hitstop, 0.12);
+      w.shake = Math.max(w.shake, 0.65);
+      w.shards.burst(f.x, 1.3, f.z, 20, 8, '#ff4fd8');
+      if (f.team === 'e') hud.set({ callout: { text: 'WALL SPLAT!', color: '#ff4fd8', id: ++w.calloutId } });
     }
     for (const o of w.fighters) {
       if (o === f || o.state === 'dead') continue;
@@ -692,8 +624,16 @@ function simulate(w: ArenaWorld, dt: number, bout: number) {
     }
   }
 
-  for (const e of stepWeaponProps(w.weaponProps, w.fighters, dt, ARENA_RADIUS - 0.5)) {
+  for (const e of stepWeaponProps(w.weaponProps, w.fighters, dt, STAGE_HALF_X - 0.5)) {
     onHit(w, e);
+  }
+  for (const wp of w.weaponProps) {
+    const zLim = STAGE_HALF_Z - 0.45;
+    if (Math.abs(wp.z) > zLim) {
+      wp.z = Math.sign(wp.z) * zLim;
+      wp.vz *= -0.35;
+      wp.flying = false;
+    }
   }
 
   b.light = Math.max(0, b.light - dt); b.heavy = Math.max(0, b.heavy - dt);
@@ -965,80 +905,87 @@ function SeveredPieceView({ w, piece }: { w: ArenaWorld; piece: SeveredPiece }) 
 
 function Ring() {
   const mats = useMemo(() => {
-    const sandTex = cloneTex(getPs1Texture('grid'), 11, 11);
-    const stoneWallTex = cloneTex(getPs1Texture('circuit'), 16, 1.5);
+    const sandTex = cloneTex(getPs1Texture('grid'), 14, 7);
+    const stoneWallTex = cloneTex(getPs1Texture('circuit'), 14, 1.5);
     const stoneCapTex = cloneTex(getPs1Texture('conduit'), 2, 2);
     const bronzeTex = getPs1Texture('bronze');
     return {
-      sand: makePs1Material({ color: '#8ae8ff', map: sandTex, emissive: '#0c2d42', emissiveIntensity: 0.4 }),
-      stoneWall: makePs1Material({ color: '#394678', map: stoneWallTex, side: THREE.DoubleSide, emissive: '#10213d', emissiveIntensity: 0.35 }),
+      sand: makePs1Material({ color: '#8ae8ff', map: sandTex, emissive: '#0c2d42', emissiveIntensity: 0.42 }),
+      stoneWall: makePs1Material({ color: '#394678', map: stoneWallTex, side: THREE.DoubleSide, emissive: '#10213d', emissiveIntensity: 0.36 }),
       stoneCap: makePs1Material({ color: '#2b3661', map: stoneCapTex, emissive: '#0e283b', emissiveIntensity: 0.4 }),
       bronze: makePs1Material({ color: '#4deeff', map: bronzeTex, emissive: '#22c2e8', emissiveIntensity: 0.5 }),
       iron: new THREE.MeshBasicMaterial({ color: '#07050c' }),
-      markGold: new THREE.MeshBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.65 }),
-      markCrimson: new THREE.MeshBasicMaterial({ color: '#ff4fd8', transparent: true, opacity: 0.55 }),
+      markGold: new THREE.MeshBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
+      markCrimson: new THREE.MeshBasicMaterial({ color: '#ff4fd8', transparent: true, opacity: 0.58, side: THREE.DoubleSide }),
     };
   }, []);
 
-  const wallShields = useMemo(() => {
-    const out: { x: number; z: number; ry: number }[] = [];
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + Math.PI / 12;
-      if (Math.abs(Math.sin(a)) > 0.92) continue; // skip N/S gate tunnels
-      const r = ARENA_RADIUS + 0.48;
-      out.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, ry: -a + Math.PI / 2 });
-    }
-    return out;
+  const stageW = STAGE_HALF_X * 2 + 1.2;
+  const stageD = STAGE_HALF_Z * 2 + 1.2;
+  const wallX = STAGE_HALF_X + 0.65;
+  const wallZ = STAGE_HALF_Z + 0.65;
+
+  const backShields = useMemo(() => {
+    return [-9.0, -5.4, -1.8, 1.8, 5.4, 9.0];
   }, []);
 
   return (
     <group>
-      {/* Textured PS1 Colosseum sand pit floor */}
+      {/* Textured PS1 Shadow-Box Colosseum pit floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} material={mats.sand}>
-        <circleGeometry args={[ARENA_RADIUS + 0.5, 24]} />
+        <planeGeometry args={[stageW, stageD, 12, 6]} />
       </mesh>
-      {/* Central octagonal stone medallion & battle ring lines */}
+      {/* Central octagonal stone medallion & Tekken depth-lane lines */}
       <mesh position={[0, 0.02, 0]} material={mats.stoneCap}>
-        <cylinderGeometry args={[2.2, 2.5, 0.06, 8]} />
+        <cylinderGeometry args={[2.1, 2.4, 0.06, 8]} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]} material={mats.markGold}>
-        <ringGeometry args={[2.55, 2.75, 8]} />
+        <ringGeometry args={[2.45, 2.65, 8]} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} material={mats.markGold}>
-        <ringGeometry args={[8.5, 8.68, 24]} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} material={mats.markCrimson}>
-        <ringGeometry args={[15.8, 16.05, 24]} />
-      </mesh>
-
-      {/* Chunky weathered stone arena podium wall (24-sided) + upper bronze coping */}
-      <mesh position={[0, 1.3, 0]} material={mats.stoneWall}>
-        <cylinderGeometry args={[ARENA_RADIUS + 0.65, ARENA_RADIUS + 0.65, 2.6, 24, 1, true]} />
-      </mesh>
-      <mesh position={[0, 2.7, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.bronze}>
-        <torusGeometry args={[ARENA_RADIUS + 0.72, 0.24, 6, 24]} />
+      {/* 3 Tekken Horizontal Depth Lanes (Background / Center / Foreground) */}
+      {([-3.2, 0, 3.2] as const).map((laneZ) => (
+        <mesh key={laneZ} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, laneZ]} material={laneZ === 0 ? mats.markGold : mats.markCrimson}>
+          <planeGeometry args={[STAGE_HALF_X * 2, laneZ === 0 ? 0.1 : 0.06]} />
+        </mesh>
+      ))}
+      {/* Open-front glowing threshold line along +Z shadow-box edge */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, STAGE_HALF_Z + 0.15]} material={mats.markGold}>
+        <planeGeometry args={[stageW, 0.16]} />
       </mesh>
 
-      {/* Decorative bronze shields ringing the podium wall */}
-      {wallShields.map((s, i) => (
-        <group key={i} position={[s.x, 1.45, s.z]} rotation={[0, s.ry, 0]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.bronze}>
-            <cylinderGeometry args={[0.62, 0.62, 0.14, 8]} />
+      {/* Left & Right Shadow-Box Framing Podium Walls */}
+      {([-1, 1] as const).map((sx) => (
+        <group key={`side-wall-${sx}`} position={[sx * wallX, 0, 0]}>
+          <mesh position={[0, 1.35, 0]} material={mats.stoneWall}>
+            <boxGeometry args={[0.9, 2.7, stageD + 0.8]} />
           </mesh>
+          <mesh position={[-sx * 0.12, 2.8, 0]} material={mats.bronze}>
+            <boxGeometry args={[1.15, 0.36, stageD + 1.0]} />
+          </mesh>
+          {/* Left & Right Gladiator Entry Tunnels with Portcullis Grate */}
+          <group position={[0, 0, 0]} rotation={[0, sx === -1 ? Math.PI / 2 : -Math.PI / 2, 0]}>
+            <mesh position={[-1.85, 1.9, 0]} material={mats.stoneCap}><boxGeometry args={[0.85, 3.8, 1.4]} /></mesh>
+            <mesh position={[1.85, 1.9, 0]} material={mats.stoneCap}><boxGeometry args={[0.85, 3.8, 1.4]} /></mesh>
+            <mesh position={[0, 3.6, 0]} material={mats.bronze}><boxGeometry args={[4.8, 0.72, 1.6]} /></mesh>
+            <mesh position={[0, 1.65, -0.2]} material={mats.iron}><boxGeometry args={[2.8, 3.2, 0.6]} /></mesh>
+            {[-0.85, -0.28, 0.28, 0.85].map((gx) => (
+              <mesh key={gx} position={[gx, 1.65, 0.2]} material={mats.bronze}><boxGeometry args={[0.09, 3.2, 0.09]} /></mesh>
+            ))}
+          </group>
         </group>
       ))}
 
-      {/* North & South Gladiator Entry Tunnels with portcullis grate */}
-      {([-1, 1] as const).map((dir) => (
-        <group key={dir} position={[0, 0, dir * (ARENA_RADIUS + 0.7)]}>
-          <mesh position={[-1.9, 1.9, 0]} material={mats.stoneCap}><boxGeometry args={[0.9, 3.8, 1.8]} /></mesh>
-          <mesh position={[1.9, 1.9, 0]} material={mats.stoneCap}><boxGeometry args={[0.9, 3.8, 1.8]} /></mesh>
-          <mesh position={[0, 3.6, 0]} material={mats.bronze}><boxGeometry args={[5.0, 0.75, 2.0]} /></mesh>
-          <mesh position={[0, 1.65, dir * 0.25]} material={mats.iron}><boxGeometry args={[2.9, 3.2, 0.8]} /></mesh>
-          {[-0.9, -0.3, 0.3, 0.9].map((x) => (
-            <mesh key={x} position={[x, 1.65, -dir * 0.2]} material={mats.bronze}><boxGeometry args={[0.09, 3.2, 0.09]} /></mesh>
-          ))}
-        </group>
+      {/* Back Shadow-Box Podium Wall (North -Z) + Coping + Decorative Shields */}
+      <mesh position={[0, 1.35, -wallZ]} material={mats.stoneWall}>
+        <boxGeometry args={[stageW + 1.2, 2.7, 0.9]} />
+      </mesh>
+      <mesh position={[0, 2.8, -wallZ]} material={mats.bronze}>
+        <boxGeometry args={[stageW + 1.4, 0.38, 1.15]} />
+      </mesh>
+      {backShields.map((bx, i) => (
+        <mesh key={i} position={[bx, 1.45, -wallZ + 0.48]} rotation={[Math.PI / 2, 0, 0]} material={mats.bronze}>
+          <cylinderGeometry args={[0.6, 0.6, 0.14, 8]} />
+        </mesh>
       ))}
     </group>
   );
@@ -1073,39 +1020,63 @@ function Stands({ w, accentColor }: { w: ArenaWorld; accentColor: string }) {
 
   const arches = useMemo(() => {
     const out: { x: number; z: number; ry: number }[] = [];
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const r = 32.5;
-      out.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, ry: -a + Math.PI / 2 });
+    // Back Colonnade Arches along North wall (Z = -17.4) + Left & Right Tunnel Flanks
+    for (const x of [-12, -6, 0, 6, 12]) {
+      out.push({ x, z: -17.4, ry: 0 });
+    }
+    for (const z of [-10, -3, 4]) {
+      out.push({ x: -18.5, z, ry: Math.PI / 2 });
+      out.push({ x: 18.5, z, ry: -Math.PI / 2 });
     }
     return out;
   }, []);
 
-  const braziers = useMemo(() => Array.from({ length: 8 }, (_, i) => {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const r = ARENA_RADIUS + 1.4;
-    return [Math.cos(a) * r, 2.75, Math.sin(a) * r] as [number, number, number];
-  }), []);
+  const braziers = useMemo(
+    () => [
+      [-11.8, 2.95, -5.8],
+      [0, 2.95, -6.2],
+      [11.8, 2.95, -5.8],
+      [-11.8, 2.95, 4.8],
+      [11.8, 2.95, 4.8],
+    ] as [number, number, number][],
+    [],
+  );
 
   const crowdSpecs = useMemo(() => {
     const list: { x: number; y: number; z: number; ry: number; phase: number; color: THREE.Color }[] = [];
-    const tiers = [
-      { r: 21.8, y: 3.15, n: 32 },
-      { r: 25.4, y: 4.95, n: 40 },
-      { r: 29.0, y: 6.75, n: 48 },
-    ];
     let idx = 0;
-    for (const tier of tiers) {
+    // Back tiered balconies facing the open front camera (+Z)
+    const backTiers = [
+      { z: -7.8, y: 3.15, n: 24 },
+      { z: -10.8, y: 4.85, n: 26 },
+      { z: -14.0, y: 6.55, n: 28 },
+    ];
+    for (const tier of backTiers) {
       for (let i = 0; i < tier.n; i++) {
-        const a = (i / tier.n) * Math.PI * 2 + (tier.y * 0.17);
-        // Leave gap behind Emperor's Royal Box (North, sin(a) < -0.92)
-        if (Math.sin(a) < -0.9 && tier.r < 27) continue;
+        const x = -13 + (i / (tier.n - 1)) * 26;
+        // Leave gap behind Emperor's Royal Box
+        if (Math.abs(x) < 4.5 && tier.z > -12) continue;
         list.push({
-          x: Math.cos(a) * tier.r,
+          x,
           y: tier.y,
-          z: Math.sin(a) * tier.r,
-          ry: -a - Math.PI / 2,
+          z: tier.z,
+          ry: 0,
           phase: idx * 0.73,
+          color: new THREE.Color(CROWD_COLORS[idx % CROWD_COLORS.length]),
+        });
+        idx++;
+      }
+    }
+    // Side balconies overlooking Left & Right Shadow-Box edges
+    for (const sx of [-1, 1] as const) {
+      for (let i = 0; i < 12; i++) {
+        const z = -5.5 + (i / 11) * 10.5;
+        list.push({
+          x: sx * 13.8,
+          y: 3.2 + (i % 2) * 1.4,
+          z,
+          ry: sx === -1 ? Math.PI / 2 : -Math.PI / 2,
+          phase: idx * 0.67,
           color: new THREE.Color(CROWD_COLORS[idx % CROWD_COLORS.length]),
         });
         idx++;
@@ -1157,39 +1128,29 @@ function Stands({ w, accentColor }: { w: ArenaWorld; accentColor: string }) {
 
   return (
     <group>
-      {/* 3 Tiered Colosseum Seating Risers & Horizontal Decks (open-center bowl) */}
-      <mesh position={[0, 2.75, 0]} material={mats.tier}>
-        <cylinderGeometry args={[19.6, 19.6, 0.9, 24, 1, true]} />
-      </mesh>
-      <mesh position={[0, 3.15, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.tier}>
-        <ringGeometry args={[19.5, 23.8, 24]} />
-      </mesh>
-      <mesh position={[0, 4.05, 0]} material={mats.tier}>
-        <cylinderGeometry args={[23.6, 23.6, 1.85, 24, 1, true]} />
-      </mesh>
-      <mesh position={[0, 4.95, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.tier}>
-        <ringGeometry args={[23.5, 27.4, 24]} />
-      </mesh>
-      <mesh position={[0, 5.85, 0]} material={mats.tier}>
-        <cylinderGeometry args={[27.2, 27.2, 1.85, 24, 1, true]} />
-      </mesh>
-      <mesh position={[0, 6.75, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.tier}>
-        <ringGeometry args={[27.1, 32.8, 24]} />
-      </mesh>
+      {/* 3 Tiered Shadow-Box Back Balconies & Side Risers (open-front U-bowl) */}
+      <mesh position={[0, 3.1, -8.2]} material={mats.tier}><boxGeometry args={[28.5, 0.6, 3.6]} /></mesh>
+      <mesh position={[0, 4.8, -11.2]} material={mats.tier}><boxGeometry args={[31.0, 0.6, 3.6]} /></mesh>
+      <mesh position={[0, 6.5, -14.4]} material={mats.tier}><boxGeometry args={[34.0, 0.6, 3.8]} /></mesh>
+      {([-1, 1] as const).map((sx) => (
+        <mesh key={`side-tier-${sx}`} position={[sx * 14.4, 3.1, -0.5]} material={mats.tier}>
+          <boxGeometry args={[3.4, 0.6, 15.0]} />
+        </mesh>
+      ))}
 
-      {/* Outer ring of 16 Monumental Roman Arches + Hanging Banners */}
+      {/* Back & Side Monumental Roman Arches + Hanging Banners */}
       {arches.map((ar, i) => (
         <group key={i} position={[ar.x, 0, ar.z]} rotation={[0, ar.ry, 0]}>
-          <mesh position={[-5.2, 7.6, 0]} material={mats.pier}><boxGeometry args={[2.2, 8.2, 2.6]} /></mesh>
-          <mesh position={[0, 11.4, 0]} material={mats.pier}><boxGeometry args={[12.8, 1.8, 2.8]} /></mesh>
-          <mesh position={[0, 12.6, 0]} material={mats.bronze}><boxGeometry args={[13.2, 0.65, 3.1]} /></mesh>
-          <mesh position={[0, 7.2, 1.6]} material={mats.darkBay}><boxGeometry args={[11.2, 9.5, 0.5]} /></mesh>
-          <mesh position={[0, 9.2, -1.55]} material={mats.banner}><boxGeometry args={[1.4, 3.0, 0.08]} /></mesh>
+          <mesh position={[-3.0, 7.2, 0]} material={mats.pier}><boxGeometry args={[1.4, 8.2, 1.8]} /></mesh>
+          <mesh position={[0, 11.1, 0]} material={mats.pier}><boxGeometry args={[7.4, 1.6, 2.0]} /></mesh>
+          <mesh position={[0, 12.1, 0]} material={mats.bronze}><boxGeometry args={[7.8, 0.55, 2.2]} /></mesh>
+          <mesh position={[0, 6.8, -0.9]} material={mats.darkBay}><boxGeometry args={[6.4, 9.2, 0.4]} /></mesh>
+          <mesh position={[0, 9.2, 1.0]} material={mats.banner}><boxGeometry args={[1.2, 2.8, 0.08]} /></mesh>
         </group>
       ))}
 
-      {/* Emperor's Royal Box overlooking North Wall */}
-      <group position={[0, 3.0, -21.2]}>
+      {/* Emperor's Royal Box overlooking Back North Wall */}
+      <group position={[0, 3.0, -9.2]}>
         <mesh position={[0, 0.7, 0]} material={mats.pier}><boxGeometry args={[8.4, 1.4, 4.2]} /></mesh>
         <mesh position={[0, 1.5, 2.15]} material={mats.bronze}><boxGeometry args={[8.6, 0.4, 0.35]} /></mesh>
         {([-3.6, -1.3, 1.3, 3.6] as const).map((x) => (
@@ -1201,9 +1162,9 @@ function Stands({ w, accentColor }: { w: ArenaWorld; accentColor: string }) {
         <mesh position={[2.4, 3.3, 1.9]} material={mats.banner}><boxGeometry args={[1.2, 2.8, 0.08]} /></mesh>
       </group>
 
-      {/* 8 Podium Braziers (2 cast warm firelight on the sand) */}
+      {/* Podium Braziers (2 cast warm firelight on the sand) */}
       {braziers.map((pos, i) => (
-        <Brazier key={i} position={pos} scale={0.95} light={i === 0 || i === 4} color={accentColor} />
+        <Brazier key={i} position={pos} scale={0.95} light={i === 0 || i === 2} color={accentColor} />
       ))}
 
       {/* Instanced Low-Poly Cheering Spectators */}
@@ -1291,8 +1252,8 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
   const [debVer, setDebVer] = useState(0);
   const [propVer, setPropVer] = useState(0);
   const playerPos = useRef(new THREE.Vector3());
-  const camPos = useRef(new THREE.Vector3(8.5, 2.35, 0));
-  const look = useRef(new THREE.Vector3(0, 1.32, 0));
+  const camPos = useRef(new THREE.Vector3(0, 3.8, 13.5));
+  const look = useRef(new THREE.Vector3(0, 1.35, 0));
   const desiredCam = useRef(new THREE.Vector3());
   const desiredLook = useRef(new THREE.Vector3());
 
@@ -1428,36 +1389,32 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
       }
     }
 
-    // Cinematic intro sweep or Spectator Broadcast / 2.5D Side-Duel / Free cam
-    const f = w.camFwd;
+    // Locked Tekken Shadow-Box Front-Rail Camera (open +Z glass — never lost, never clips behind walls)
     playerPos.current.set(p.x, 0, p.z);
     if (w.spectator && w.spectatorCamMode === 'orbit') {
       const target = w.fighters[1] ?? p;
       const midX = (p.x + target.x) * 0.5;
       const midZ = (p.z + target.z) * 0.5;
-      const orbAng = w.time * 0.45;
-      desiredCam.current.set(midX + Math.sin(orbAng) * 10.5, 4.2, midZ + Math.cos(orbAng) * 10.5);
-      desiredLook.current.set(midX, 1.35, midZ);
-    } else if (w.lockOn && locked) {
-      const midX = (p.x + locked.x) * 0.5;
-      const midZ = (p.z + locked.z) * 0.5;
-      const dist = Math.hypot(locked.x - p.x, locked.z - p.z);
-      const camPull = THREE.MathUtils.clamp(5.8 + dist * 0.58, 6.2, 11.8);
-      const midAirY = (p.airY + locked.airY) * 0.5;
-      desiredCam.current.set(midX + w.sideCamDir.x * camPull, 2.35 + midAirY * 0.35, midZ + w.sideCamDir.y * camPull);
-      desiredLook.current.set(midX, 1.32 + midAirY * 0.38, midZ);
+      const orbAng = Math.sin(w.time * 0.5) * 0.42;
+      desiredCam.current.set(midX + Math.sin(orbAng) * 12.0, 4.1, 12.2);
+      desiredLook.current.set(midX, 1.35, midZ * 0.35);
     } else {
-      const cp = Math.cos(w.pitch), sp = Math.sin(w.pitch);
-      desiredCam.current.set(p.x - f.x * CAM_DIST, CAM_HEIGHT, p.z - f.y * CAM_DIST);
-      desiredLook.current.set(p.x + f.x * LOOK_AHEAD * cp, LOOK_HEIGHT + LOOK_AHEAD * sp * 2.2, p.z + f.y * LOOK_AHEAD * cp);
+      const focusTarget = locked ?? nearestFoe(p, w.fighters) ?? p;
+      const midX = THREE.MathUtils.clamp((p.x + focusTarget.x) * 0.5, -5.8, 5.8);
+      const midZ = (p.z + focusTarget.z) * 0.5;
+      const spanX = Math.abs(focusTarget.x - p.x);
+      const camZ = THREE.MathUtils.clamp(10.6 + spanX * 0.48, 10.8, 15.8);
+      const midAirY = (p.airY + focusTarget.airY) * 0.5;
+      const camY = THREE.MathUtils.clamp(3.35 + spanX * 0.14 + midAirY * 0.35, 3.3, 5.4);
+      desiredCam.current.set(midX, camY, camZ);
+      desiredLook.current.set(midX * 0.85, 1.35 + midAirY * 0.38, midZ * 0.35);
     }
     if (w.phase === 'intro') {
       const st = Math.min(1, w.phaseT / 1.55);
-      const introCamX = Math.sin(st * 1.1) * 7.5;
-      const introCamY = 2.2 + st * 1.65;
-      const introCamZ = -2.5 + st * 14;
-      const aimX = locked?.x ?? 0;
-      const aimZ = locked ? locked.z * (1 - st * 0.5) - 4 * (1 - st) : -6;
+      const introCamX = Math.sin((1 - st) * 1.1) * 4.2;
+      const introCamY = 2.6 + st * 1.15;
+      const introCamZ = 16.5 - st * 3.0;
+      const aimX = locked?.x ? locked.x * 0.25 : 0;
       desiredCam.current.set(
         THREE.MathUtils.lerp(introCamX, desiredCam.current.x, st * st),
         THREE.MathUtils.lerp(introCamY, desiredCam.current.y, st * st),
@@ -1465,8 +1422,8 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
       );
       desiredLook.current.set(
         THREE.MathUtils.lerp(aimX, desiredLook.current.x, st * st),
-        THREE.MathUtils.lerp(2.2, desiredLook.current.y, st * st),
-        THREE.MathUtils.lerp(aimZ, desiredLook.current.z, st * st),
+        THREE.MathUtils.lerp(2.0, desiredLook.current.y, st * st),
+        THREE.MathUtils.lerp(-1.2, desiredLook.current.z, st * st),
       );
     }
     const alpha = 1 - Math.pow(1 - CAM_LERP, dt * 60);

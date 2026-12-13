@@ -6,10 +6,8 @@ import { Brazier } from '../art/Ps1Sky';
 import { CITY_CURVE_RADIUS, curveDrop, makeCurvedBasicMaterial } from '../art/curvature';
 import { cloneTex, getPs1Texture, makePs1Material } from '../art/ps1Textures';
 import { useGame } from '../store';
-import { activeStageOf, REGIONAL_STORIES } from '../rpg/stories';
 import { BiomeWeather } from './BiomeWeather';
 import { MemoryWoodsAndFlora } from './MemoryWoods';
-import { PROPERTIES, propertyRentPayout, type PropertyDef } from './properties';
 import {
   biomeAt, CAPITALS, HIGHWAY_SEGMENTS, isGhostVillage, nearestColosseum, SATELLITES, settlementBuildings,
   settlementTerminals, type BiomeId, type ColosseumDef, type HighwaySegment, type Settlement,
@@ -179,126 +177,6 @@ function getSharedMats(): SharedMats {
     };
   }
   return cachedShared;
-}
-
-/** Individual walk-inside Fable Property Sanctuary + Deed Post sign reflecting ownership, mode, tier, and earned trophies. */
-function PropertyDeedView({ prop }: { prop: PropertyDef }) {
-  const owned = useGame((s) => s.ownedProperties[prop.id]);
-  const belts = useGame((s) => s.championBelts);
-  const echoes = useGame((s) => s.claimedEchoes);
-  const m = useMemo(getSharedMats, []);
-  const gemRef = useRef<THREE.Mesh>(null!);
-
-  const tier = owned?.tier ?? 1;
-  const statusColor = !owned ? '#ffc95c' : owned.mode === 'live' ? '#3ff0ff' : '#4dffa0';
-  const signLabel = !owned
-    ? `${prop.name}\nFOR SALE · ${prop.price}C`
-    : owned.mode === 'live'
-      ? `${prop.name}\nYOUR HOME · T${tier}`
-      : `${prop.name}\nRENTED · +${propertyRentPayout(prop, owned)}C`;
-
-  const trimMat = useMemo(() => makeCurvedBasicMaterial({ color: statusColor }), [statusColor]);
-  const accentMat = useMemo(() => makeCurvedBasicMaterial({ color: prop.accent }), [prop.accent]);
-  const ringMat = useMemo(() => makeCurvedBasicMaterial({ color: statusColor, transparent: true, opacity: 0.45 }), [statusColor]);
-
-  useFrame(({ clock }) => {
-    if (gemRef.current) {
-      gemRef.current.rotation.y = clock.elapsedTime * 1.8;
-      gemRef.current.position.y = 1.85 + Math.sin(clock.elapsedTime * 2.5) * 0.12;
-    }
-  });
-
-  const bodyH = prop.kind === 'estate' ? 4.4 : prop.kind === 'tavern' ? 3.8 : prop.kind === 'shop' ? 3.4 : 3.2;
-  const bodyW = prop.kind === 'estate' ? 5.6 : 4.8;
-  const wallMat = tier >= 2 ? m.hull : m.hullDark;
-
-  return (
-    <group>
-      {/* Walk-Inside Open-Front Sanctuary Chamber */}
-      <group position={[prop.x, 0, prop.z]}>
-        {/* Interior Sanctuary Floor Pad & Glowing Threshold */}
-        <mesh position={[0, 0.08, 0.1]} material={m.hullDark}><boxGeometry args={[bodyW + 0.6, 0.16, bodyW + 0.2]} /></mesh>
-        <mesh position={[0, 0.17, 0.2]} material={owned ? trimMat : accentMat}>
-          <boxGeometry args={[bodyW - 1.2, 0.04, bodyW - 1.4]} />
-        </mesh>
-        {/* Back Trophy Wall & Left/Right Alcove Walls (Front South Doorway Open!) */}
-        <mesh position={[0, bodyH / 2 + 0.16, -bodyW * 0.42]} material={wallMat}>
-          <boxGeometry args={[bodyW, bodyH, 0.42]} />
-        </mesh>
-        <mesh position={[-bodyW * 0.46, bodyH / 2 + 0.16, -0.15]} material={wallMat}>
-          <boxGeometry args={[0.42, bodyH, bodyW * 0.78]} />
-        </mesh>
-        <mesh position={[bodyW * 0.46, bodyH / 2 + 0.16, -0.15]} material={wallMat}>
-          <boxGeometry args={[0.42, bodyH, bodyW * 0.78]} />
-        </mesh>
-        {/* Front Doorway Pillars */}
-        <mesh position={[-bodyW * 0.44, bodyH / 2 + 0.16, bodyW * 0.34]} material={tier >= 2 ? m.gold : m.hull}>
-          <boxGeometry args={[0.42, bodyH, 0.42]} />
-        </mesh>
-        <mesh position={[bodyW * 0.44, bodyH / 2 + 0.16, bodyW * 0.34]} material={tier >= 2 ? m.gold : m.hull}>
-          <boxGeometry args={[0.42, bodyH, 0.42]} />
-        </mesh>
-        {/* Roof / Penthouse Deck */}
-        {prop.kind === 'estate' ? (
-          <mesh position={[0, bodyH + 0.56, 0]} material={tier >= 3 ? m.gold : m.hull}>
-            <boxGeometry args={[bodyW + 0.2, 0.72, bodyW - 0.1]} />
-          </mesh>
-        ) : (
-          <mesh position={[0, bodyH + 0.95, 0]} rotation={[0, Math.PI / 4, 0]} material={tier >= 3 ? m.gold : m.hull}>
-            <coneGeometry args={[bodyW * 0.76, 1.45, 4]} />
-          </mesh>
-        )}
-        {/* Shop / Tavern Front Awning */}
-        {(prop.kind === 'shop' || prop.kind === 'tavern') && (
-          <mesh position={[0, 2.55, bodyW * 0.46]} rotation={[0.25, 0, 0]} material={m.holo}>
-            <boxGeometry args={[bodyW * 0.86, 0.16, 1.0]} />
-          </mesh>
-        )}
-        {/* Mounted Wall Trophies Inside Owned Sanctuary Homes */}
-        {owned && (
-          <group position={[0, 0, -bodyW * 0.42 + 0.28]}>
-            {/* Wall Weapon Rack */}
-            <mesh position={[1.1, 1.5, 0]} material={trimMat}><boxGeometry args={[0.12, 1.25, 0.08]} /></mesh>
-            <mesh position={[1.1, 1.05, 0]} material={m.gold}><boxGeometry args={[0.34, 0.08, 0.1]} /></mesh>
-            {/* Sector Champion Belts */}
-            {belts.slice(0, 5).map((bId, i) => (
-              <mesh key={bId} position={[-1.15 + i * 0.56, 2.35, 0]} material={m.gold}>
-                <torusGeometry args={[0.16, 0.048, 5, 10]} />
-              </mesh>
-            ))}
-            {/* Decrypted Memory Echo Relics */}
-            {echoes.slice(0, 4).map((eId, i) => (
-              <mesh key={eId} position={[-1.05 + i * 0.56, 1.55, 0.04]} material={accentMat}>
-                <octahedronGeometry args={[0.12, 0]} />
-              </mesh>
-            ))}
-          </group>
-        )}
-        {/* Neon Ownership / Tier Trim */}
-        <mesh position={[0, bodyH + 0.18, 0]} material={tier >= 2 ? trimMat : accentMat}>
-          <boxGeometry args={[bodyW + 0.18, 0.16, bodyW - 0.12]} />
-        </mesh>
-        {tier >= 3 && (
-          <mesh position={[0, bodyH + 2.1, 0]} material={m.gold}>
-            <octahedronGeometry args={[0.42, 0]} />
-          </mesh>
-        )}
-      </group>
-
-      {/* Interactive Deed Signpost */}
-      <group position={[prop.signX, 0, prop.signZ]}>
-        <mesh position={[0, 0.75, 0]} material={m.hullDark}><cylinderGeometry args={[0.12, 0.16, 1.5, 6]} /></mesh>
-        <mesh position={[0, 1.25, 0]} material={m.hull}><boxGeometry args={[0.85, 0.55, 0.12]} /></mesh>
-        <mesh ref={gemRef} position={[0, 1.85, 0]} material={trimMat}><octahedronGeometry args={[0.26, 0]} /></mesh>
-        <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} material={ringMat}>
-          <ringGeometry args={[1.6, 1.85, 14]} />
-        </mesh>
-        <SpriteText position={[0, 2.75, 0]} fontSize={0.34} color={statusColor} outlineWidth={0.04} outlineColor="#05030a">
-          {signLabel}
-        </SpriteText>
-      </group>
-    </group>
-  );
 }
 
 function ColosseumGateView({ col }: { col: ColosseumDef }) {
@@ -543,7 +421,6 @@ function SatelliteView({ s }: { s: Settlement }) {
 }
 
 function StoryBeaconsAndShrines({ playerPos }: { playerPos: React.MutableRefObject<THREE.Vector3> }) {
-  const storyProgress = useGame((g) => g.storyProgress);
   const v01Done = useGame((g) => g.v01BossDefeated);
   const restoreState = useGame((g) => g.restoreProtocolState);
   const px = playerPos.current.x;
@@ -561,26 +438,6 @@ function StoryBeaconsAndShrines({ playerPos }: { playerPos: React.MutableRefObje
 
   return (
     <group>
-      {REGIONAL_STORIES.map((story) => {
-        const st = activeStageOf(story, storyProgress);
-        if (!st || Math.hypot(st.x - px, st.z - pz) > 190) return null;
-        return (
-          <group key={story.id} position={[st.x, 0, st.z]}>
-            <mesh position={[0, 1.35, 0]}>
-              <cylinderGeometry args={[0.22, 0.34, 2.7, 6]} />
-              <meshBasicMaterial color={story.color} />
-            </mesh>
-            <mesh position={[0, 3.1, 0]}>
-              <octahedronGeometry args={[0.45, 0]} />
-              <meshBasicMaterial color="#ffc95c" />
-            </mesh>
-            <SpriteText position={[0, 4.1, 0]} fontSize={0.34} color={story.color} outlineWidth={0.04} outlineColor="#05030a">
-              {`[!] ${st.speaker}\n${story.title}`}
-            </SpriteText>
-          </group>
-        );
-      })}
-
       {/* Secret Version 0.1 Wireframe Boss Shrine at Wreck of V0.1 */}
       {Math.hypot(1480 - px, -920 - pz) < 220 && (
         <group position={[1480, 0, -920]}>
@@ -656,19 +513,17 @@ function DistantCapitalHorizonSilhouette({
   );
 }
 
-/** Streams nearby Capitals, Satellites, Properties, and Distant Horizon Landmarks cleanly for 60 FPS. */
+/** Streams nearby Capitals, Satellites, and Distant Horizon Landmarks cleanly for 60 FPS. */
 export function StreamingSettlements({ playerPos }: { playerPos: React.MutableRefObject<THREE.Vector3> }) {
   const [vis, setVis] = useState<{
     capitals: string[];
     satellites: string[];
     distant: string[];
-    propSettlements: string[];
     key: string;
   }>({
     capitals: [],
     satellites: [],
     distant: ['kernel_spire'],
-    propSettlements: ['cache_city'],
     key: 'init',
   });
   const checkTimer = useRef(0);
@@ -683,11 +538,9 @@ export function StreamingSettlements({ playerPos }: { playerPos: React.MutableRe
 
     const capitals: string[] = [];
     const distant: string[] = [];
-    const propSettlements: string[] = [];
 
     for (const c of CAPITALS) {
       const d = Math.hypot(c.x - px, c.z - pz);
-      if (d < 250) propSettlements.push(c.id);
       if (c.id !== 'cache_city' && d < 290) capitals.push(c.id);
       else if (d >= 265 && (d < 880 || c.id === 'kernel_spire')) distant.push(c.id);
     }
@@ -695,23 +548,18 @@ export function StreamingSettlements({ playerPos }: { playerPos: React.MutableRe
     const satellites: string[] = [];
     for (const s of SATELLITES) {
       const d = Math.hypot(s.x - px, s.z - pz);
-      if (d < 240) {
-        satellites.push(s.id);
-        propSettlements.push(s.id);
-      }
+      if (d < 240) satellites.push(s.id);
     }
 
-    const key = `${capitals.join(',')}|${satellites.join(',')}|${distant.join(',')}|${propSettlements.join(',')}`;
+    const key = `${capitals.join(',')}|${satellites.join(',')}|${distant.join(',')}`;
     if (key !== vis.key) {
-      setVis({ capitals, satellites, distant, propSettlements, key });
+      setVis({ capitals, satellites, distant, key });
     }
   });
 
   // Dispose shared cache safely only if needed — module-level cachedShared persists cleanly for scene lifetime
   useEffect(() => () => { /* keep cachedShared pooled across scene switches */ }, []);
 
-  const propSet = new Set(vis.propSettlements);
-  const activeProps = PROPERTIES.filter((p) => propSet.has(p.settlementId));
   const claimedEchoes = useGame((s) => s.claimedEchoes);
 
   return (
@@ -724,7 +572,6 @@ export function StreamingSettlements({ playerPos }: { playerPos: React.MutableRe
       {CAPITALS.filter((c) => vis.distant.includes(c.id)).map((c) => (
         <DistantCapitalHorizonSilhouette key={`dist-${c.id}`} cap={c} playerPos={playerPos} />
       ))}
-      {activeProps.map((p) => <PropertyDeedView key={p.id} prop={p} />)}
       <MemoryWoodsAndFlora playerPos={playerPos} claimedEchoes={claimedEchoes} />
     </group>
   );

@@ -24,7 +24,7 @@ import { lookColor } from './arena/run';
 import { type ArmorKey } from './arena/styles';
 import { buildPlayerMods } from './rpg/stats';
 import { gearFromStyle, resolveLoadout } from './rpg/items';
-import { COMPANIONS, nearestStoryStage, type CompanionDef } from './rpg/stories';
+import { COMPANIONS, type CompanionDef } from './rpg/stories';
 import { clampBounds, resolveCircles } from './world/colliders';
 import {
   AQUEDUCT_PIERS, AQUEDUCT_YAW, BASIN, CITY_TOWERS, COLUMNS, JAIL_CELL,
@@ -35,7 +35,6 @@ import {
   nearestSettlementTerminal, nearestWorldColosseumGate, regionDisplayName, WORLD_BOUNDS,
 } from './world/universe';
 import { boostRingsNear, nearestMemoryEcho } from './world/MemoryWoods';
-import { nearestPropertyDeed } from './world/properties';
 import { InfiniteCurvedFloor, NearestColosseumBeacon, StreamingSettlements } from './world/WorldRenderer';
 import {
   advanceNpcSchedule, antagonizeNpc, createCityPopulation, createRegionNpcs, greetNpc, pickCityPoint,
@@ -1325,7 +1324,6 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     // Proximity interactables check (needed before Space jump/interact arbitration)
     const isNearCache = Math.hypot(p.x, p.z) < 185;
     const nearEchoHit = curGamePre.inJail ? null : nearestMemoryEcho(p.x, p.z, curGamePre.claimedEchoes, 4.5);
-    const nearStoryHit = curGamePre.inJail ? null : nearestStoryStage(p.x, p.z, curGamePre.storyProgress, 5.2);
     const nearSpecial: 'v01' | 'restore_spire' | null = curGamePre.inJail
       ? null
       : Math.hypot(p.x - 1480, p.z + 920) < 5.2
@@ -1334,10 +1332,10 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
           ? 'restore_spire'
           : null;
     const nearColGate = curGamePre.inJail ? null : nearestWorldColosseumGate(p.x, p.z);
-    const nearProp = curGamePre.inJail ? null : nearestPropertyDeed(p.x, p.z);
-    const nearCacheStation = !curGamePre.inJail && isNearCache ? nearestStation(p.x, p.z) : null;
+    const rawCacheStation = !curGamePre.inJail && isNearCache ? nearestStation(p.x, p.z) : null;
+    const nearCacheStation = rawCacheStation?.id === 'board' ? null : rawCacheStation;
     const nearCapTerm = !curGamePre.inJail && !isNearCache ? nearestSettlementTerminal(p.x, p.z) : null;
-    const hasInteractPrompt = Boolean(nearEchoHit || nearStoryHit || nearSpecial || nearColGate || nearProp || nearCacheStation || nearCapTerm);
+    const hasInteractPrompt = Boolean(nearEchoHit || nearSpecial || nearColGate || nearCacheStation || nearCapTerm);
 
     // Handle Pending Story Duel Challenger
     if (curGamePre.pendingStoryDuel && activeNpcs.length > 0) {
@@ -1931,15 +1929,6 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       }
     }
 
-    // Real-time Fable Property Rent collection every 45s of exploration
-    if (!frozen && !curGame.inJail) {
-      s.rentTimer -= rawDt;
-      if (s.rentTimer <= 0) {
-        s.rentTimer = 45;
-        game.collectPropertyRent();
-      }
-    }
-
     // Settlement discovery + regional NPC pool swap + world telemetry
     s.discoveryTick += rawDt;
     if (s.discoveryTick >= 0.25) {
@@ -2061,13 +2050,13 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       });
     }
 
-    // Interactions: Memory Echo > Story Contact > Special Shrine > Colosseum Gate > Property Deed > Station / Capital Terminal
+    // Interactions: Memory Echo > Special Shrine > Colosseum Gate > Station / Capital Terminal
     if (!frozen) {
       game.setNearEcho(nearEchoHit?.echo.id ?? null);
-      game.setNearStory(nearStoryHit?.story.id ?? null);
+      game.setNearStory(null);
       game.setNearSpecialShrine(nearSpecial);
       game.setNearColosseum(nearColGate?.id ?? null);
-      game.setNearProperty(nearProp?.id ?? null);
+      game.setNearProperty(null);
       const stationId = nearCacheStation ? nearCacheStation.id : nearCapTerm ? nearCapTerm.kind : null;
       game.setNear(stationId);
 
@@ -2076,15 +2065,11 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         if (nearEchoHit && game.claimMemoryEcho(nearEchoHit.echo.id)) {
           sfx.execute();
           fx.shards.burst(nearEchoHit.echo.x, 2.2, nearEchoHit.echo.z, 32, 9.5, nearEchoHit.echo.color);
-        } else if (nearStoryHit) {
-          game.openStoryModal(nearStoryHit.story.id);
         } else if (nearSpecial) {
           game.openSpecialModal(nearSpecial);
         } else if (nearColGate) {
           game.setLastWorldPos(p.x, p.z);
           game.openColosseumGate(nearColGate.id);
-        } else if (nearProp) {
-          game.openPropertyPanel(nearProp.id);
         } else if (nearCacheStation) {
           if (nearCacheStation.id === 'gate') {
             game.setLastWorldPos(p.x, p.z);

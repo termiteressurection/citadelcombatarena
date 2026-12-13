@@ -17,11 +17,11 @@ describe('city horizon curvature math', () => {
 });
 
 describe('deleted-file city NPCs & RDR2 street interactions', () => {
-  it('spawns 26 named deleted-file NPCs across free city coordinates', () => {
+  it('spawns 50+ unique File-Type NPCs across free city coordinates', () => {
     const pop = createCityPopulation();
-    expect(pop).toHaveLength(26);
+    expect(pop.length).toBeGreaterThanOrEqual(50);
     const names = new Set(pop.map((n) => n.filename));
-    expect(names.size).toBe(26);
+    expect(names.size).toBe(pop.length);
     for (const n of pop) {
       expect(isFree(n.x, n.z, 0.55, SOLIDS, BOUNDS)).toBe(true);
     }

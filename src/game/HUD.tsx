@@ -2,10 +2,7 @@ import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { STATIONS } from './world/layout';
 import { CAPITALS, COLOSSEUMS, SETTLEMENTS } from './world/universe';
 import { MEMORY_ECHOES } from './world/MemoryWoods';
-import {
-  PROPERTIES, PROPERTY_BY_ID, discountedCost, ownerShopDiscount, propertyRenovateCost,
-  propertyRentPayout, propertySellValue, reputationRankOf,
-} from './world/properties';
+import { discountedCost, ownerShopDiscount, reputationRankOf } from './world/properties';
 import { generateSpectatorMatchup, useGame, WAGER_OATHS, type DeadlockResult } from './store';
 import { useArena, type LimbHud } from './arena/arenaStore';
 import { boonById } from './arena/boons';
@@ -66,7 +63,6 @@ function TownStatusStrip() {
   if (g.scene !== 'ludus') return null;
   const rank = fameRankOf(g.fame);
   const rep = reputationRankOf(g.reputation);
-  const ownedCount = Object.keys(g.ownedProperties).length;
   const needXp = xpForNextLevel(g.level);
   const xpPct = Math.min(100, (g.xp / needXp) * 100);
   const gear = resolveLoadout(g.loadout);
@@ -75,7 +71,7 @@ function TownStatusStrip() {
   return (
     <>
       {/* Nearest Capital Colosseum Sky-Beacon + Echo Radar Compass Pills */}
-      {!g.atlasOpen && !g.panel && !g.activePropertyId && !g.arrestPrompt && !g.activeEchoId && (
+      {!g.atlasOpen && !g.panel && !g.arrestPrompt && !g.activeEchoId && (
         <div
           style={{
             position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)',
@@ -145,8 +141,8 @@ function TownStatusStrip() {
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, letterSpacing: '.09em' }}>
           <span style={{ color: rep.color }}>REP: {rep.label}</span>
-          <span style={{ color: ownedCount > 0 ? '#4dffa0' : '#a99dc4' }}>
-            DEEDS OWNED: {ownedCount}
+          <span style={{ color: g.onCycle ? '#3ff0ff' : g.weaponDrawn ? '#ff4fd8' : '#a99dc4' }}>
+            {g.onCycle ? 'LIGHT-CYCLE: ACTIVE' : g.weaponDrawn ? 'BLADE: DRAWN' : 'MODE: ON FOOT'}
           </span>
         </div>
 
@@ -259,39 +255,6 @@ function TownStatusStrip() {
           LOADOUT: {gear.name}
         </div>
       </div>
-
-      {!g.panel && !g.arrestPrompt && !g.atlasOpen && !g.activePropertyId && !g.activeEchoId && (
-        <div
-          className="ps1-box"
-          style={{
-            position: 'absolute', top: 52, right: 18, padding: '8px 12px',
-            display: 'grid', gap: 5, width: 256,
-          }}
-        >
-          <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.18em', borderBottom: '1px solid #c99b4344', paddingBottom: 4 }}>
-            SYS CONTRACTS ({g.activeQuests.length}/3)
-          </div>
-          {g.activeQuests.length === 0 ? (
-            <div style={{ fontSize: 10, color: '#a99dc4', letterSpacing: '.06em' }}>
-              Visit Bounty Terminal (-14, -30) for contracts.
-            </div>
-          ) : (
-            g.activeQuests.map((q) => {
-              const done = q.progress >= q.target;
-              return (
-                <div key={q.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, gap: 6 }}>
-                  <span style={{ color: done ? '#4dffa0' : '#e9e6ff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {q.title}
-                  </span>
-                  <span style={{ color: done ? '#4dffa0' : '#ffc95c', flexShrink: 0 }}>
-                    {done ? 'READY!' : `${q.progress}/${q.target}`}
-                  </span>
-                </div>
-              );
-            })
-          )}
-        </div>
-      )}
     </>
   );
 }
@@ -834,7 +797,6 @@ function StationPanel() {
   const disc = ownerShopDiscount(g.ownedProperties);
 
   const gear = resolveLoadout(g.loadout);
-  const dailyQuests = generateDailyQuests(g.day);
   const fightCards = generateFightCards(g.day, g.fame, activeCol.id);
   const rank = fameRankOf(g.fame);
   const nextRank = nextFameRankOf(g.fame);
@@ -945,136 +907,6 @@ function StationPanel() {
           )}
         </div>
       </>
-    ),
-
-    board: (
-      <div style={{ display: 'grid', gap: 12, width: '100%' }}>
-        <div style={{ display: 'grid', gap: 6 }}>
-          <div style={{ fontSize: 11, color: '#ffc95c', letterSpacing: '.16em' }}>
-            ACTIVE SYS CONTRACTS ({g.activeQuests.length}/3)
-          </div>
-          {g.activeQuests.length === 0 ? (
-            <p>No active contracts. Accept up to 3 below.</p>
-          ) : (
-            g.activeQuests.map((q) => {
-              const ready = q.progress >= q.target;
-              return (
-                <div
-                  key={q.id}
-                  style={{
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
-                    padding: '8px 12px', background: '#07050e', border: `1px solid ${ready ? '#4dffa0' : '#4d3f66'}`,
-                  }}
-                >
-                  <div style={{ textAlign: 'left', display: 'grid', gap: 2 }}>
-                    <div style={{ fontSize: 12, color: ready ? '#4dffa0' : '#ffc95c' }}>
-                      {q.title} ({q.progress}/{q.target})
-                    </div>
-                    <div style={{ fontSize: 10, color: '#cfc6e8' }}>{q.desc}</div>
-                    <div style={{ fontSize: 10, color: '#3ff0ff' }}>Reward: {q.denarii}C · {q.xp} XP · {q.fame} Signal</div>
-                  </div>
-                  {ready && (
-                    <button
-                      className="clickable btn"
-                      style={{ padding: '6px 12px', fontSize: 11, borderColor: '#4dffa0', color: '#4dffa0' }}
-                      onClick={() => g.claimQuest(q.id)}
-                    >
-                      CLAIM
-                    </button>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        <div style={{ display: 'grid', gap: 6 }}>
-          <div style={{ fontSize: 11, color: '#ffc95c', letterSpacing: '.16em' }}>
-            CYCLE {g.day} SYSTEM BOUNTIES
-          </div>
-          {dailyQuests.map((q) => {
-            const accepted = g.activeQuests.some((x) => x.id === q.id);
-            const completed = g.completedQuestIds.includes(q.id);
-            const full = g.activeQuests.length >= 3;
-            return (
-              <div
-                key={q.id}
-                style={{
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
-                  padding: '8px 12px', background: '#0b0816', border: '1px solid #4d3f66',
-                }}
-              >
-                <div style={{ textAlign: 'left', display: 'grid', gap: 2 }}>
-                  <div style={{ fontSize: 12, color: '#e9e6ff' }}>{q.title}</div>
-                  <div style={{ fontSize: 10, color: '#cfc6e8' }}>{q.desc}</div>
-                  <div style={{ fontSize: 10, color: '#ffc95c' }}>Reward: {q.denarii}C · {q.xp} XP · {q.fame} Signal</div>
-                </div>
-                <button
-                  className="clickable btn"
-                  disabled={accepted || completed || full}
-                  style={{ padding: '6px 12px', fontSize: 11, opacity: accepted || completed || full ? 0.45 : 1 }}
-                  onClick={() => g.acceptQuest(q)}
-                >
-                  {completed ? 'DONE' : accepted ? 'ACTIVE' : 'ACCEPT'}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <div style={{ display: 'grid', gap: 6, borderTop: '1px solid #4d3f66', paddingTop: 8 }}>
-          <div style={{ fontSize: 11, color: '#3ff0ff', letterSpacing: '.16em' }}>
-            REGIONAL MULTI-CHOICE STORIES &amp; WINGMAN SQUAD
-          </div>
-          {REGIONAL_STORIES.map((st) => {
-            const prog = g.storyProgress[st.id];
-            const stage = activeStageOf(st, g.storyProgress);
-            return (
-              <div
-                key={st.id}
-                style={{
-                  padding: '7px 10px', background: '#07050e',
-                  border: `1px solid ${prog?.completed ? '#4dffa0' : st.color}88`,
-                  textAlign: 'left', display: 'grid', gap: 2,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-                  <span style={{ color: st.color, fontWeight: 700 }}>{st.title} · {st.biomeTitle}</span>
-                  <span style={{ color: prog?.completed ? '#4dffa0' : '#ffc95c', fontSize: 10 }}>
-                    {prog?.completed ? `RESOLVED (${prog.lastVerb})` : `STAGE ${(prog?.stageIndex ?? 0) + 1}/2`}
-                  </span>
-                </div>
-                <div style={{ fontSize: 10, color: '#cfc6e8' }}>
-                  {stage ? `Contact: ${stage.speaker} near (${stage.x}, ${stage.z})` : prog?.fallout}
-                </div>
-              </div>
-            );
-          })}
-
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingTop: 4 }}>
-            {COMPANIONS.map((c) => {
-              const unlocked = g.unlockedCompanions.includes(c.id);
-              const active = g.activeCompanionId === c.id;
-              return (
-                <button
-                  key={c.id}
-                  className="clickable btn"
-                  disabled={!unlocked}
-                  style={{
-                    padding: '5px 8px', fontSize: 10,
-                    borderColor: active ? '#4dffa0' : c.color,
-                    color: active ? '#4dffa0' : unlocked ? c.color : '#6e5a88',
-                    opacity: unlocked ? 1 : 0.45,
-                  }}
-                  onClick={() => g.setActiveCompanion(active ? null : c.id)}
-                >
-                  {active ? '▶ ' : ''}{c.name}{!unlocked ? ' [LOCKED]' : ''}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
     ),
 
     bunk: (
@@ -1404,179 +1236,6 @@ function StationPanel() {
   );
 }
 
-/** Fable-inspired Real Estate Deed Panel: buy homes/shops, live or rent out, set Low/Fair/High rent, renovate & heal. */
-function PropertyPanel() {
-  const g = useGame();
-  if (!g.activePropertyId) return null;
-  const def = PROPERTY_BY_ID.get(g.activePropertyId);
-  if (!def) return null;
-  const owned = g.ownedProperties[def.id];
-  const rep = reputationRankOf(g.reputation);
-
-  const tierNames: Record<1 | 2 | 3, string> = {
-    1: 'TIER 1 · FLICKERING DRAFT',
-    2: 'TIER 2 · SOLID NEON',
-    3: 'TIER 3 · KERNEL GOLD',
-  };
-
-  const lowPay = propertyRentPayout(def, { id: def.id, mode: 'rent', rentRate: 'low', tier: owned?.tier ?? 1 });
-  const fairPay = propertyRentPayout(def, { id: def.id, mode: 'rent', rentRate: 'fair', tier: owned?.tier ?? 1 });
-  const highPay = propertyRentPayout(def, { id: def.id, mode: 'rent', rentRate: 'high', tier: owned?.tier ?? 1 });
-  const renCost = owned && owned.tier < 3 ? propertyRenovateCost(def, owned.tier) : 0;
-  const sellVal = owned ? propertySellValue(def, owned) : 0;
-
-  return (
-    <div className="panel clickable">
-      <div className="ps1-box" style={{ display: 'grid', gap: 12, width: 'min(560px, 92vw)', borderColor: owned ? '#4dffa0' : '#ffc95c', textAlign: 'left' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #c99b4355', paddingBottom: 8 }}>
-          <div>
-            <div style={{ fontSize: 10, color: def.accent, letterSpacing: '.16em' }}>
-              {def.settlementName} · {def.kind.toUpperCase()} DEED
-            </div>
-            <h1 style={{ fontSize: 22, letterSpacing: '.16em', color: owned ? '#4dffa0' : '#ffc95c' }}>{def.name}</h1>
-          </div>
-          <button className="clickable btn" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => g.openPropertyPanel(null)}>CLOSE</button>
-        </div>
-
-        <p style={{ fontSize: 12, color: '#e9e6ff' }}>{def.desc}</p>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ffc95c', background: '#07050e', padding: '7px 10px', border: '1px solid #4d3f66' }}>
-          <span>YOUR CYCLES: {g.denarii}</span>
-          <span style={{ color: rep.color }}>REPUTATION: {rep.label} ({g.reputation})</span>
-        </div>
-
-        {!owned ? (
-          <div style={{ display: 'grid', gap: 10 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#cfc6e8' }}>
-              <span>DEED PRICE: <strong style={{ color: '#ffc95c' }}>{def.price} CYCLES</strong></span>
-              <span>BASE RENT: <strong style={{ color: '#4dffa0' }}>+{def.baseRent}C / CYCLE</strong></span>
-            </div>
-            <button
-              className="clickable btn"
-              disabled={g.denarii < def.price}
-              style={{
-                width: '100%', padding: '12px', fontSize: 13,
-                borderColor: '#ffc95c', color: '#ffc95c',
-                opacity: g.denarii < def.price ? 0.45 : 1,
-              }}
-              onClick={() => g.buyProperty(def.id)}
-            >
-              {g.denarii < def.price ? `NEED ${def.price - g.denarii} MORE CYCLES` : `BUY DEED (${def.price} CYCLES)`}
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gap: 10 }}>
-            <div style={{ fontSize: 11, color: '#3ff0ff', letterSpacing: '.12em' }}>
-              {tierNames[owned.tier]}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <button
-                className="clickable btn"
-                style={{
-                  width: '100%', padding: '8px', fontSize: 11,
-                  borderColor: owned.mode === 'live' ? '#3ff0ff' : '#4d3f66',
-                  color: owned.mode === 'live' ? '#3ff0ff' : '#cfc6e8',
-                  background: owned.mode === 'live' ? '#102436' : '#0b0816',
-                }}
-                onClick={() => g.setPropertyMode(def.id, 'live')}
-              >
-                LIVE HERE (FREE HEAL)
-              </button>
-              <button
-                className="clickable btn"
-                style={{
-                  width: '100%', padding: '8px', fontSize: 11,
-                  borderColor: owned.mode === 'rent' ? '#4dffa0' : '#4d3f66',
-                  color: owned.mode === 'rent' ? '#4dffa0' : '#cfc6e8',
-                  background: owned.mode === 'rent' ? '#12281e' : '#0b0816',
-                }}
-                onClick={() => g.setPropertyMode(def.id, 'rent')}
-              >
-                RENT OUT (+{propertyRentPayout(def, owned)}C)
-              </button>
-            </div>
-
-            {owned.mode === 'rent' ? (
-              <div style={{ display: 'grid', gap: 5 }}>
-                <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.14em' }}>LANDLORD RENT DIAL</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
-                  <button
-                    className="clickable btn"
-                    style={{
-                      width: '100%', padding: '7px 4px', fontSize: 10,
-                      borderColor: owned.rentRate === 'low' ? '#3ff0ff' : '#4d3f66',
-                      color: owned.rentRate === 'low' ? '#3ff0ff' : '#cfc6e8',
-                    }}
-                    onClick={() => g.setPropertyRentRate(def.id, 'low')}
-                  >
-                    LOW · +{lowPay}C (+REP)
-                  </button>
-                  <button
-                    className="clickable btn"
-                    style={{
-                      width: '100%', padding: '7px 4px', fontSize: 10,
-                      borderColor: owned.rentRate === 'fair' ? '#4dffa0' : '#4d3f66',
-                      color: owned.rentRate === 'fair' ? '#4dffa0' : '#cfc6e8',
-                    }}
-                    onClick={() => g.setPropertyRentRate(def.id, 'fair')}
-                  >
-                    FAIR · +{fairPay}C
-                  </button>
-                  <button
-                    className="clickable btn"
-                    style={{
-                      width: '100%', padding: '7px 4px', fontSize: 10,
-                      borderColor: owned.rentRate === 'high' ? '#ff4f6d' : '#4d3f66',
-                      color: owned.rentRate === 'high' ? '#ff4f6d' : '#cfc6e8',
-                    }}
-                    onClick={() => g.setPropertyRentRate(def.id, 'high')}
-                  >
-                    HIGH · +{highPay}C (-REP)
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                className="clickable btn"
-                style={{ width: '100%', padding: '9px', fontSize: 11, borderColor: '#3ff0ff', color: '#3ff0ff' }}
-                onClick={() => { g.healAtProperty(); g.openPropertyPanel(null); }}
-              >
-                REST & RESTORE FULL INTEGRITY (FREE)
-              </button>
-            )}
-
-            <div style={{ display: 'grid', gridTemplateColumns: owned.tier < 3 ? '1fr 1fr' : '1fr', gap: 8 }}>
-              {owned.tier < 3 && (
-                <button
-                  className="clickable btn"
-                  disabled={g.denarii < renCost}
-                  style={{
-                    width: '100%', padding: '8px', fontSize: 11,
-                    borderColor: '#ffc95c', color: '#ffc95c',
-                    opacity: g.denarii < renCost ? 0.45 : 1,
-                  }}
-                  onClick={() => g.renovateProperty(def.id)}
-                >
-                  RENOVATE T{owned.tier + 1} ({renCost}C)
-                </button>
-              )}
-              <button
-                className="clickable btn"
-                style={{ width: '100%', padding: '8px', fontSize: 11, borderColor: '#ff6b6b', color: '#ff6b6b' }}
-                onClick={() => g.sellProperty(def.id)}
-              >
-                SELL DEED (+{sellVal}C)
-              </button>
-            </div>
-          </div>
-        )}
-        <p style={{ fontSize: 10, opacity: 0.55, textAlign: 'center' }}>[ESC] to close</p>
-      </div>
-    </div>
-  );
-}
-
 /** PS1 Daggerfall-scale World Atlas & Instant Fast-Travel Map [M]. */
 function WorldAtlasPanel() {
   const g = useGame();
@@ -1585,10 +1244,6 @@ function WorldAtlasPanel() {
 
   const selected = SETTLEMENTS.find((s) => s.id === selectedId) ?? CAPITALS[0];
   const discovered = g.discoveredSettlements.includes(selected.id);
-  const localProps = PROPERTIES.filter((p) => p.settlementId === selected.id);
-  const ownedProps = Object.keys(g.ownedProperties)
-    .map((id) => PROPERTY_BY_ID.get(id))
-    .filter((x): x is NonNullable<typeof x> => Boolean(x));
   const distToSelected = Math.round(Math.hypot(selected.x - g.worldPos.x, selected.z - g.worldPos.z));
 
   const mapCoord = (v: number) => ((v + 2000) / 4000) * 320 + 20;
@@ -1665,20 +1320,6 @@ function WorldAtlasPanel() {
               );
             })}
 
-            {/* Owned Property Gold Pins */}
-            {ownedProps.map((p) => (
-              <rect
-                key={p.id}
-                x={mapCoord(p.x) - 3}
-                y={mapCoord(p.z) - 3}
-                width={6}
-                height={6}
-                fill="#4dffa0"
-                stroke="#05040d"
-                strokeWidth={1}
-              />
-            ))}
-
             {/* 16 Memory Echo Obelisk Markers */}
             {MEMORY_ECHOES.map((ec) => {
               const ex = mapCoord(ec.x);
@@ -1726,10 +1367,6 @@ function WorldAtlasPanel() {
                 </div>
               )}
 
-              <div style={{ fontSize: 10, color: '#ffc95c' }}>
-                PROPERTIES HERE: {localProps.length} ({localProps.filter((p) => Boolean(g.ownedProperties[p.id])).length} OWNED)
-              </div>
-
               <button
                 className="clickable btn"
                 disabled={!discovered}
@@ -1743,41 +1380,6 @@ function WorldAtlasPanel() {
               >
                 {discovered ? `FAST TRAVEL → ${selected.name}` : 'DISCOVER TO FAST TRAVEL'}
               </button>
-            </div>
-
-            <div style={{ padding: '9px 12px', background: '#07050e', border: '1px solid #4d3f66', display: 'grid', gap: 6 }}>
-              <div style={{ fontSize: 10, color: '#4dffa0', letterSpacing: '.14em' }}>
-                MY PROPERTIES ({ownedProps.length})
-              </div>
-              {ownedProps.length === 0 ? (
-                <div style={{ fontSize: 10, color: '#a99dc4' }}>
-                  No deeds owned yet. Look for golden FOR SALE signs around town!
-                </div>
-              ) : (
-                <div style={{ display: 'grid', gap: 4, maxHeight: 145, overflowY: 'auto' }}>
-                  {ownedProps.map((p) => {
-                    const st = g.ownedProperties[p.id];
-                    return (
-                      <button
-                        key={p.id}
-                        className="clickable btn"
-                        style={{
-                          width: '100%', padding: '6px 8px', fontSize: 10, textAlign: 'left',
-                          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                          borderColor: st.mode === 'live' ? '#3ff0ff' : '#4dffa0',
-                          color: '#e9e6ff',
-                        }}
-                        onClick={() => g.fastTravelTo(p.signX, p.signZ + 2, p.name)}
-                      >
-                        <span>{p.name} ({p.settlementName})</span>
-                        <span style={{ color: st.mode === 'live' ? '#3ff0ff' : '#4dffa0' }}>
-                          {st.mode === 'live' ? 'HOME · WARP' : `+${propertyRentPayout(p, st)}C · WARP`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
           </div>
         </div>
@@ -2078,12 +1680,11 @@ function KeyCap({ k, label }: { k: string; label: string }) {
 }
 
 function ArenaHud() {
-  const { scene, setScene, loadout, flasks, dailyBuffs, selectedCard, spectatorBout, lastResult, activeQuests, activeColosseumId } = useGame();
+  const { scene, setScene, loadout, flasks, dailyBuffs, selectedCard, spectatorBout, lastResult, activeColosseumId } = useGame();
   const a = useArena();
   if (scene !== 'arena') return null;
   const activeCol = COLOSSEUMS.find((c) => c.id === activeColosseumId) ?? COLOSSEUMS[0];
   const gear = resolveLoadout(loadout);
-  const readyQuests = activeQuests.filter((q) => q.progress >= q.target).length;
   const leave = () => {
     a.set({ phase: 'intro', hp: 100, st: 100, enemies: [], callout: null, combo: 0 });
     setScene('ludus');
@@ -2121,7 +1722,7 @@ function ArenaHud() {
               background: '#0d0919cc',
             }}
           >
-            {a.lockedName ? `LOCKED · ${a.lockedName} [TAB]` : 'FREE CAM · Q/E ORBIT [TAB]'}
+            {a.lockedName ? `SHADOW-BOX LOCK · ${a.lockedName} [TAB]` : 'SHADOW-BOX STAGE [TAB TARGET]'}
           </div>
           <div
             style={{
@@ -2268,11 +1869,6 @@ function ArenaHud() {
                 <div style={{ color: lastResult.fameDelta >= 0 ? '#a78bfa' : '#ff6b6b' }}>
                   SIGNAL {lastResult.fameDelta >= 0 ? `+${lastResult.fameDelta}` : lastResult.fameDelta}
                 </div>
-                {readyQuests > 0 && !spectatorBout && (
-                  <div style={{ color: '#4dffa0' }}>
-                    {readyQuests} Contract{readyQuests > 1 ? 's' : ''} ready to claim at the Bounty Terminal!
-                  </div>
-                )}
                 {!lastResult.victory && !spectatorBout && (
                   <p style={{ marginTop: 4 }}>Rebooted inside your Safe Sector Pod. All specs and hard-light gear preserved.</p>
                 )}
@@ -2293,17 +1889,17 @@ function ArenaHud() {
         </div>
       ) : (
         <div className="controls">
-          <KeyCap k="A/D" label="Lane (×2 Dash)" />
-          <KeyCap k="W/S" label="Stance + 3D Pivot" />
-          <KeyCap k="SPACE" label="Jump/DiveKick" />
-          <KeyCap k="LMB/J" label="Thrust" />
-          <KeyCap k="RMB/K" label="Launch/Sweep" />
-          <KeyCap k="F" label="Throw/Grab" />
+          <KeyCap k="A/D" label="Strafe / ×2 Dash" />
+          <KeyCap k="W/S" label="Foreground / Depth" />
+          <KeyCap k="SPACE" label="Jump / DiveKick" />
+          <KeyCap k="LMB/J" label="Light / Thrust" />
+          <KeyCap k="RMB/K" label="Heavy / Launch" />
+          <KeyCap k="SHIFT/Q" label="Parry / Sidestep" />
+          <KeyCap k="F" label="Throw / Grab" />
           <KeyCap k="E" label="Execute" />
           <KeyCap k="T" label="Taunt" />
-          <KeyCap k="SHIFT" label="Guard/Sidestep" />
           <KeyCap k="H" label="Restore" />
-          <KeyCap k="TAB" label="2.5D/Free" />
+          <KeyCap k="TAB" label="Switch Target" />
           <KeyCap k="P" label="CRT" />
         </div>
       )}
@@ -2315,36 +1911,27 @@ export function HUD() {
   const near = useGame((s) => s.near);
   const nearEchoId = useGame((s) => s.nearEchoId);
   const activeEchoId = useGame((s) => s.activeEchoId);
-  const nearPropertyId = useGame((s) => s.nearPropertyId);
   const nearColosseumId = useGame((s) => s.nearColosseumId);
-  const nearStoryId = useGame((s) => s.nearStoryId);
   const nearSpecialShrine = useGame((s) => s.nearSpecialShrine);
   const activeStoryId = useGame((s) => s.activeStoryId);
   const activeSpecialModal = useGame((s) => s.activeSpecialModal);
   const panel = useGame((s) => s.panel);
   const atlasOpen = useGame((s) => s.atlasOpen);
-  const activePropertyId = useGame((s) => s.activePropertyId);
   const scene = useGame((s) => s.scene);
   const currentRegionName = useGame((s) => s.currentRegionName);
   const arrestPrompt = useGame((s) => s.arrestPrompt);
   const inJail = useGame((s) => s.inJail);
-  const station = STATIONS.find((s) => s.id === near);
+  const station = near && near !== 'board' ? STATIONS.find((s) => s.id === near) : null;
   const nearEcho = nearEchoId ? MEMORY_ECHOES.find((e) => e.id === nearEchoId) : null;
   const nearCol = nearColosseumId ? COLOSSEUMS.find((c) => c.id === nearColosseumId) : null;
-  const nearProp = nearPropertyId ? PROPERTY_BY_ID.get(nearPropertyId) : null;
-  const nearStory = REGIONAL_STORIES.find((s) => s.id === nearStoryId);
-  const modalOpen = Boolean(panel || atlasOpen || activePropertyId || activeEchoId || activeStoryId || activeSpecialModal || arrestPrompt || inJail);
+  const modalOpen = Boolean(panel || atlasOpen || activeEchoId || activeStoryId || activeSpecialModal || arrestPrompt || inJail);
 
   const hint = nearEcho
     ? { color: nearEcho.color, text: `[ENTER] DECRYPT MEMORY ECHO · ${nearEcho.title}` }
-    : nearStory
-      ? { color: nearStory.color, text: `[ENTER] ${nearStory.title}` }
     : nearSpecialShrine
       ? { color: '#ffd866', text: `[ENTER] ${nearSpecialShrine === 'v01' ? 'WIREFRAME ANOMALY' : 'RESTORE TERMINAL'}` }
     : nearCol
       ? { color: nearCol.color, text: `[ENTER] ENTER ${nearCol.name}` }
-      : nearProp
-        ? { color: '#ffc95c', text: `[ENTER] INSPECT DEED · ${nearProp.name}` }
         : station
           ? { color: station.color, text: `[ENTER] ${station.verb}` }
           : null;
@@ -2379,7 +1966,6 @@ export function HUD() {
         </div>
       )}
       <StationPanel />
-      <PropertyPanel />
       <WorldAtlasPanel />
       <MemoryEchoModal />
       <StoryAndProtocolModal />
