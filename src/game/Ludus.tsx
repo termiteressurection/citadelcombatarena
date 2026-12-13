@@ -20,10 +20,10 @@ import {
   type ArenaWeaponProp, type Fighter, type HitEvent, type Intent, type StanceHeight,
 } from './arena/combat';
 import { DashGhosts, GhostPool, ShardPool, SlashPool, SlashRibbons } from './arena/effects';
-import { lookColor } from './arena/run';
 import { type ArmorKey } from './arena/styles';
 import { buildPlayerMods } from './rpg/stats';
 import { gearFromStyle, resolveLoadout } from './rpg/items';
+import { resolveDyeHex, resolveTrailHex, resolveTrimHex } from './rpg/cosmetics';
 import { COMPANIONS, type CompanionDef } from './rpg/stories';
 import { clampBounds, resolveCircles } from './world/colliders';
 import {
@@ -31,13 +31,15 @@ import {
   nearestStation,
 } from './world/layout';
 import {
-  biomeAt, collidersNear, isSanctuaryPosition, nearestColosseum, nearestSettlement,
-  nearestSettlementTerminal, nearestWorldColosseumGate, regionDisplayName, WORLD_BOUNDS,
+  biomeAt, collidersNear, isSanctuaryPosition, nearestColosseum,
+  nearestWorldColosseumGate, WORLD_BOUNDS,
 } from './world/universe';
+import { nearestDerelictBoss } from './world/derelictBosses';
+import { quarterAt, RACE_LIST } from './world/races';
 import { boostRingsNear, nearestMemoryEcho } from './world/MemoryWoods';
 import { InfiniteCurvedFloor, NearestColosseumBeacon, StreamingSettlements } from './world/WorldRenderer';
 import {
-  advanceNpcSchedule, antagonizeNpc, createCityPopulation, createRegionNpcs, greetNpc, pickCityPoint,
+  advanceNpcSchedule, antagonizeNpc, createCityPopulation, greetNpc, pickCityPoint,
   stepNpcTrafficYield, triggerStreetEvent, type CityNpc,
 } from './world/citizens';
 import { CityCrowds, CitySkyTraffic } from './world/CityCrowds';
@@ -547,15 +549,9 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
     if (labelGroup.current) labelGroup.current.position.set(npc.x, riding ? 0.42 : 0, npc.z);
     const pdx = npc.x - playerPos.current.x;
     const pdz = npc.z - playerPos.current.z;
-    const nearPlayer = pdx * pdx + pdz * pdz < 24 * 24;
-    const desiredVis = npc.barkT > 0 || armed || npc.role === 'enforcer' || npc.role === 'gladiator' || riding || nearPlayer;
-    const text = npc.barkT > 0
-      ? `${npc.filename}\n"${npc.bark}"`
-      : armed
-        ? `${npc.filename} [!]`
-        : riding || npc.role === 'gladiator' || npc.role === 'enforcer'
-          ? `${npc.filename}\n[${riding ? 'CYCLE · ' : ''}${npc.activityLabel}]`
-          : npc.filename;
+    const nearPlayer = pdx * pdx + pdz * pdz < 18 * 18;
+    const desiredVis = armed || npc.role === 'enforcer' || npc.role === 'gladiator' || riding || nearPlayer;
+    const text = armed ? `${npc.filename} [!]` : npc.filename;
     const col = armed ? '#ff4f6d' : npc.color;
     if (desiredVis !== labelInfo.visible || (desiredVis && (text !== labelInfo.text || col !== labelInfo.color))) {
       setLabelInfo({ visible: desiredVis, text, color: col });
@@ -592,18 +588,28 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
         <mesh position={[0, 0.38, -0.85]} rotation={[0, 0, Math.PI / 2]} material={bikeMats.trim}><cylinderGeometry args={[0.4, 0.4, 0.24, 8]} /></mesh>
       </group>
       <Gladiator
-        key={`${npc.id}-${npc.civilian ? 'civ' : 'arm'}-${npc.role}`}
+        key={`${npc.id}-${npc.civilian ? 'civ' : 'arm'}-${npc.role}-${npc.race}`}
         ref={g}
         civilian={npc.civilian}
         sheathed={!armed}
+        race={npc.race}
         gear={npc.civilian ? undefined : npc.gear.visuals}
         color={npc.color}
         accent="#e9e6ff"
-        scale={npc.civilian ? 0.96 : npc.gear.scale}
+        scale={npc.civilian ? 0.98 : npc.gear.scale}
       />
       <group ref={labelGroup} visible={labelInfo.visible}>
         {labelInfo.visible && (
-          <SpriteText position={[0, 2.55, 0]} fontSize={0.28} color={labelInfo.color} outlineWidth={0.04} outlineColor="#05030a">
+          <SpriteText
+            position={[0, 2.5, 0]}
+            fontSize={0.22}
+            hideWithin={3.5}
+            fadeBeyond={18}
+            maxWorldWidth={2.6}
+            color={labelInfo.color}
+            outlineWidth={0.04}
+            outlineColor="#05030a"
+          >
             {labelInfo.text}
           </SpriteText>
         )}
@@ -931,6 +937,8 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
   const camera = useThree((s) => s.camera);
   const look = useGame((s) => s.look);
   const loadout = useGame((s) => s.loadout);
+  const gearLevels = useGame((s) => s.gearLevels);
+  const cosmetics = useGame((s) => s.cosmetics);
   const stats = useGame((s) => s.stats);
   const dailyBuffs = useGame((s) => s.dailyBuffs);
   const style = useGame((s) => s.style);
@@ -941,17 +949,13 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
   const playerRef = useRef<Fighter | null>(null);
   const hostilesRef = useRef<CityNpc[]>([]);
 
-  const playerGear = useMemo(() => resolveLoadout(loadout), [loadout]);
+  const playerGear = useMemo(() => resolveLoadout(loadout, gearLevels), [loadout, gearLevels]);
+  const playerDyeHex = resolveDyeHex(cosmetics.armorDye);
+  const playerTrimHex = resolveTrimHex(cosmetics.trimGlow);
+  const playerTrailHex = resolveTrailHex(cosmetics.trailId, playerDyeHex);
+  const upgradeGlow = Math.max(0, (playerGear.avgUpgradeTier - 1) / 4);
   const cacheNpcs = useMemo(() => createCityPopulation(), []);
-  const [regionNpcs, setRegionNpcs] = useState<{ settlementId: string | null; x: number; z: number; list: CityNpc[] }>({
-    settlementId: null,
-    x: 0,
-    z: 0,
-    list: [],
-  });
   const [propVer, setPropVer] = useState(0);
-  const regionRef = useRef(regionNpcs);
-  regionRef.current = regionNpcs;
 
   const cycleState = useRef<CycleRenderState>({
     active: false, x: 0, z: 34, yaw: 0, lean: 0, speed: 0, turbo: false,
@@ -1016,7 +1020,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     const start = useGame.getState().lastWorldPos;
     const mods = buildPlayerMods(stats, playerGear, dailyBuffs);
     const p = makeFighter(0, 'player', start.x, start.z, mods, style, playerGear);
-    p.stats = { ...p.stats, speed: PLAYER_COMBAT_SPEED, color: lookColor(look) };
+    p.stats = { ...p.stats, speed: PLAYER_COMBAT_SPEED, color: playerDyeHex };
     playerPos.current.set(start.x, 0, start.z);
     cycleState.current.x = start.x;
     cycleState.current.z = start.z;
@@ -1076,9 +1080,9 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     const next = makeFighter(0, 'player', s.player.x, s.player.z, mods, style, playerGear);
     next.hp = Math.max(10, Math.round(next.maxHp * prevRatio));
     next.yaw = s.player.yaw;
-    next.stats = { ...next.stats, speed: PLAYER_COMBAT_SPEED, color: lookColor(look) };
+    next.stats = { ...next.stats, speed: PLAYER_COMBAT_SPEED, color: playerDyeHex };
     s.player = next;
-  }, [playerGear, stats, dailyBuffs, look, style]);
+  }, [playerGear, stats, dailyBuffs, playerDyeHex, style]);
 
   // Reset global horizon curvature & camera FOV when leaving open-world scene
   useEffect(() => {
@@ -1144,8 +1148,8 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       game.consumePendingHeal();
     }
 
-    const activeNpcs = Math.hypot(p.x, p.z) < 185 ? cacheNpcs : regionRef.current.list;
-    if (cacheNpcGroup.current) cacheNpcGroup.current.visible = Math.hypot(p.x, p.z) < 185;
+    const activeNpcs = cacheNpcs;
+    if (cacheNpcGroup.current) cacheNpcGroup.current.visible = Math.hypot(p.x, p.z) < 220;
 
     // Handle Quarantine transitions
     if (game.inJail && !s.wasInJail) {
@@ -1362,7 +1366,11 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     }
 
     // Mouse look + 2.5D Side-Duel tracking (with stationary 3D lane rotation) / Q-E orbit / R tilt
-    const showcaseOpen = curGamePre.panel === 'locker' || curGamePre.panel === 'smith' || curGamePre.panel === 'armorer';
+    const showcaseOpen =
+      curGamePre.panel === 'locker' ||
+      curGamePre.panel === 'smith' ||
+      curGamePre.panel === 'armorer' ||
+      curGamePre.panel === 'wall';
     const ml = consumeMouseLook();
     let pivotLocalVx = 0;
     const rawSideInput = !frozen ? ((keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0)) : 0;
@@ -1445,18 +1453,11 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     // Proximity interactables check (needed before Space jump/interact arbitration)
     const isNearCache = Math.hypot(p.x, p.z) < 185;
     const nearEchoHit = curGamePre.inJail ? null : nearestMemoryEcho(p.x, p.z, curGamePre.claimedEchoes, 4.5);
-    const nearSpecial: 'v01' | 'restore_spire' | null = curGamePre.inJail
-      ? null
-      : Math.hypot(p.x - 1480, p.z + 920) < 5.2
-        ? 'v01'
-        : Math.hypot(p.x - 0, p.z + 1405) < 5.4
-          ? 'restore_spire'
-          : null;
+    const nearBossHit = curGamePre.inJail ? null : nearestDerelictBoss(p.x, p.z, curGamePre.defeatedWildBosses, 5.8);
     const nearColGate = curGamePre.inJail ? null : nearestWorldColosseumGate(p.x, p.z);
     const rawCacheStation = !curGamePre.inJail && isNearCache ? nearestStation(p.x, p.z) : null;
     const nearCacheStation = rawCacheStation?.id === 'board' ? null : rawCacheStation;
-    const nearCapTerm = !curGamePre.inJail && !isNearCache ? nearestSettlementTerminal(p.x, p.z) : null;
-    const hasInteractPrompt = Boolean(nearEchoHit || nearSpecial || nearColGate || nearCacheStation || nearCapTerm);
+    const hasInteractPrompt = Boolean(nearEchoHit || nearBossHit || nearColGate || nearCacheStation);
 
     // Handle Pending Story Duel Challenger
     if (curGamePre.pendingStoryDuel && activeNpcs.length > 0) {
@@ -1661,7 +1662,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       p.stats = {
         ...p.stats,
         speed: combatSprinting ? PLAYER_COMBAT_SPEED * 1.55 : PLAYER_COMBAT_SPEED,
-        color: lookColor(look),
+        color: playerDyeHex,
       };
 
       const depthInput = stance === 'high' ? 1 : stance === 'low' ? -1 : 0;
@@ -1705,13 +1706,13 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         const startG = prev !== 'dodge';
         if (startG) sfx.dodge();
         const stepG = Math.floor(p.t / 0.09) > Math.floor(Math.max(0, p.t - dt) / 0.09);
-        if (startG || stepG) fx.ghosts.spawn(p.x, p.z, p.yaw, p.stats.color, p.dodgeLocalZ * 0.45, -p.dodgeLocalX * 0.45);
+        if (startG || stepG) fx.ghosts.spawn(p.x, p.z, p.yaw, playerTrailHex, p.dodgeLocalZ * 0.45, -p.dodgeLocalX * 0.45);
       }
       if (strike && p.atk) {
         sfx.swing(p.atk === 'heavy' || p.atk === 'light3');
         const fg = gearOf(p);
         const motion = fg.moves[p.atk].motion;
-        const slashColor = p.atk === 'light3' || p.riposteActive ? '#ffc95c' : motion === 'netThrow' ? '#3ff0ff' : p.stats.color;
+        const slashColor = p.atk === 'light3' || p.riposteActive ? '#ffc95c' : motion === 'netThrow' ? '#3ff0ff' : playerTrailHex;
         fx.slashes.spawn(p.x, p.z, p.yaw, p.atk, slashColor, p.style, motion);
         const allCombatants = [p, ...activeNpcs.filter((n) => n.mood !== 'dead').map((n) => n.fighter)];
         for (const ev of resolveStrike(p, allCombatants) as HitEvent[]) {
@@ -1738,7 +1739,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       p.state = 'idle';
       p.atk = null;
       p.blocking = false;
-      p.stats = { ...p.stats, speed: PLAYER_COMBAT_SPEED, color: lookColor(look) };
+      p.stats = { ...p.stats, speed: PLAYER_COMBAT_SPEED, color: playerDyeHex };
       s.landSquash = Math.max(0, s.landSquash - dt * 5.4);
       s.boostT = Math.max(0, s.boostT - dt);
 
@@ -1756,7 +1757,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
           p.airVy = 0;
           if (s.wasInAir) {
             s.landSquash = 1.0;
-            fx.shards.burst(p.x, 0.12, p.z, 6, 3.2, lookColor(look));
+            fx.shards.burst(p.x, 0.12, p.z, 6, 3.2, playerDyeHex);
           }
         }
       }
@@ -1772,7 +1773,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       p.vz = moveZ * s.lastMoveSpeed;
       p.localVz = Math.min(1, s.lastMoveSpeed / UNARMED_JOG_SPEED);
       if (sprintingUnarmed && p.airY === 0 && Math.random() < 0.22) {
-        fx.shards.burst(p.x, 0.14, p.z, 1, 2.4, lookColor(look), -moveX, -moveZ);
+        fx.shards.burst(p.x, 0.14, p.z, 1, 2.4, playerDyeHex, -moveX, -moveZ);
       }
 
       p.x += (p.vx + p.kx) * dt;
@@ -1865,9 +1866,8 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     // Step active NPCs (Cache City when near origin, or local settlement NPCs)
     const playerInSanctuary = isSanctuaryPosition(p.x, p.z);
     const restorePlayerAtPod = () => {
-      const nearest = nearestSettlement(p.x, p.z).settlement;
-      const rx = nearest.id === 'cache_city' ? -14 : nearest.spawnX;
-      const rz = nearest.id === 'cache_city' ? 32 : nearest.spawnZ;
+      const rx = -14;
+      const rz = 32;
       p.x = rx; p.z = rz; p.state = 'idle'; p.hp = p.maxHp; p.stamina = p.maxStamina;
       p.dazed = 0; p.weaponDisarmed = false; p.airY = 0; p.airVy = 0; p.guardHeight = 'mid'; p.diveKicking = false; p.wallSplat = 0;
       game.setOnCycle(false);
@@ -1875,7 +1875,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       p.armor.helm.hp = p.armor.helm.max; p.armor.helm.broken = p.armor.helm.max <= 0;
       p.armor.pauldron.hp = p.armor.pauldron.max; p.armor.pauldron.broken = p.armor.pauldron.max <= 0;
       p.armor.shield.hp = p.armor.shield.max; p.armor.shield.broken = p.armor.shield.max <= 0;
-      game.setStreetToast({ speaker: 'SAFE SECTOR POD', text: 'Rebooted safely. All specs, properties & hard-light gear preserved.', color: '#a78bfa' });
+      game.setStreetToast({ speaker: 'SAFE SECTOR POD', text: 'Rebooted cleanly inside Cache City. Specs, Shards & gear preserved.', color: '#a78bfa' });
     };
 
     for (const n of activeNpcs) {
@@ -1887,9 +1887,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         }
         n.respawnT -= rawDt;
         if (n.respawnT <= 0) {
-          const spot = isNearCache
-            ? pickCityPoint(n.role === 'corrupted' ? 'heap' : 'plaza')
-            : { x: regionRef.current.x + (Math.random() - 0.5) * 24, z: regionRef.current.z + (Math.random() - 0.5) * 24 };
+          const spot = pickCityPoint(n.role === 'corrupted' ? 'heap' : 'plaza', n.race);
           n.x = spot.x; n.z = spot.z;
           n.mood = n.role === 'corrupted' ? 'hostile' : 'calm';
           n.civilian = n.role === 'citizen';
@@ -1981,9 +1979,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
           const arriveR = n.onVehicle ? 2.2 : 0.9;
           if (dist < arriveR) {
             if (n.mood === 'fleeing' && dToPlayer > 22) n.mood = 'calm';
-            const nextPt = isNearCache
-              ? pickCityPoint(n.role === 'corrupted' ? 'heap' : n.role === 'hustler' ? 'alley' : 'plaza')
-              : { x: regionRef.current.x + (Math.random() - 0.5) * 60, z: regionRef.current.z + (Math.random() - 0.5) * 60 };
+            const nextPt = pickCityPoint(n.role === 'corrupted' ? 'heap' : n.role === 'hustler' ? 'alley' : 'plaza', n.race);
             n.onVehicle = false;
             n.vehicleLean = 0;
             advanceNpcSchedule(n, nextPt);
@@ -2030,9 +2026,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       }
       clampBounds(np, 0.55, WORLD_BOUNDS);
       if (Math.hypot(np.x - n.x, np.z - n.z) < 0.008 && n.wait <= 0 && n.mood !== 'hostile') {
-        const nextPt = isNearCache
-          ? pickCityPoint(n.role === 'corrupted' ? 'heap' : 'plaza')
-          : { x: regionRef.current.x + (Math.random() - 0.5) * 48, z: regionRef.current.z + (Math.random() - 0.5) * 48 };
+        const nextPt = pickCityPoint(n.role === 'corrupted' ? 'heap' : 'plaza', n.race);
         advanceNpcSchedule(n, nextPt);
       }
       f.x = np.x; f.z = np.z;
@@ -2040,33 +2034,13 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       n.yaw = f.yaw;
     }
 
-    // Periodic World Event (safe chatter inside Sanctuary hubs; wild encounters in frontiers!)
-    if (!frozen && !curGame.inJail) {
+    // Periodic World Event (only inside Cache City / neighborhood so wilds stay peaceful!)
+    if (!frozen && !curGame.inJail && Math.hypot(p.x, p.z) < 200) {
       s.eventTimer -= rawDt;
       if (s.eventTimer <= 0) {
-        s.eventTimer = 14 + Math.random() * 10;
+        s.eventTimer = 16 + Math.random() * 12;
         const ev = triggerStreetEvent(activeNpcs, p.x, p.z);
         if (ev) game.setStreetToast({ speaker: `${ev.title} · ${ev.speaker}`, text: ev.bark, color: ev.color });
-      }
-    }
-
-    // Settlement discovery + regional NPC pool swap + world telemetry
-    s.discoveryTick += rawDt;
-    if (s.discoveryTick >= 0.25) {
-      s.discoveryTick = 0;
-      const nearSet = nearestSettlement(p.x, p.z);
-      if (nearSet.dist < 120) game.discoverSettlement(nearSet.settlement.id);
-      if (nearSet.settlement.id !== 'cache_city' && nearSet.dist < 175) {
-        if (regionRef.current.settlementId !== nearSet.settlement.id) {
-          setRegionNpcs({
-            settlementId: nearSet.settlement.id,
-            x: nearSet.settlement.x,
-            z: nearSet.settlement.z,
-            list: createRegionNpcs(nearSet.settlement),
-          });
-        }
-      } else if (regionRef.current.settlementId !== null && (isNearCache || nearSet.dist > 195)) {
-        setRegionNpcs({ settlementId: null, x: 0, z: 0, list: [] });
       }
     }
 
@@ -2115,10 +2089,13 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       }
     }
 
-    // Camera rig: Showcase drawer / 2.5D Tekken x Nidhogg Side-Duel / Light-Cycle chase / 3D follow cam
+    // Camera rig: Showcase drawer (360° rotatable) / 2.5D Side-Duel / Light-Cycle / 3D follow cam
     if (showcaseOpen) {
-      s.dCam.set(p.x - fxDir * 3.05 + rxDir * 0.65, 1.78, p.z - fzDir * 3.05 + rzDir * 0.65);
-      s.dLook.set(p.x + rxDir * 0.72, 1.15, p.z + rzDir * 0.72);
+      const aYaw = s.yaw + curGame.atelierYaw;
+      const aFx = -Math.sin(aYaw), aFz = -Math.cos(aYaw);
+      const aRx = Math.cos(aYaw), aRz = -Math.sin(aYaw);
+      s.dCam.set(p.x - aFx * 3.1 + aRx * 0.65, 1.72, p.z - aFz * 3.1 + aRz * 0.65);
+      s.dLook.set(p.x + aRx * 0.68, 1.15, p.z + aRz * 0.68);
     } else if (!curGame.onCycle && curGame.weaponDrawn && duelNpc) {
       const midX = (p.x + duelNpc.x) * 0.5;
       const midZ = (p.z + duelNpc.z) * 0.5;
@@ -2171,14 +2148,15 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       });
     }
 
-    // Interactions: Memory Echo > Special Shrine > Colosseum Gate > Station / Capital Terminal
+    // Interactions: Memory Echo > Wild Boss > Colosseum Gate > Station
     if (!frozen) {
       game.setNearEcho(nearEchoHit?.echo.id ?? null);
+      game.setNearBoss(nearBossHit?.boss.id ?? null);
       game.setNearStory(null);
-      game.setNearSpecialShrine(nearSpecial);
+      game.setNearSpecialShrine(null);
       game.setNearColosseum(nearColGate?.id ?? null);
       game.setNearProperty(null);
-      const stationId = nearCacheStation ? nearCacheStation.id : nearCapTerm ? nearCapTerm.kind : null;
+      const stationId = nearCacheStation ? nearCacheStation.id : null;
       game.setNear(stationId);
 
       const interactPressed = pressed('Enter') || (!curGame.onCycle && !curGame.weaponDrawn && hasInteractPrompt && pressed('Space'));
@@ -2186,8 +2164,9 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         if (nearEchoHit && game.claimMemoryEcho(nearEchoHit.echo.id)) {
           sfx.execute();
           fx.shards.burst(nearEchoHit.echo.x, 2.2, nearEchoHit.echo.z, 32, 9.5, nearEchoHit.echo.color);
-        } else if (nearSpecial) {
-          game.openSpecialModal(nearSpecial);
+        } else if (nearBossHit) {
+          game.setLastWorldPos(p.x, p.z);
+          game.startWildBossBout(nearBossHit.boss.id);
         } else if (nearColGate) {
           game.setLastWorldPos(p.x, p.z);
           game.openColosseumGate(nearColGate.id);
@@ -2198,8 +2177,6 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
           } else {
             game.openPanel(nearCacheStation.id);
           }
-        } else if (nearCapTerm) {
-          game.openPanel(nearCapTerm.kind);
         }
       }
     }
@@ -2207,18 +2184,23 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     s.vitalsTick += rawDt;
     if (s.vitalsTick > 0.14) {
       s.vitalsTick = 0;
-      const nc = nearestColosseum(p.x, p.z);
+      const nc = nearestColosseum(0, 0);
+      const qInfo = quarterAt(p.x, p.z);
+      const distToCol = Math.round(Math.hypot(nc.colosseum.x - p.x, nc.colosseum.z - p.z));
+      const dxC = nc.colosseum.x - p.x;
+      const dzC = nc.colosseum.z - p.z;
+      const bearingC = `${Math.abs(dzC) > 8 ? (dzC < 0 ? 'N' : 'S') : ''}${Math.abs(dxC) > 8 ? (dxC > 0 ? 'E' : 'W') : ''}` || 'HERE';
       const ne = nearestMemoryEcho(p.x, p.z, curGame.claimedEchoes);
       game.setWorldTelemetry({
         beacon: {
           id: nc.colosseum.id,
           name: nc.colosseum.name,
-          cityLabel: nc.colosseum.cityLabel,
+          cityLabel: qInfo.label,
           color: nc.colosseum.color,
-          dist: nc.dist,
-          bearing: nc.bearing,
+          dist: distToCol,
+          bearing: bearingC,
         },
-        regionName: regionDisplayName(p.x, p.z),
+        regionName: qInfo.label,
         x: p.x,
         z: p.z,
         nearestEcho: ne
@@ -2248,16 +2230,20 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       <group ref={cacheNpcGroup}>
         {cacheNpcs.map((n) => <NpcActor key={n.id} npc={n} playerPos={playerPos} />)}
       </group>
-      {regionNpcs.list.map((n) => <NpcActor key={`${regionNpcs.settlementId}-${n.id}`} npc={n} playerPos={playerPos} />)}
       {activeCompanion && <WingmanActor comp={activeCompanion} playerRef={playerRef} hostilesRef={hostilesRef} fx={fx} />}
       <StreetReticle targetRef={reticleTarget} />
-      <LightCycle stateRef={cycleState} color={lookColor(look)} />
+      <LightCycle stateRef={cycleState} color={playerTrimHex} />
       <Gladiator
-        key={`${look}-${loadout.weaponId}-${loadout.offhandId}-${loadout.helmId}-${loadout.bodyId}-${loadout.capeId}`}
+        key={`${playerDyeHex}-${playerTrimHex}-${cosmetics.visorColor}-${cosmetics.auraId}-${cosmetics.trailId}-${loadout.weaponId}-${loadout.offhandId}-${loadout.helmId}-${loadout.bodyId}-${loadout.capeId}`}
         ref={g}
         sheathed={!weaponDrawn || inJail}
         gear={playerGear.visuals}
-        color={lookColor(look)}
+        color={playerDyeHex}
+        accent={playerTrimHex}
+        visorColor={cosmetics.visorColor}
+        auraId={cosmetics.auraId}
+        trailColor={playerTrailHex}
+        upgradeGlow={upgradeGlow}
         scale={playerGear.scale}
       />
       <SlashRibbons pool={fx.slashes} />
@@ -2349,11 +2335,33 @@ function CacheCityDistrict({ playerPos }: { playerPos: PosRef }) {
         centerX={0}
         centerZ={0}
         radius={62}
-        count={8}
-        colors={['#3ff0ff', '#ff4fd8', '#ffc95c', '#4dffa0', '#a78bfa']}
+        count={12}
+        colors={['#ff8a3d', '#ffc95c', '#ff4fd8', '#4dffa0', '#3ff0ff']}
         seed={101}
         mode="cache"
       />
+      {/* 4 Racial Quarter Neon District Obelisks */}
+      {RACE_LIST.map((r) => {
+        const qx = r.id === 'executables' || r.id === 'archives' ? -42 : 42;
+        const qz = r.id === 'executables' || r.id === 'media' ? 40 : -40;
+        return (
+          <group key={r.id} position={[qx, 0, qz]}>
+            <Brazier position={[0, 0, 0]} scale={0.9} color={r.primary} />
+            <SpriteText
+              position={[0, 4.2, 0]}
+              fontSize={0.34}
+              hideWithin={4}
+              fadeBeyond={36}
+              maxWorldWidth={3.8}
+              color={r.primary}
+              outlineWidth={0.04}
+              outlineColor="#05030a"
+            >
+              {r.quarterName}
+            </SpriteText>
+          </group>
+        );
+      })}
       <CitySkyTraffic
         centerX={0}
         centerZ={0}

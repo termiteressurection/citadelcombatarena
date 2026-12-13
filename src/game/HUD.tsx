@@ -1,21 +1,29 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { STATIONS } from './world/layout';
-import { CAPITALS, COLOSSEUMS, SETTLEMENTS } from './world/universe';
+import { COLOSSEUMS } from './world/universe';
+import { DERELICT_BOSSES, nearestDerelictBoss } from './world/derelictBosses';
+import { quarterAt, RACE_LIST } from './world/races';
 import { MEMORY_ECHOES } from './world/MemoryWoods';
-import { discountedCost, ownerShopDiscount, reputationRankOf } from './world/properties';
-import { generateSpectatorMatchup, useGame, WAGER_OATHS, type DeadlockResult } from './store';
+import { discountedCost, ownerShopDiscount } from './world/properties';
+import {
+  generateSpectatorMatchup, streakMultiplierFor, useGame, WAGER_OATHS, type DeadlockResult,
+} from './store';
 import { useArena, type LimbHud } from './arena/arenaStore';
 import { boonById } from './arena/boons';
 import { type LimbKey } from './arena/combat';
 import { LADDER, LOOKS } from './arena/run';
 import {
-  BODIES, CAPES, ECHO_CORES, HELMS, OFFHANDS, WEAPONS, itemById, resolveLoadout, type GearSlot,
+  ARMOR_DYES, AURAS, RACE_PRESETS, resolveDyeHex, resolveTrimHex, TRAILS, TRIM_GLOWS, VISOR_SWATCHES,
+} from './rpg/cosmetics';
+import {
+  BODIES, CAPES, ECHO_CORES, gearTierOf, gearUpgradeCost, HELMS, MAX_GEAR_TIER, OFFHANDS,
+  resolveLoadout, WEAPONS, type GearSlot,
 } from './rpg/items';
 import {
   CONSUMABLES, MAX_FLASKS, STAT_INFO, STAT_KEYS, fameRankOf, nextFameRankOf, xpForNextLevel,
 } from './rpg/stats';
-import { generateDailyQuests, generateFightCards } from './rpg/quests';
-import { COMPANIONS, REGIONAL_STORIES, activeStageOf } from './rpg/stories';
+import { generateFightCards } from './rpg/quests';
+import { REGIONAL_STORIES, activeStageOf } from './rpg/stories';
 import { sfx } from './art/sfx';
 
 function TopRightControls() {
@@ -62,198 +70,114 @@ function TownStatusStrip() {
   const g = useGame();
   if (g.scene !== 'ludus') return null;
   const rank = fameRankOf(g.fame);
-  const rep = reputationRankOf(g.reputation);
   const needXp = xpForNextLevel(g.level);
   const xpPct = Math.min(100, (g.xp / needXp) * 100);
-  const gear = resolveLoadout(g.loadout);
+  const gear = resolveLoadout(g.loadout, g.gearLevels);
+  const q = quarterAt(g.worldPos.x, g.worldPos.z);
+  const nearBoss = nearestDerelictBoss(g.worldPos.x, g.worldPos.z, g.defeatedWildBosses);
   const showStreetBars = g.weaponDrawn || g.streetVitals.hp < g.streetVitals.maxHp;
 
   return (
     <>
-      {/* Nearest Capital Colosseum Sky-Beacon + Echo Radar Compass Pills */}
+      {/* Single Razor-Thin Top Arcade Compass Strip */}
       {!g.atlasOpen && !g.panel && !g.arrestPrompt && !g.activeEchoId && (
         <div
+          className="ps1-box"
           style={{
-            position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)',
-            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5,
-            pointerEvents: 'none',
+            position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)',
+            padding: '5px 14px', borderColor: q.color,
+            display: 'flex', alignItems: 'center', gap: 12, fontSize: 10, letterSpacing: '.11em',
+            whiteSpace: 'nowrap', pointerEvents: 'none',
           }}
         >
-          <div
-            className="ps1-box"
-            style={{
-              padding: '5px 14px', borderColor: g.nearestBeacon.color,
-              display: 'flex', alignItems: 'center', gap: 9, fontSize: 11, letterSpacing: '.12em',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span style={{ color: g.nearestBeacon.color, fontSize: 14 }}>◆</span>
-            <span style={{ color: '#a99dc4' }}>NEAREST COLOSSEUM</span>
-            <span style={{ color: g.nearestBeacon.color, fontWeight: 700 }}>{g.nearestBeacon.name}</span>
-            <span style={{ color: '#ffc95c' }}>{g.nearestBeacon.dist}m {g.nearestBeacon.bearing}</span>
-          </div>
-          {g.nearestEchoHud && (
-            <div
-              className="ps1-box"
-              style={{
-                padding: '3px 12px', borderColor: g.nearestEchoHud.color,
-                display: 'flex', alignItems: 'center', gap: 8, fontSize: 10, letterSpacing: '.11em',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <span style={{ color: g.nearestEchoHud.color }}>◇</span>
-              <span style={{ color: '#a99dc4' }}>ECHO RADAR</span>
-              <span style={{ color: g.nearestEchoHud.color, fontWeight: 700 }}>{g.nearestEchoHud.title}</span>
-              <span style={{ color: '#4dffa0' }}>{g.nearestEchoHud.dist}m {g.nearestEchoHud.bearing}</span>
-            </div>
-          )}
+          <span style={{ color: q.color, fontWeight: 700 }}>{q.shortName}</span>
+          <span style={{ color: '#4d3f66' }}>|</span>
+          <span style={{ color: g.nearestBeacon.color }}>
+            ◆ COLOSSEUM {g.nearestBeacon.dist}m {g.nearestBeacon.bearing}
+          </span>
+          {!q.inCity && nearBoss && !nearBoss.defeated ? (
+            <>
+              <span style={{ color: '#4d3f66' }}>|</span>
+              <span style={{ color: nearBoss.boss.color }}>
+                ★ {nearBoss.boss.name} {nearBoss.dist}m {nearBoss.bearing}
+              </span>
+            </>
+          ) : g.nearestEchoHud ? (
+            <>
+              <span style={{ color: '#4d3f66' }}>|</span>
+              <span style={{ color: '#4dffa0' }}>
+                ◇ ECHO {g.nearestEchoHud.dist}m {g.nearestEchoHud.bearing}
+              </span>
+            </>
+          ) : null}
         </div>
       )}
 
+      {/* Slim Corner Gladiator Badge */}
       <div
         className="ps1-box clickable"
         style={{
-          position: 'absolute', top: 44, left: 20, padding: '10px 14px',
-          display: 'grid', gap: 6, width: 332,
+          position: 'absolute', top: 44, left: 18, padding: '8px 12px',
+          display: 'grid', gap: 5, width: 244,
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, letterSpacing: '.14em' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, letterSpacing: '.12em' }}>
           <span style={{ color: g.timeOfDay === 'morning' ? '#3ff0ff' : '#ff4fd8' }}>
-            CYCLE {g.day} · {g.timeOfDay === 'morning' ? 'BOOT CYCLE' : 'PURGE DUSK'}
+            CYCLE {g.day}
           </span>
-          <span style={{ color: rank.color }}>{rank.name} ({g.fame}S)</span>
+          <span style={{ color: rank.color }}>{rank.name}</span>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: 12, color: '#e9e6ff', letterSpacing: '.12em' }}>LVL {g.level}</span>
-          <div className="ps1-bar-track" style={{ flex: 1, height: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 11, color: '#e9e6ff', letterSpacing: '.1em' }}>LVL {g.level}</span>
+          <div className="ps1-bar-track" style={{ flex: 1, height: 8 }}>
             <div className="ps1-bar-fill" style={{ width: `${xpPct}%`, backgroundColor: '#3ff0ff' }} />
           </div>
-          <span style={{ fontSize: 10, color: '#a99dc4' }}>{g.xp}/{needXp}</span>
+          {g.statPoints > 0 && (
+            <button
+              className="clickable btn"
+              style={{ padding: '1px 6px', fontSize: 9, borderColor: '#4dffa0', color: '#4dffa0' }}
+              onClick={() => g.openPanel('locker')}
+            >
+              +{g.statPoints}
+            </button>
+          )}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, letterSpacing: '.1em' }}>
-          <span style={{ color: '#ffc95c', fontWeight: 700 }}>{g.denarii} CYCLES</span>
-          <span style={{ color: g.flasks > 0 ? '#4dffa0' : '#a99dc4' }}>
-            [H] RESTORES {g.flasks}/{MAX_FLASKS}
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, letterSpacing: '.09em' }}>
-          <span style={{ color: rep.color }}>REP: {rep.label}</span>
-          <span style={{ color: g.onCycle ? '#3ff0ff' : g.weaponDrawn ? '#ff4fd8' : '#a99dc4' }}>
-            {g.onCycle ? 'LIGHT-CYCLE: ACTIVE' : g.weaponDrawn ? 'BLADE: DRAWN' : 'MODE: ON FOOT'}
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, letterSpacing: '.09em' }}>
-          <span style={{ color: g.championBelts.length > 0 ? '#ffd866' : '#a99dc4' }}>
-            BELTS: {g.championBelts.length}/{COLOSSEUMS.length}
-          </span>
-          <span style={{ color: g.claimedEchoes.length > 0 ? '#3ff0ff' : '#a99dc4' }}>
-            ECHOES: {g.claimedEchoes.length}/{MEMORY_ECHOES.length}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, letterSpacing: '.08em' }}>
+          <span style={{ color: '#ffc95c', fontWeight: 700 }}>{g.denarii}C</span>
+          <span style={{ color: '#ff8a3d', fontWeight: 700 }}>{g.forgeShards} SHARDS</span>
+          <span style={{ color: g.flasks > 0 ? '#4dffa0' : '#8c81a8' }}>
+            HP+ {g.flasks}/{MAX_FLASKS}
           </span>
         </div>
 
         {showStreetBars && (
-          <div style={{ display: 'grid', gap: 4, paddingTop: 2 }}>
-            <Bar v={g.streetVitals.hp} max={g.streetVitals.maxHp} color="#ff4f6d" w={298} />
-            <Bar v={g.streetVitals.st} max={g.streetVitals.maxSt} color="#4dffa0" w={224} />
+          <div style={{ display: 'grid', gap: 3, paddingTop: 2 }}>
+            <Bar v={g.streetVitals.hp} max={g.streetVitals.maxHp} color="#ff4f6d" w={218} />
+            <Bar v={g.streetVitals.st} max={g.streetVitals.maxSt} color="#4dffa0" w={175} />
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginTop: 2 }}>
-          <button
-            className="clickable btn"
-            style={{
-              width: '100%', padding: '4px 6px', fontSize: 10, letterSpacing: '.07em',
-              borderColor: g.onCycle ? '#3ff0ff' : '#6e5a88',
-              color: g.onCycle ? '#3ff0ff' : '#e9e6ff',
-            }}
-            onClick={() => g.toggleCycle()}
-          >
-            [V] {g.onCycle ? 'DISMOUNT CYCLE' : 'LIGHT-CYCLE'}
-          </button>
-          <button
-            className="clickable btn"
-            style={{
-              width: '100%', padding: '4px 6px', fontSize: 10, letterSpacing: '.07em',
-              borderColor: g.atlasOpen ? '#ffc95c' : '#c99b43',
-              color: '#ffc95c',
-            }}
-            onClick={() => g.toggleAtlas()}
-          >
-            [M] WORLD ATLAS
-          </button>
-          <button
-            className="clickable btn"
-            style={{
-              width: '100%', padding: '4px 6px', fontSize: 10, letterSpacing: '.07em',
-              borderColor: g.weaponDrawn ? '#ff4f6d' : '#3ff0ff',
-              color: g.weaponDrawn ? '#ff4f6d' : '#3ff0ff',
-            }}
-            onClick={() => g.toggleWeaponDrawn()}
-          >
-            [X] {g.weaponDrawn ? 'BLADE DRAWN' : 'SHEATHED'}
-          </button>
-          <button
-            className="clickable btn"
-            style={{
-              width: '100%', padding: '4px 6px', fontSize: 10, letterSpacing: '.07em',
-              borderColor: g.statPoints > 0 ? '#4dffa0' : '#c99b43',
-              color: g.statPoints > 0 ? '#4dffa0' : '#ffc95c',
-            }}
-            onClick={() => g.openPanel(g.panel === 'locker' ? null : 'locker')}
-          >
-            {g.statPoints > 0 ? `[C] +${g.statPoints} SPECS!` : '[C] GEAR & SPECS'}
-          </button>
-          <button
-            className="clickable btn"
-            style={{
-              gridColumn: 'span 2',
-              width: '100%', padding: '4px 6px', fontSize: 10, letterSpacing: '.07em',
-              borderColor: g.activeCompanionId ? '#4dffa0' : '#6e5a88',
-              color: g.activeCompanionId ? '#4dffa0' : '#a99dc4',
-            }}
-            onClick={() => g.toggleCompanion()}
-          >
-            [B] WINGMAN: {g.activeCompanionId ? (COMPANIONS.find((c) => c.id === g.activeCompanionId)?.name ?? 'ACTIVE') : 'DISMISSED'}
-          </button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 9, color: '#a99dc4' }}>
+          <span style={{ color: gear.color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 158 }}>
+            {gear.name}
+          </span>
+          <span style={{ color: g.bestStreak > 0 ? '#ffd866' : '#8c81a8' }}>
+            {g.onCycle ? 'CYCLE' : g.weaponDrawn ? 'ARMED' : g.bestStreak > 0 ? `BEST ${g.bestStreak}×` : 'ON FOOT'}
+          </span>
         </div>
 
         {g.bounty > 0 && (
           <div
             style={{
-              fontSize: 10, padding: '3px 8px', background: '#260814',
-              border: '1px solid #ff3b5c', color: '#ff4f6d', letterSpacing: '.12em', textAlign: 'center',
+              fontSize: 9, padding: '2px 6px', background: '#260814',
+              border: '1px solid #ff3b5c', color: '#ff4f6d', letterSpacing: '.1em', textAlign: 'center',
             }}
           >
-            SYSWATCH BOUNTY: {g.bounty} CYCLES
+            SYSWATCH BOUNTY: {g.bounty}C
           </div>
         )}
-
-        {g.dailyBuffs.length > 0 && (
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', paddingTop: 2 }}>
-            {g.dailyBuffs.map((b) => {
-              const def = CONSUMABLES.find((x) => x.id === b);
-              return (
-                <span
-                  key={b}
-                  style={{
-                    fontSize: 9, padding: '2px 6px', border: `1px solid ${def?.color ?? '#ffc95c'}`,
-                    color: def?.color ?? '#ffc95c', background: '#07050e', letterSpacing: '.08em',
-                  }}
-                >
-                  {b === 'honey_bread' ? '+25 HP' : b === 'iron_wine' ? '+25% BW' : '+15% DMG'}
-                </span>
-              );
-            })}
-          </div>
-        )}
-
-        <div style={{ fontSize: 9, color: gear.color, opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          LOADOUT: {gear.name}
-        </div>
       </div>
     </>
   );
@@ -317,19 +241,21 @@ function StreetOverlays() {
         </div>
       )}
 
-      {showToast && g.streetToast && (
+      {showToast && g.streetToast && !g.panel && !g.atlasOpen && (
         <div
           className="ps1-box"
           style={{
-            position: 'absolute', top: 84, left: '50%', transform: 'translateX(-50%)',
-            padding: '8px 16px', maxWidth: 460, textAlign: 'center',
-            borderColor: g.streetToast.color, display: 'grid', gap: 3,
+            position: 'absolute', bottom: g.nearNpc || g.near || g.nearColosseumId || g.nearBossId || g.nearEchoId ? 124 : 58,
+            left: '50%', transform: 'translateX(-50%)',
+            padding: '6px 14px', maxWidth: 430, textAlign: 'center',
+            borderColor: g.streetToast.color, display: 'grid', gap: 2,
+            pointerEvents: 'none',
           }}
         >
-          <div style={{ fontSize: 10, letterSpacing: '.16em', color: g.streetToast.color, fontWeight: 700 }}>
+          <div style={{ fontSize: 9, letterSpacing: '.14em', color: g.streetToast.color, fontWeight: 700 }}>
             {g.streetToast.speaker}
           </div>
-          <div style={{ fontSize: 12, color: '#e9e6ff' }}>"{g.streetToast.text}"</div>
+          <div style={{ fontSize: 11, color: '#e9e6ff', lineHeight: 1.35 }}>"{g.streetToast.text}"</div>
         </div>
       )}
 
@@ -477,13 +403,17 @@ function equippedForSlot(g: ReturnType<typeof useGame.getState>, slot: GearSlot)
   return g.loadout.capeId;
 }
 
-function LockerDrawer() {
+function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' | 'stats' | 'races' }) {
   const g = useGame();
-  const [tab, setTab] = useState<'gear' | 'stats'>(g.statPoints > 0 ? 'stats' : 'gear');
-  const gear = useMemo(() => resolveLoadout(g.loadout), [g.loadout]);
-  const weaponDef = itemById(WEAPONS, g.loadout.weaponId);
+  const [tab, setTab] = useState<'gear' | 'atelier' | 'stats' | 'races'>(
+    initialTab ?? (g.statPoints > 0 ? 'stats' : 'gear'),
+  );
+  const gear = useMemo(() => resolveLoadout(g.loadout, g.gearLevels), [g.loadout, g.gearLevels]);
+  const weaponDef = WEAPONS.find((w) => w.id === g.loadout.weaponId) ?? WEAPONS[0];
+  const activeDyeHex = resolveDyeHex(g.cosmetics.armorDye);
+  const activeTrimHex = resolveTrimHex(g.cosmetics.trimGlow);
 
-  const slotGroups: { slot: GearSlot; label: string; items: { id: string; name: string; desc: string }[] }[] = [
+  const slotGroups: { slot: GearSlot; label: string; items: { id: string; name: string; desc: string; cost: number }[] }[] = [
     { slot: 'weapon', label: 'MAIN WEAPON (SETS MOVESET)', items: WEAPONS },
     { slot: 'offhand', label: weaponDef.twoHanded ? 'OFF-HAND (STORED WHILE WIELDING 2H)' : 'OFF-HAND / SHIELD / NET', items: OFFHANDS },
     { slot: 'helm', label: 'HEADER / VISOR', items: HELMS },
@@ -494,44 +424,49 @@ function LockerDrawer() {
   return (
     <div className="ps1-box ps1-armory-drawer clickable">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #c99b4355', paddingBottom: 8 }}>
-        <h2 className="ps1-heading" style={{ color: '#ffc95c', fontSize: 19, letterSpacing: '.22em' }}>MEMORY LOCKER</h2>
-        <button className="clickable btn" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => g.openPanel(null)}>CLOSE</button>
+        <div>
+          <h2 className="ps1-heading" style={{ color: '#ffc95c', fontSize: 18, letterSpacing: '.2em' }}>LOCKER &amp; PRISM ATELIER</h2>
+          <div style={{ fontSize: 10, color: '#ff8a3d', marginTop: 2 }}>
+            <span style={{ color: '#ffc95c' }}>{g.denarii}C</span> · {g.forgeShards} SHARDS
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 5 }}>
+          <button className="clickable btn" style={{ padding: '4px 8px', fontSize: 10 }} onClick={() => g.rotateAtelier(-0.65)}>◀ SPIN</button>
+          <button className="clickable btn" style={{ padding: '4px 8px', fontSize: 10 }} onClick={() => g.rotateAtelier(0.65)}>SPIN ▶</button>
+          <button className="clickable btn" style={{ padding: '4px 9px', fontSize: 10 }} onClick={() => g.openPanel(null)}>CLOSE</button>
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-        <button
-          className="clickable btn"
-          style={{
-            padding: '7px 8px', fontSize: 11, letterSpacing: '.12em', width: '100%',
-            borderColor: tab === 'gear' ? '#ffc95c' : '#4d3f66',
-            color: tab === 'gear' ? '#ffc95c' : '#cfc6e8',
-            background: tab === 'gear' ? '#1e1633' : '#0b0816',
-          }}
-          onClick={() => setTab('gear')}
-        >
-          LOADOUT
-        </button>
-        <button
-          className="clickable btn"
-          style={{
-            padding: '7px 8px', fontSize: 11, letterSpacing: '.12em', width: '100%',
-            borderColor: tab === 'stats' ? '#4dffa0' : g.statPoints > 0 ? '#4dffa088' : '#4d3f66',
-            color: g.statPoints > 0 ? '#4dffa0' : tab === 'stats' ? '#3ff0ff' : '#cfc6e8',
-            background: tab === 'stats' ? '#1e1633' : '#0b0816',
-          }}
-          onClick={() => setTab('stats')}
-        >
-          SYS SPECS {g.statPoints > 0 ? `(+${g.statPoints})` : ''}
-        </button>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+        {([
+          { id: 'gear', label: 'GEAR', col: '#ffc95c' },
+          { id: 'atelier', label: 'ATELIER', col: '#ff4fd8' },
+          { id: 'stats', label: g.statPoints > 0 ? `SPECS +${g.statPoints}` : 'SPECS', col: '#4dffa0' },
+          { id: 'races', label: '4 RACES', col: '#3ff0ff' },
+        ] as const).map((t) => (
+          <button
+            key={t.id}
+            className="clickable btn"
+            style={{
+              padding: '6px 4px', fontSize: 10, letterSpacing: '.08em', width: '100%',
+              borderColor: tab === t.id ? t.col : '#4d3f66',
+              color: tab === t.id ? t.col : '#cfc6e8',
+              background: tab === t.id ? '#1e1633' : '#0b0816',
+            }}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {tab === 'gear' ? (
-        <div style={{ display: 'grid', gap: 10 }}>
-          <div style={{ padding: '8px 10px', background: '#07050e', border: '1px solid #4d3f66', display: 'grid', gap: 3, fontSize: 10 }}>
-            <div style={{ color: gear.color, fontSize: 12, fontWeight: 700 }}>{gear.name}</div>
-            <div style={{ color: '#ffc95c' }}>Light: {gear.moves.light.name} · Heavy: {gear.moves.heavy.name}</div>
+      {tab === 'gear' && (
+        <div style={{ display: 'grid', gap: 9 }}>
+          <div style={{ padding: '8px 10px', background: '#07050e', border: `1px solid ${activeDyeHex}`, display: 'grid', gap: 3, fontSize: 10 }}>
+            <div style={{ color: activeDyeHex, fontSize: 12, fontWeight: 700 }}>{gear.name}</div>
+            <div style={{ color: activeTrimHex }}>Light: {gear.moves.light.name} · Heavy: {gear.moves.heavy.name}</div>
             <div style={{ color: '#cfc6e8' }}>
-              Shell HP: H{gear.armor.helm} / B{gear.armor.pauldron} / S{gear.armor.shield} · Speed {Math.round(gear.speedMul * 100)}% · Signal ×{gear.fameMul.toFixed(2)}
+              Shell HP: H{gear.armor.helm} / B{gear.armor.pauldron} / S{gear.armor.shield} · DMG ×{gear.dmgMul.toFixed(2)} · Speed {Math.round(gear.speedMul * 100)}%
             </div>
           </div>
 
@@ -541,29 +476,49 @@ function LockerDrawer() {
             const ownedItems = items.filter((x) => ownedIds.includes(x.id));
             return (
               <div key={slot} style={{ display: 'grid', gap: 4 }}>
-                <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.14em' }}>{label}</div>
+                <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.12em' }}>{label}</div>
                 <div style={{ display: 'grid', gap: 4 }}>
                   {ownedItems.map((it) => {
                     const eq = curId === it.id;
+                    const tier = gearTierOf(g.gearLevels, it.id);
+                    const upg = gearUpgradeCost(it.cost, tier);
+                    const canUpg = it.id !== 'none' && tier < MAX_GEAR_TIER;
+                    const canPayUpg = g.denarii >= upg.cycles && g.forgeShards >= upg.shards;
                     return (
-                      <button
-                        key={it.id}
-                        className="clickable btn"
-                        style={{
-                          width: '100%', textAlign: 'left', padding: '6px 9px',
-                          display: 'grid', gap: 2, letterSpacing: '.06em',
-                          borderColor: eq ? '#4dffa0' : '#4d3f66',
-                          color: eq ? '#4dffa0' : '#e9e6ff',
-                          background: eq ? '#162420' : '#0b0816',
-                        }}
-                        onClick={() => g.equipItem(slot, it.id)}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-                          <span>{eq ? '▶ ' : ''}{it.name}</span>
-                          {eq && <span style={{ fontSize: 9 }}>EQUIPPED</span>}
-                        </div>
-                        <div style={{ fontSize: 9, opacity: 0.78 }}>{it.desc}</div>
-                      </button>
+                      <div key={it.id} style={{ display: 'flex', gap: 4, alignItems: 'stretch' }}>
+                        <button
+                          className="clickable btn"
+                          style={{
+                            flex: 1, textAlign: 'left', padding: '6px 9px',
+                            display: 'grid', gap: 2, letterSpacing: '.05em',
+                            borderColor: eq ? '#4dffa0' : '#4d3f66',
+                            color: eq ? '#4dffa0' : '#e9e6ff',
+                            background: eq ? '#162420' : '#0b0816',
+                          }}
+                          onClick={() => g.equipItem(slot, it.id)}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+                            <span>{eq ? '▶ ' : ''}{it.name}{it.id !== 'none' ? ` Mk.${tier}` : ''}</span>
+                            {eq && <span style={{ fontSize: 9 }}>ON</span>}
+                          </div>
+                          <div style={{ fontSize: 9, opacity: 0.78 }}>{it.desc}</div>
+                        </button>
+                        {canUpg && (
+                          <button
+                            className="clickable btn"
+                            disabled={!canPayUpg}
+                            style={{
+                              padding: '4px 7px', fontSize: 9, flexShrink: 0,
+                              borderColor: canPayUpg ? '#ff8a3d' : '#4d3f66',
+                              color: canPayUpg ? '#ff8a3d' : '#6e6587',
+                              opacity: canPayUpg ? 1 : 0.45,
+                            }}
+                            onClick={() => g.upgradeGearItem(it.id)}
+                          >
+                            +{tier + 1}<br />{upg.cycles}C·{upg.shards}S
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -600,27 +555,152 @@ function LockerDrawer() {
               })}
             </div>
           </div>
+        </div>
+      )}
 
-          <div style={{ display: 'grid', gap: 5 }}>
-            <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.14em' }}>NEON SHELL TINT</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {LOOKS.filter((l) => g.unlocks.includes(l.id)).map((l) => (
+      {tab === 'atelier' && (
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div style={{ fontSize: 10, color: '#ff4fd8', letterSpacing: '.12em' }}>
+            QUICK RACE STYLE PRESETS (LIVE 3D PREVIEW)
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+            {RACE_PRESETS.map((p) => (
+              <button
+                key={p.raceId}
+                className="clickable btn"
+                style={{
+                  width: '100%', padding: '6px 8px', textAlign: 'left', fontSize: 9,
+                  borderColor: p.visorColor, color: p.visorColor,
+                }}
+                onClick={() => g.applyRacePreset(p.raceId)}
+              >
+                <div style={{ fontWeight: 700, fontSize: 10 }}>{p.label}</div>
+                <div style={{ color: '#cfc6e8', fontSize: 8 }}>{p.tagline}</div>
+              </button>
+            ))}
+          </div>
+
+          <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.12em' }}>PRIMARY ARMOR DYE ({ARMOR_DYES.length})</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+            {ARMOR_DYES.map((d) => {
+              const owned = g.ownedDyes.includes(d.id);
+              const eq = g.cosmetics.armorDye === d.id;
+              const disabled = !owned && g.denarii < d.cost;
+              return (
                 <button
-                  key={l.id}
+                  key={d.id}
+                  className="clickable btn"
+                  disabled={disabled}
+                  style={{
+                    padding: '4px 8px', fontSize: 9, borderColor: eq ? '#ffffff' : d.hex,
+                    color: d.hex, background: eq ? '#1d1833' : '#0b0816', opacity: disabled ? 0.42 : 1,
+                  }}
+                  onClick={() => g.buyOrEquipDye(d.id)}
+                >
+                  {eq ? '▶ ' : ''}{d.name}{!owned ? ` · ${d.cost}C` : ''}
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ fontSize: 10, color: '#3ff0ff', letterSpacing: '.12em' }}>NEON TRIM &amp; CAPE GLOW</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+            {TRIM_GLOWS.map((t) => {
+              const owned = g.ownedTrims.includes(t.id);
+              const eq = g.cosmetics.trimGlow === t.id;
+              const disabled = !owned && g.denarii < t.cost;
+              return (
+                <button
+                  key={t.id}
+                  className="clickable btn"
+                  disabled={disabled}
+                  style={{
+                    padding: '4px 8px', fontSize: 9, borderColor: eq ? '#ffffff' : t.hex,
+                    color: t.hex, background: eq ? '#1d1833' : '#0b0816', opacity: disabled ? 0.42 : 1,
+                  }}
+                  onClick={() => g.buyOrEquipTrim(t.id)}
+                >
+                  {eq ? '▶ ' : ''}{t.name}{!owned ? ` · ${t.cost}C` : ''}
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ fontSize: 10, color: '#e9e6ff', letterSpacing: '.12em' }}>OPTIC VISOR GLOW</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {VISOR_SWATCHES.map((v) => {
+              const eq = g.cosmetics.visorColor === v.hex;
+              return (
+                <button
+                  key={v.hex}
                   className="clickable btn"
                   style={{
-                    color: l.color, borderColor: g.look === l.id ? l.color : '#4d3f66',
-                    padding: '5px 9px', fontSize: 10, letterSpacing: '.08em',
+                    padding: '4px 8px', fontSize: 9,
+                    borderColor: eq ? '#ffffff' : v.hex, color: v.hex,
+                    background: eq ? '#1d1833' : '#0b0816',
                   }}
-                  onClick={() => g.equipLook(l.id)}
+                  onClick={() => g.setVisorColor(v.hex)}
                 >
-                  {g.look === l.id ? '▶ ' : ''}{l.name}
+                  {eq ? '▶ ' : ''}{v.name}
                 </button>
-              ))}
-            </div>
+              );
+            })}
+          </div>
+
+          <div style={{ fontSize: 10, color: '#ffd866', letterSpacing: '.12em' }}>3D CHAMPION AURAS</div>
+          <div style={{ display: 'grid', gap: 4 }}>
+            {AURAS.map((a) => {
+              const owned = g.ownedAuras.includes(a.id);
+              const eq = g.cosmetics.auraId === a.id;
+              const disabled = !owned && g.denarii < a.cost;
+              return (
+                <button
+                  key={a.id}
+                  className="clickable btn"
+                  disabled={disabled}
+                  style={{
+                    width: '100%', textAlign: 'left', padding: '5px 8px', display: 'grid', gap: 1,
+                    borderColor: eq ? '#4dffa0' : a.color, color: eq ? '#4dffa0' : a.color,
+                    opacity: disabled ? 0.45 : 1,
+                  }}
+                  onClick={() => g.buyOrEquipAura(a.id)}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
+                    <span>{eq ? '▶ ' : ''}{a.name}</span>
+                    <span>{eq ? 'EQUIPPED' : owned ? 'OWNED' : `${a.cost}C`}</span>
+                  </div>
+                  <div style={{ fontSize: 8, color: '#cfc6e8' }}>{a.unlockHint ?? a.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ fontSize: 10, color: '#ff8a3d', letterSpacing: '.12em' }}>WEAPON SLASH TRAILS</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+            {TRAILS.map((tr) => {
+              const owned = g.ownedTrails.includes(tr.id);
+              const eq = g.cosmetics.trailId === tr.id;
+              const disabled = !owned && g.denarii < tr.cost;
+              return (
+                <button
+                  key={tr.id}
+                  className="clickable btn"
+                  disabled={disabled}
+                  style={{
+                    padding: '4px 8px', fontSize: 9, borderColor: eq ? '#ffffff' : tr.color,
+                    color: tr.color, opacity: disabled ? 0.45 : 1,
+                  }}
+                  onClick={() => g.buyOrEquipTrail(tr.id)}
+                >
+                  {eq ? '▶ ' : ''}{tr.name}{!owned ? ` · ${tr.cost}C` : ''}
+                </button>
+              );
+            })}
           </div>
         </div>
-      ) : (
+      )}
+
+      {tab === 'stats' && (
         <div style={{ display: 'grid', gap: 9 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#4dffa0' }}>
             <span>UNSPENT SPECS: {g.statPoints}</span>
@@ -660,6 +740,31 @@ function LockerDrawer() {
           })}
         </div>
       )}
+
+      {tab === 'races' && (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <div style={{ fontSize: 10, color: '#a99dc4', lineHeight: 1.4 }}>
+            Cache City thrives inside a forgotten 1999 desktop tower. Four living File-Type nations share the grid—and none suspect you are actually a human operator.
+          </div>
+          {RACE_LIST.map((r) => (
+            <div
+              key={r.id}
+              style={{
+                padding: '8px 10px', background: '#07050e',
+                border: `1px solid ${r.primary}`, display: 'grid', gap: 3, textAlign: 'left',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
+                <span style={{ color: r.primary, fontWeight: 700 }}>{r.name}</span>
+                <span style={{ color: r.secondary, fontSize: 9 }}>{r.extensions}</span>
+              </div>
+              <div style={{ fontSize: 9, color: '#ffc95c' }}>{r.quarterName} ({r.quarterDir}) · {r.archetype}</div>
+              <div style={{ fontSize: 9, color: '#e9e6ff', lineHeight: 1.4 }}>{r.lore}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div style={{ fontSize: 10, opacity: 0.55, textAlign: 'center', paddingTop: 4 }}>[C] or [ESC] to close</div>
     </div>
   );
@@ -668,11 +773,11 @@ function LockerDrawer() {
 function ShopDrawer({ kind }: { kind: 'smith' | 'armorer' }) {
   const g = useGame();
   const disc = ownerShopDiscount(g.ownedProperties);
-  const title = kind === 'smith' ? 'COMPILER FORGE' : 'SHELL CLINIC';
+  const title = kind === 'smith' ? 'THE STACK FORGE' : 'VAULT ARMORY & CLINIC';
   const sections: { slot: GearSlot; label: string; items: { id: string; name: string; desc: string; cost: number; reqFame: number; color?: string; twoHanded?: boolean; netHeavy?: boolean }[] }[] =
     kind === 'smith'
       ? [
-          { slot: 'weapon', label: 'HARD-LIGHT WEAPONS (SETS MOVESET)', items: WEAPONS },
+          { slot: 'weapon', label: 'HARD-LIGHT WEAPONS (FORGE Mk.I → Mk.V)', items: WEAPONS },
           { slot: 'offhand', label: 'HOLO-SHIELDS & TRAP NETS', items: OFFHANDS.filter((o) => o.id !== 'none') },
         ]
       : [
@@ -685,13 +790,16 @@ function ShopDrawer({ kind }: { kind: 'smith' | 'armorer' }) {
     <div className="ps1-box ps1-armory-drawer clickable">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #c99b4355', paddingBottom: 8 }}>
         <div>
-          <h2 className="ps1-heading" style={{ color: kind === 'smith' ? '#ff8a3d' : '#3ff0ff', fontSize: 19, letterSpacing: '.22em' }}>{title}</h2>
-          <div style={{ fontSize: 11, color: '#ffc95c', marginTop: 2 }}>
-            {g.denarii} CYCLES · {g.fame} SIGNAL
-            {disc > 0 && <span style={{ color: '#4dffa0', marginLeft: 8 }}>(-{Math.round(disc * 100)}% OWNER DEAL)</span>}
+          <h2 className="ps1-heading" style={{ color: kind === 'smith' ? '#ff8a3d' : '#ffc95c', fontSize: 18, letterSpacing: '.18em' }}>{title}</h2>
+          <div style={{ fontSize: 10, color: '#ffc95c', marginTop: 2 }}>
+            {g.denarii}C · <span style={{ color: '#ff8a3d' }}>{g.forgeShards} SHARDS</span> · {g.fame} SIG
+            {disc > 0 && <span style={{ color: '#4dffa0', marginLeft: 8 }}>(-{Math.round(disc * 100)}%)</span>}
           </div>
         </div>
-        <button className="clickable btn" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => g.openPanel(null)}>CLOSE</button>
+        <div style={{ display: 'flex', gap: 5 }}>
+          <button className="clickable btn" style={{ padding: '4px 8px', fontSize: 10 }} onClick={() => g.rotateAtelier(-0.65)}>◀ SPIN</button>
+          <button className="clickable btn" style={{ padding: '4px 8px', fontSize: 10 }} onClick={() => g.openPanel(null)}>CLOSE</button>
+        </div>
       </div>
 
       {sections.map(({ slot, label, items }) => {
@@ -703,34 +811,54 @@ function ShopDrawer({ kind }: { kind: 'smith' | 'armorer' }) {
             {items.map((it) => {
               const owned = ownedIds.includes(it.id);
               const eq = curId === it.id;
+              const tier = gearTierOf(g.gearLevels, it.id);
+              const upg = gearUpgradeCost(it.cost, tier);
+              const canUpg = owned && tier < MAX_GEAR_TIER;
+              const canPayUpg = g.denarii >= upg.cycles && g.forgeShards >= upg.shards;
               const price = discountedCost(it.cost, g.ownedProperties);
               const lockedSignal = !owned && g.fame < it.reqFame;
               const cantAfford = !owned && !lockedSignal && g.denarii < price;
               const col = it.color ?? '#ffc95c';
               return (
-                <button
-                  key={it.id}
-                  className="clickable btn"
-                  disabled={lockedSignal || cantAfford}
-                  style={{
-                    width: '100%', textAlign: 'left', padding: '7px 10px', display: 'grid', gap: 3, letterSpacing: '.05em',
-                    borderColor: eq ? '#4dffa0' : owned ? '#3ff0ff' : col,
-                    color: eq ? '#4dffa0' : lockedSignal || cantAfford ? '#8c81a8' : '#e9e6ff',
-                    opacity: lockedSignal ? 0.52 : cantAfford ? 0.72 : 1,
-                    background: eq ? '#162420' : '#0b0816',
-                  }}
-                  onClick={() => g.buyAndEquipItem(slot, it.id)}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-                    <span style={{ color: eq ? '#4dffa0' : col }}>
-                      {eq ? '▶ ' : ''}{it.name}{it.twoHanded ? ' [2H]' : it.netHeavy ? ' [NET]' : ''}
-                    </span>
-                    <span style={{ fontSize: 10 }}>
-                      {eq ? 'EQUIPPED' : owned ? 'OWNED · EQUIP' : lockedSignal ? `REQ ${it.reqFame} SIG` : `${price}C · BUY`}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 9, color: '#cfc6e8' }}>{it.desc}</div>
-                </button>
+                <div key={it.id} style={{ display: 'flex', gap: 5, alignItems: 'stretch' }}>
+                  <button
+                    className="clickable btn"
+                    disabled={lockedSignal || cantAfford}
+                    style={{
+                      flex: 1, textAlign: 'left', padding: '7px 10px', display: 'grid', gap: 3, letterSpacing: '.05em',
+                      borderColor: eq ? '#4dffa0' : owned ? '#3ff0ff' : col,
+                      color: eq ? '#4dffa0' : lockedSignal || cantAfford ? '#8c81a8' : '#e9e6ff',
+                      opacity: lockedSignal ? 0.52 : cantAfford ? 0.72 : 1,
+                      background: eq ? '#162420' : '#0b0816',
+                    }}
+                    onClick={() => g.buyAndEquipItem(slot, it.id)}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+                      <span style={{ color: eq ? '#4dffa0' : col }}>
+                        {eq ? '▶ ' : ''}{it.name}{owned ? ` Mk.${tier}` : ''}{it.twoHanded ? ' [2H]' : it.netHeavy ? ' [NET]' : ''}
+                      </span>
+                      <span style={{ fontSize: 10 }}>
+                        {eq ? 'EQUIPPED' : owned ? 'EQUIP' : lockedSignal ? `REQ ${it.reqFame} SIG` : `${price}C`}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 9, color: '#cfc6e8' }}>{it.desc}</div>
+                  </button>
+                  {canUpg && (
+                    <button
+                      className="clickable btn"
+                      disabled={!canPayUpg}
+                      style={{
+                        padding: '5px 8px', fontSize: 9, flexShrink: 0,
+                        borderColor: canPayUpg ? '#ff8a3d' : '#4d3f66',
+                        color: canPayUpg ? '#ff8a3d' : '#6e6587',
+                        opacity: canPayUpg ? 1 : 0.45,
+                      }}
+                      onClick={() => g.upgradeGearItem(it.id)}
+                    >
+                      FORGE Mk.{tier + 1}<br />{upg.cycles}C+{upg.shards}S
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -787,6 +915,7 @@ function StationPanel() {
   if (!g.panel) return null;
 
   if (g.panel === 'locker') return <LockerDrawer />;
+  if (g.panel === 'wall') return <LockerDrawer initialTab="atelier" />;
   if (g.panel === 'smith' || g.panel === 'armorer') return <ShopDrawer kind={g.panel} />;
 
   const s = STATIONS.find((x) => x.id === g.panel)!;
@@ -1236,92 +1365,61 @@ function StationPanel() {
   );
 }
 
-/** PS1 Daggerfall-scale World Atlas & Instant Fast-Travel Map [M]. */
+/** Focused Cache City & Derelict Drive Tactical Atlas [M]. */
 function WorldAtlasPanel() {
   const g = useGame();
-  const [selectedId, setSelectedId] = useState<string>('cache_city');
   if (!g.atlasOpen) return null;
 
-  const selected = SETTLEMENTS.find((s) => s.id === selectedId) ?? CAPITALS[0];
-  const discovered = g.discoveredSettlements.includes(selected.id);
-  const distToSelected = Math.round(Math.hypot(selected.x - g.worldPos.x, selected.z - g.worldPos.z));
-
-  const mapCoord = (v: number) => ((v + 2000) / 4000) * 320 + 20;
+  const mapCoord = (v: number) => ((v + 750) / 1500) * 320 + 20;
 
   return (
     <div className="panel clickable">
       <div className="ps1-box" style={{ display: 'grid', gap: 12, width: 'min(780px, 95vw)', maxHeight: '88vh', overflowY: 'auto', textAlign: 'left' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #c99b4355', paddingBottom: 8 }}>
           <div>
-            <h1 style={{ fontSize: 22, letterSpacing: '.24em', color: '#3ff0ff' }}>THE UNALLOCATED EXPANSE · ATLAS</h1>
-            <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.12em' }}>
-              SECTORS: {g.discoveredSettlements.length}/{SETTLEMENTS.length} · ECHOES: {g.claimedEchoes.length}/{MEMORY_ECHOES.length} · BELTS: {g.championBelts.length}/{COLOSSEUMS.length}
+            <h1 style={{ fontSize: 20, letterSpacing: '.2em', color: '#3ff0ff' }}>CACHE CITY &amp; DERELICT DRIVE</h1>
+            <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.1em' }}>
+              WILD BOSSES: {g.defeatedWildBosses.length}/{DERELICT_BOSSES.length} · ECHOES: {g.claimedEchoes.length}/{MEMORY_ECHOES.length} · BEST STREAK: {g.bestStreak}×
             </div>
           </div>
           <button className="clickable btn" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => g.setAtlasOpen(false)}>CLOSE</button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14, alignItems: 'start' }}>
-          {/* Tactical PS1 Vector Map */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, alignItems: 'start' }}>
           <svg
             viewBox="0 0 360 360"
             style={{ width: '100%', maxWidth: 360, background: '#05040d', border: '2px solid #c99b4388', justifySelf: 'center' }}
           >
-            {[-1500, -1000, -500, 0, 500, 1000, 1500].map((v) => {
-              const c = mapCoord(v);
-              return (
-                <g key={v} opacity={v === 0 ? 0.35 : 0.16}>
-                  <line x1={c} y1={16} x2={c} y2={344} stroke="#3ff0ff" strokeWidth={1} />
-                  <line x1={16} y1={c} x2={344} y2={c} stroke="#3ff0ff" strokeWidth={1} />
-                </g>
-              );
-            })}
-            <text x="180" y="13" fill="#ffd866" fontSize="9" textAnchor="middle" letterSpacing="2">NORTH · KERNEL SPIRE</text>
+            {/* Cache City Ring & Buffer Zone */}
+            <circle cx={180} cy={180} r={42} fill="#0c1229" stroke="#3ff0ff" strokeWidth={1.6} />
+            <circle cx={180} cy={180} r={52} fill="none" stroke="#ffd86666" strokeWidth={1.2} strokeDasharray="4 3" />
 
-            {/* Satellite Settlements */}
-            {SETTLEMENTS.filter((s) => s.kind !== 'capital').map((s) => {
-              const cx = mapCoord(s.x);
-              const cz = mapCoord(s.z);
-              const known = g.discoveredSettlements.includes(s.id);
-              const isSel = selected.id === s.id;
-              return (
-                <g key={s.id} style={{ cursor: 'pointer' }} onClick={() => setSelectedId(s.id)}>
-                  <circle
-                    cx={cx}
-                    cy={cz}
-                    r={isSel ? 6 : 4}
-                    fill={known ? s.accent : '#352f4d'}
-                    stroke={isSel ? '#ffffff' : '#05040d'}
-                    strokeWidth={1.5}
-                  />
-                </g>
-              );
-            })}
+            {/* 4 Racial Quarter Wedges inside Cache City */}
+            <text x="150" y="204" fill="#ff8a3d" fontSize="8" textAnchor="middle" fontWeight="bold">FORGE (.EXE)</text>
+            <text x="150" y="160" fill="#ffc95c" fontSize="8" textAnchor="middle" fontWeight="bold">VAULT (.ZIP)</text>
+            <text x="210" y="204" fill="#ff4fd8" fontSize="8" textAnchor="middle" fontWeight="bold">PRISM (.PNG)</text>
+            <text x="210" y="160" fill="#4dffa0" fontSize="8" textAnchor="middle" fontWeight="bold">SWAP (.TMP)</text>
 
-            {/* 5 Capital Cities + Colosseum Beacon Ring */}
-            {CAPITALS.map((c) => {
-              const cx = mapCoord(c.x);
-              const cz = mapCoord(c.z);
-              const isBeacon = g.nearestBeacon.id === c.id;
-              const isSel = selected.id === c.id;
+            {/* Purge Grid Colosseum Center Mark */}
+            <polygon points="180,162 185,168 180,174 175,168" fill="#ff4fd8" stroke="#ffffff" strokeWidth={0.8} />
+
+            {/* 4 Derelict Drive Roaming Wild Bosses */}
+            {DERELICT_BOSSES.map((b) => {
+              const bx = mapCoord(b.x);
+              const bz = mapCoord(b.z);
+              const defeated = g.defeatedWildBosses.includes(b.id);
               return (
-                <g key={c.id} style={{ cursor: 'pointer' }} onClick={() => setSelectedId(c.id)}>
-                  {isBeacon && <circle cx={cx} cy={cz} r={12} fill="none" stroke={c.colosseum?.color ?? c.accent} strokeWidth={1.6} strokeDasharray="3 2" />}
-                  <polygon
-                    points={`${cx},${cz - 7} ${cx + 6},${cz} ${cx},${cz + 7} ${cx - 6},${cz}`}
-                    fill={c.accent}
-                    stroke={isSel ? '#ffffff' : '#05040d'}
-                    strokeWidth={1.5}
-                  />
-                  <text x={cx} y={cz + 16} fill={c.accent} fontSize="8" textAnchor="middle" fontWeight="bold">
-                    {c.name.replace('THE ', '')}
+                <g key={b.id}>
+                  <circle cx={bx} cy={bz} r={7.5} fill={defeated ? '#4dffa033' : `${b.color}33`} stroke={defeated ? '#4dffa0' : b.color} strokeWidth={1.5} />
+                  <text x={bx} y={bz + 15} fill={defeated ? '#4dffa0' : b.color} fontSize="7.5" textAnchor="middle" fontWeight="bold">
+                    {b.name}
                   </text>
                 </g>
               );
             })}
 
-            {/* 16 Memory Echo Obelisk Markers */}
-            {MEMORY_ECHOES.map((ec) => {
+            {/* Nearby Memory Echo Relics */}
+            {MEMORY_ECHOES.filter((ec) => Math.hypot(ec.x, ec.z) < 740).map((ec) => {
               const ex = mapCoord(ec.x);
               const ez = mapCoord(ec.z);
               const claimed = g.claimedEchoes.includes(ec.id);
@@ -1330,57 +1428,51 @@ function WorldAtlasPanel() {
                   key={ec.id}
                   points={`${ex},${ez - 3.5} ${ex + 3.5},${ez} ${ex},${ez + 3.5} ${ex - 3.5},${ez}`}
                   fill={claimed ? '#ffd866' : ec.color}
-                  opacity={claimed ? 0.38 : 0.95}
-                  stroke="#05040d"
-                  strokeWidth={0.9}
-                >
-                  <title>{`${ec.title}${claimed ? ' (DECRYPTED)' : ''}`}</title>
-                </polygon>
+                  opacity={claimed ? 0.35 : 0.95}
+                />
               );
             })}
 
             {/* Live Player Position Cursor */}
             <g>
-              <circle cx={mapCoord(g.worldPos.x)} cy={mapCoord(g.worldPos.z)} r={5.5} fill="none" stroke="#ffffff" strokeWidth={1.6} />
-              <circle cx={mapCoord(g.worldPos.x)} cy={mapCoord(g.worldPos.z)} r={2.5} fill="#3ff0ff" />
+              <circle cx={mapCoord(Math.max(-720, Math.min(720, g.worldPos.x)))} cy={mapCoord(Math.max(-720, Math.min(720, g.worldPos.z)))} r={5.5} fill="none" stroke="#ffffff" strokeWidth={1.6} />
+              <circle cx={mapCoord(Math.max(-720, Math.min(720, g.worldPos.x)))} cy={mapCoord(Math.max(-720, Math.min(720, g.worldPos.z)))} r={2.5} fill="#3ff0ff" />
             </g>
           </svg>
 
-          {/* Inspector & Fast Travel Sidebar */}
-          <div style={{ display: 'grid', gap: 10 }}>
-            <div style={{ padding: '10px 12px', background: '#07050e', border: `1px solid ${discovered ? selected.accent : '#4d3f66'}`, display: 'grid', gap: 6 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
-                <span style={{ color: selected.safety === 'frontier' ? '#ff4f6d' : '#4dffa0', letterSpacing: '.12em' }}>
-                  {selected.safety === 'frontier' ? 'LAWLESS FRONTIER' : 'SANCTUARY HUB'}
-                </span>
-                <span style={{ color: '#ffc95c' }}>{distToSelected}m AWAY</span>
-              </div>
-              <div style={{ fontSize: 17, color: discovered ? selected.accent : '#8c81a8', fontWeight: 700, letterSpacing: '.14em' }}>
-                {discovered ? selected.name : 'UNCHARTED SIGNAL'}
-              </div>
-              <div style={{ fontSize: 11, color: '#a99dc4' }}>{discovered ? selected.code : 'Ride within 120m to map this sector'}</div>
-              <p style={{ fontSize: 11, color: '#e9e6ff' }}>{discovered ? selected.description : 'Point your Light-Cycle across the curved horizon to discover this settlement.'}</p>
-
-              {selected.colosseum && (
-                <div style={{ fontSize: 11, color: selected.colosseum.color, borderTop: '1px solid #4d3f66', paddingTop: 6 }}>
-                  COLOSSEUM: {selected.colosseum.name}
-                </div>
-              )}
-
-              <button
-                className="clickable btn"
-                disabled={!discovered}
-                style={{
-                  width: '100%', padding: '10px', fontSize: 12, marginTop: 4,
-                  borderColor: discovered ? '#3ff0ff' : '#4d3f66',
-                  color: discovered ? '#3ff0ff' : '#8c81a8',
-                  opacity: discovered ? 1 : 0.45,
-                }}
-                onClick={() => g.fastTravelTo(selected.spawnX, selected.spawnZ, selected.name)}
-              >
-                {discovered ? `FAST TRAVEL → ${selected.name}` : 'DISCOVER TO FAST TRAVEL'}
+          <div style={{ display: 'grid', gap: 8 }}>
+            <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.14em' }}>CACHE CITY QUICK TRAVEL</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <button className="clickable btn" style={{ padding: '8px', fontSize: 10, color: '#3ff0ff', borderColor: '#3ff0ff' }} onClick={() => g.fastTravelTo(0, 34, 'CACHE PLAZA')}>
+                CACHE PLAZA
+              </button>
+              <button className="clickable btn" style={{ padding: '8px', fontSize: 10, color: '#ff4fd8', borderColor: '#ff4fd8' }} onClick={() => g.fastTravelTo(0, -48, 'PURGE COLOSSEUM')}>
+                COLOSSEUM GATE
+              </button>
+              <button className="clickable btn" style={{ padding: '8px', fontSize: 10, color: '#ff8a3d', borderColor: '#ff8a3d' }} onClick={() => g.fastTravelTo(-24, -10, 'STACK FORGE')}>
+                STACK FORGE [UPG]
+              </button>
+              <button className="clickable btn" style={{ padding: '8px', fontSize: 10, color: '#4dffa0', borderColor: '#4dffa0' }} onClick={() => g.fastTravelTo(0, 208, 'NORTH/SOUTH RING GATE')}>
+                RING-ROAD EXIT
               </button>
             </div>
+
+            <div style={{ fontSize: 10, color: '#ff4fd8', letterSpacing: '.14em', marginTop: 4 }}>
+              DERELICT DRIVE WILD BOSSES (SHARDS + AURA DROPS)
+            </div>
+            {DERELICT_BOSSES.map((b) => {
+              const def = g.defeatedWildBosses.includes(b.id);
+              const dist = Math.round(Math.hypot(b.x - g.worldPos.x, b.z - g.worldPos.z));
+              return (
+                <div key={b.id} style={{ padding: '6px 9px', background: '#07050e', border: `1px solid ${def ? '#4dffa0' : b.color}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10 }}>
+                  <div>
+                    <div style={{ color: def ? '#4dffa0' : b.color, fontWeight: 700 }}>{b.name} {def ? '[CLEARED]' : ''}</div>
+                    <div style={{ color: '#a99dc4', fontSize: 9 }}>{b.sectorName} · +{b.rewardShards} Shards</div>
+                  </div>
+                  <span style={{ color: '#ffc95c' }}>{dist}m</span>
+                </div>
+              );
+            })}
           </div>
         </div>
         <p style={{ fontSize: 10, opacity: 0.55, textAlign: 'center' }}>[M] or [ESC] to close</p>
@@ -1680,14 +1772,41 @@ function KeyCap({ k, label }: { k: string; label: string }) {
 }
 
 function ArenaHud() {
-  const { scene, setScene, loadout, flasks, dailyBuffs, selectedCard, spectatorBout, lastResult, activeColosseumId } = useGame();
+  const {
+    scene, setScene, loadout, gearLevels, flasks, dailyBuffs, selectedCard, spectatorBout, lastResult,
+    activeColosseumId, day, fame, streakCount, streakPotCycles, streakPotShards, startStreakRound, cashOutStreak,
+  } = useGame();
   const a = useArena();
   if (scene !== 'arena') return null;
   const activeCol = COLOSSEUMS.find((c) => c.id === activeColosseumId) ?? COLOSSEUMS[0];
-  const gear = resolveLoadout(loadout);
+  const gear = resolveLoadout(loadout, gearLevels);
   const leave = () => {
     a.set({ phase: 'intro', hp: 100, st: 100, enemies: [], callout: null, combo: 0 });
-    setScene('ludus');
+    if (streakCount >= 2 || streakPotCycles > 0 || streakPotShards > 0) {
+      cashOutStreak();
+    } else {
+      setScene('ludus');
+    }
+  };
+
+  const canStreakPush = Boolean(
+    selectedCard &&
+    !spectatorBout &&
+    (a.phase === 'victory' || a.phase === 'champion') &&
+    !selectedCard.id.startsWith('wild_boss_') &&
+    !selectedCard.id.startsWith('boss_') &&
+    !selectedCard.id.startsWith('gp_') &&
+    !selectedCard.id.startsWith('nemesis_'),
+  );
+  const curStreakMult = streakMultiplierFor(Math.max(1, streakCount));
+  const nextStreakRound = Math.max(2, streakCount + 1);
+  const nextStreakMult = streakMultiplierFor(nextStreakRound);
+  const handleDoubleDown = () => {
+    const cards = generateFightCards(day + streakCount, fame + streakCount * 80, activeCol.id);
+    const nextCard = cards[Math.min(cards.length - 1, Math.max(0, nextStreakRound - 1))];
+    const carryRatio = Math.min(1, Math.max(0.35, a.hp / Math.max(1, a.maxHp) + 0.25));
+    useArena.getState().startRun();
+    startStreakRound(nextCard, nextStreakRound, carryRatio);
   };
 
   const ended = a.phase === 'victory' || a.phase === 'defeat' || a.phase === 'champion';
@@ -1824,7 +1943,11 @@ function ArenaHud() {
               {spectatorBout ? `${spectatorBout.red.name} VS ${spectatorBout.blue.name}` : selectedCard ? selectedCard.title : `BOUT ${a.bout}`}
             </h1>
             <p style={{ marginTop: 6, color: '#e9e6ff' }}>
-              {spectatorBout ? `EXHIBITION AT ${activeCol.name}` : `ENTER ${activeCol.name}`}
+              {spectatorBout
+                ? `EXHIBITION AT ${activeCol.name}`
+                : streakCount >= 2
+                  ? `STREAK ROUND ${streakCount} · ${curStreakMult}× POT ESCALATION!`
+                  : `ENTER ${activeCol.name}`}
             </p>
           </div>
         </div>
@@ -1846,8 +1969,25 @@ function ArenaHud() {
                 <div style={{ color: lastResult.denariiDelta >= 0 ? '#ffc95c' : '#ff6b6b' }}>
                   {spectatorBout
                     ? (lastResult.denariiDelta >= 0 ? `NET WINNINGS: +${lastResult.denariiDelta} CYCLES` : `WAGER LOST: ${lastResult.denariiDelta} CYCLES`)
-                    : lastResult.denariiDelta >= 0 ? `+${lastResult.denariiDelta} CYCLES SIPHONED` : `${lastResult.denariiDelta} CYCLES (RECOVERY TAX)`}
+                    : lastResult.denariiDelta >= 0
+                      ? `+${lastResult.denariiDelta} CYCLES${lastResult.escrowedInStreak ? ' (IN STREAK POT)' : ' SIPHONED'}`
+                      : `${lastResult.denariiDelta} CYCLES (RECOVERY TAX)`}
                 </div>
+                {(lastResult.shardsDelta ?? 0) > 0 && (
+                  <div style={{ color: '#ff8a3d', fontWeight: 700 }}>
+                    +{lastResult.shardsDelta} FORGE SHARDS{lastResult.escrowedInStreak ? ' (IN STREAK POT)' : ' SALVAGED'}
+                  </div>
+                )}
+                {lastResult.unlockedCosmeticNote && (
+                  <div style={{ color: '#ff4fd8', fontWeight: 700, fontSize: 12, letterSpacing: '.08em' }}>
+                    ★ {lastResult.unlockedCosmeticNote}
+                  </div>
+                )}
+                {(streakPotCycles > 0 || streakPotShards > 0) && (
+                  <div style={{ padding: '6px 10px', background: '#171026', border: '1px solid #ffd866', color: '#ffd866', fontSize: 11 }}>
+                    UNBANKED STREAK POT ({streakCount} ROUNDS): {streakPotCycles}C + {streakPotShards} SHARDS
+                  </div>
+                )}
                 <div style={{ color: '#3ff0ff' }}>+{lastResult.xpEarned} XP COMPILED</div>
                 {lastResult.beltEarned && (
                   <div style={{ color: '#ffd866', fontWeight: 700, fontSize: 14, letterSpacing: '.12em' }}>
@@ -1876,7 +2016,20 @@ function ArenaHud() {
             ) : (
               <p>{a.phase === 'champion' ? `+${a.earned} SIGNAL. Your address remains allocated.` : `Bout ${a.bout} of ${LADDER.length}.`}</p>
             )}
-            <button className="clickable btn" onClick={leave}>RETURN TO SECTOR</button>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', width: '100%' }}>
+              <button className="clickable btn" style={{ borderColor: '#4dffa0', color: '#4dffa0' }} onClick={leave}>
+                {streakPotCycles > 0 ? `CASH OUT (+${streakPotCycles}C) & RETURN` : 'RETURN TO CACHE CITY'}
+              </button>
+              {canStreakPush && (
+                <button
+                  className="clickable btn"
+                  style={{ borderColor: '#ff4fd8', color: '#ff4fd8', fontWeight: 700 }}
+                  onClick={handleDoubleDown}
+                >
+                  DOUBLE DOWN · ROUND {nextStreakRound} ({nextStreakMult}× POT)
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -1910,6 +2063,7 @@ function ArenaHud() {
 export function HUD() {
   const near = useGame((s) => s.near);
   const nearEchoId = useGame((s) => s.nearEchoId);
+  const nearBossId = useGame((s) => s.nearBossId);
   const activeEchoId = useGame((s) => s.activeEchoId);
   const nearColosseumId = useGame((s) => s.nearColosseumId);
   const nearSpecialShrine = useGame((s) => s.nearSpecialShrine);
@@ -1921,20 +2075,26 @@ export function HUD() {
   const currentRegionName = useGame((s) => s.currentRegionName);
   const arrestPrompt = useGame((s) => s.arrestPrompt);
   const inJail = useGame((s) => s.inJail);
+  const onCycle = useGame((s) => s.onCycle);
+  const weaponDrawn = useGame((s) => s.weaponDrawn);
+  const nearNpc = useGame((s) => s.nearNpc);
   const station = near && near !== 'board' ? STATIONS.find((s) => s.id === near) : null;
   const nearEcho = nearEchoId ? MEMORY_ECHOES.find((e) => e.id === nearEchoId) : null;
+  const nearBoss = nearBossId ? DERELICT_BOSSES.find((b) => b.id === nearBossId) : null;
   const nearCol = nearColosseumId ? COLOSSEUMS.find((c) => c.id === nearColosseumId) : null;
   const modalOpen = Boolean(panel || atlasOpen || activeEchoId || activeStoryId || activeSpecialModal || arrestPrompt || inJail);
 
   const hint = nearEcho
     ? { color: nearEcho.color, text: `[ENTER] DECRYPT MEMORY ECHO · ${nearEcho.title}` }
-    : nearSpecialShrine
-      ? { color: '#ffd866', text: `[ENTER] ${nearSpecialShrine === 'v01' ? 'WIREFRAME ANOMALY' : 'RESTORE TERMINAL'}` }
-    : nearCol
-      ? { color: nearCol.color, text: `[ENTER] ENTER ${nearCol.name}` }
-        : station
-          ? { color: station.color, text: `[ENTER] ${station.verb}` }
-          : null;
+    : nearBoss
+      ? { color: nearBoss.color, text: `[ENTER] CHALLENGE WILD BOSS · ${nearBoss.name}` }
+      : nearSpecialShrine
+        ? { color: '#ffd866', text: `[ENTER] ${nearSpecialShrine === 'v01' ? 'WIREFRAME ANOMALY' : 'RESTORE TERMINAL'}` }
+        : nearCol
+          ? { color: nearCol.color, text: `[ENTER] ENTER ${nearCol.name}` }
+          : station
+            ? { color: station.color, text: `[ENTER] ${station.verb}` }
+            : null;
 
   const activeColosseumId = useGame((s) => s.activeColosseumId);
   const activeCol = COLOSSEUMS.find((c) => c.id === activeColosseumId) ?? COLOSSEUMS[0];
@@ -1949,20 +2109,39 @@ export function HUD() {
       )}
       {scene === 'ludus' && (
         <div className="controls">
-          <KeyCap k="WASD" label="Move" />
-          <KeyCap k="SHIFT" label="Sprint" />
-          <KeyCap k="SPACE" label="Jump/Drift" />
-          <KeyCap k="V" label="Cycle" />
-          <KeyCap k="B" label="Wingman" />
-          <KeyCap k="TAB" label="Lock" />
-          <KeyCap k="E" label="Execute" />
-          <KeyCap k="M" label="Atlas" />
-          <KeyCap k="T" label="Greet" />
-          <KeyCap k="G" label="Provoke" />
-          <KeyCap k="X" label="Blade" />
-          <KeyCap k="C" label="Gear/Specs" />
-          <KeyCap k="ENTER" label="Interact" />
-          <KeyCap k="P" label="CRT" />
+          {onCycle ? (
+            <>
+              <KeyCap k="WASD" label="Steer" />
+              <KeyCap k="SPACE" label="Drift/Boost" />
+              <KeyCap k="LMB" label="Dismount Cleave" />
+              <KeyCap k="V" label="Dismount" />
+              <KeyCap k="M" label="Atlas" />
+            </>
+          ) : weaponDrawn ? (
+            <>
+              <KeyCap k="LMB/RMB" label="Strike" />
+              <KeyCap k="SHIFT" label="Parry" />
+              <KeyCap k="TAB" label="Lock" />
+              <KeyCap k="E" label="Execute" />
+              <KeyCap k="X" label="Sheathe" />
+            </>
+          ) : nearNpc ? (
+            <>
+              <KeyCap k="T" label="Greet" />
+              <KeyCap k="G" label="Provoke" />
+              <KeyCap k="X" label="Draw Blade" />
+              <KeyCap k="C" label="Atelier" />
+            </>
+          ) : (
+            <>
+              <KeyCap k="WASD" label="Move" />
+              <KeyCap k="V" label="Cycle" />
+              <KeyCap k="C" label="Gear & Atelier" />
+              <KeyCap k="M" label="Atlas" />
+              <KeyCap k="X" label="Blade" />
+              {hint && <KeyCap k="ENTER" label="Interact" />}
+            </>
+          )}
         </div>
       )}
       <StationPanel />

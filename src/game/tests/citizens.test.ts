@@ -23,18 +23,20 @@ describe('city horizon curvature math', () => {
 });
 
 describe('deleted-file city NPCs & RDR2 street interactions', () => {
-  it('spawns 24 unique File-Type NPCs across free city coordinates', () => {
+  it('spawns 32 unique 4-race File-Type NPCs across free city coordinates', () => {
     const pop = createCityPopulation();
-    expect(pop).toHaveLength(24);
+    expect(pop).toHaveLength(32);
     const names = new Set(pop.map((n) => n.filename));
-    expect(names.size).toBe(24);
+    expect(names.size).toBe(32);
+    const races = new Set(pop.map((n) => n.race));
+    expect(races.size).toBe(4);
     for (const n of pop) {
       expect(isFree(n.x, n.z, 0.55, SOLIDS, BOUNDS)).toBe(true);
     }
   });
 
-  it('enforces strict 0.15 NPC/building ratio in cities and 0.10 animal/flora ratio in woods', () => {
-    expect(createCityPopulation().length + 8).toBeLessThanOrEqual(permittedCityNpcs(CACHE_CITY_BUILDING_COUNT));
+  it('enforces strict 0.20 NPC/building ratio in cities and 0.10 animal/flora ratio in woods', () => {
+    expect(createCityPopulation().length + 12).toBeLessThanOrEqual(permittedCityNpcs(CACHE_CITY_BUILDING_COUNT));
     expect(createRegionNpcs(CAPITALS[1]).length + 6).toBeLessThanOrEqual(permittedCityNpcs(CAPITAL_BUILDING_COUNT));
     expect(createRegionNpcs(SATELLITES[0]).length + 2).toBeLessThanOrEqual(permittedCityNpcs(SATELLITE_BUILDING_COUNT));
     expect(permittedWildAnimals(100, 150)).toBe(25);

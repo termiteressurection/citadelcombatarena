@@ -10,9 +10,15 @@ import { LOOKS } from './arena/run';
 import { type Kind, type LimbKey, type StanceHeight } from './arena/combat';
 import { STYLE_IDS, type StyleId } from './arena/styles';
 import {
-  BODIES, CAPES, DEFAULT_LOADOUT, ECHO_CORES, HELMS, OFFHANDS, WEAPONS, resolveLoadout,
-  type EchoCoreId, type GearSlot, type Loadout,
+  BODIES, CAPES, DEFAULT_LOADOUT, ECHO_CORES, HELMS, MAX_GEAR_TIER, OFFHANDS, WEAPONS,
+  gearTierOf, gearUpgradeCost, resolveLoadout, type EchoCoreId, type GearSlot, type Loadout,
 } from './rpg/items';
+import {
+  ARMOR_DYES, AURAS, DEFAULT_COSMETICS, RACE_PRESETS, TRAILS, TRIM_GLOWS,
+  type AuraId, type CosmeticProfile, type TrailId,
+} from './rpg/cosmetics';
+import { createDerelictBossFightCard, DERELICT_BOSSES } from './world/derelictBosses';
+import type { RaceId } from './world/races';
 import {
   CONSUMABLES, DEFAULT_STATS, MAX_FLASKS, applyXp,
   type ConsumableId, type DailyBuffId, type RpgStats, type StatKey,
@@ -125,9 +131,16 @@ export function generateSpectatorMatchup(
 
 export interface Fallen { name: string; bouts: number; cause: string; date: string }
 
+export const STREAK_MULTS = [1.0, 1.5, 2.2, 3.2, 4.5] as const;
+
+export function streakMultiplierFor(round: number): number {
+  return STREAK_MULTS[Math.min(STREAK_MULTS.length - 1, Math.max(0, round - 1))];
+}
+
 export interface BoutOutcome {
   victory: boolean;
   denariiDelta: number;
+  shardsDelta?: number;
   fameDelta: number;
   xpEarned: number;
   levelsGained: number;
@@ -136,18 +149,29 @@ export interface BoutOutcome {
   wagerId?: BoutWagerId;
   wagerFulfilled?: boolean;
   beltEarned?: string;
+  escrowedInStreak?: boolean;
+  unlockedCosmeticNote?: string;
 }
 
 interface Save {
   day: number;
   timeOfDay: TimeOfDay;
   denarii: number;
+  forgeShards: number;
   fame: number;
   level: number;
   xp: number;
   statPoints: number;
   stats: RpgStats;
   loadout: Loadout;
+  gearLevels: Record<string, number>;
+  cosmetics: CosmeticProfile;
+  ownedDyes: string[];
+  ownedTrims: string[];
+  ownedAuras: AuraId[];
+  ownedTrails: TrailId[];
+  defeatedWildBosses: string[];
+  bestStreak: number;
   ownedWeapons: string[];
   ownedOffhands: string[];
   ownedHelms: string[];
@@ -194,16 +218,31 @@ const VALID_CAPITALS = new Set<string>(CAPITALS.map((c) => c.id));
 const VALID_ECHOES = new Set(MEMORY_ECHOES.map((e) => e.id));
 const VALID_CORES = new Set<string>(ECHO_CORES.map((c) => c.id));
 
+const VALID_DYES = new Set(ARMOR_DYES.map((d) => d.id));
+const VALID_TRIMS = new Set(TRIM_GLOWS.map((t) => t.id));
+const VALID_AURAS = new Set<string>(AURAS.map((a) => a.id));
+const VALID_TRAILS = new Set<string>(TRAILS.map((t) => t.id));
+const VALID_BOSSES = new Set(DERELICT_BOSSES.map((b) => b.id));
+
 const blank = (): Save => ({
   day: 1,
   timeOfDay: 'morning',
-  denarii: 50,
+  denarii: 65,
+  forgeShards: 3,
   fame: 0,
   level: 1,
   xp: 0,
   statPoints: 2,
   stats: { ...DEFAULT_STATS },
   loadout: { ...DEFAULT_LOADOUT },
+  gearLevels: {},
+  cosmetics: { ...DEFAULT_COSMETICS },
+  ownedDyes: ['cyan', 'amber', 'violet', 'obsidian'],
+  ownedTrims: ['gold', 'cyan', 'pink', 'mint'],
+  ownedAuras: ['none'],
+  ownedTrails: ['none'],
+  defeatedWildBosses: [],
+  bestStreak: 0,
   ownedWeapons: ['iron_gladius'],
   ownedOffhands: ['none', 'wooden_buckler'],
   ownedHelms: ['none', 'leather_cap'],
@@ -315,16 +354,41 @@ export function loadSave(): Save {
         ? { x: Math.max(-1980, Math.min(1980, rawPos.x)), z: Math.max(-1980, Math.min(1980, rawPos.z)) }
         : { ...b.lastWorldPos };
 
+    const rawGearLv = p.gearLevels && typeof p.gearLevels === 'object' ? p.gearLevels : {};
+    const gearLevels: Record<string, number> = {};
+    for (const [k, val] of Object.entries(rawGearLv as Record<string, unknown>)) {
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        gearLevels[k] = Math.max(1, Math.min(MAX_GEAR_TIER, Math.floor(val)));
+      }
+    }
+    const rawCos = p.cosmetics && typeof p.cosmetics === 'object' ? p.cosmetics : {};
+    const cosmetics: CosmeticProfile = {
+      armorDye: typeof rawCos.armorDye === 'string' && VALID_DYES.has(rawCos.armorDye) ? rawCos.armorDye : DEFAULT_COSMETICS.armorDye,
+      trimGlow: typeof rawCos.trimGlow === 'string' && VALID_TRIMS.has(rawCos.trimGlow) ? rawCos.trimGlow : DEFAULT_COSMETICS.trimGlow,
+      visorColor: typeof rawCos.visorColor === 'string' ? rawCos.visorColor : DEFAULT_COSMETICS.visorColor,
+      auraId: typeof rawCos.auraId === 'string' && VALID_AURAS.has(rawCos.auraId) ? (rawCos.auraId as AuraId) : 'none',
+      trailId: typeof rawCos.trailId === 'string' && VALID_TRAILS.has(rawCos.trailId) ? (rawCos.trailId as TrailId) : 'none',
+    };
+
     return {
       day: Number.isFinite(p.day) ? Math.max(1, p.day) : 1,
       timeOfDay: p.timeOfDay === 'dusk' ? 'dusk' : 'morning',
       denarii,
+      forgeShards: Number.isFinite(p.forgeShards) ? Math.max(0, p.forgeShards) : b.forgeShards,
       fame,
       level: Number.isFinite(p.level) ? Math.max(1, p.level) : 1,
       xp: Number.isFinite(p.xp) ? Math.max(0, p.xp) : 0,
       statPoints: Number.isFinite(p.statPoints) ? Math.max(0, p.statPoints) : b.statPoints,
       stats,
       loadout,
+      gearLevels,
+      cosmetics,
+      ownedDyes: mergeOwned(b.ownedDyes, p.ownedDyes, VALID_DYES),
+      ownedTrims: mergeOwned(b.ownedTrims, p.ownedTrims, VALID_TRIMS),
+      ownedAuras: mergeOwned(['none'], p.ownedAuras, VALID_AURAS) as AuraId[],
+      ownedTrails: mergeOwned(['none'], p.ownedTrails, VALID_TRAILS) as TrailId[],
+      defeatedWildBosses: mergeOwned([], p.defeatedWildBosses, VALID_BOSSES),
+      bestStreak: Number.isFinite(p.bestStreak) ? Math.max(0, p.bestStreak) : 0,
       ownedWeapons,
       ownedOffhands,
       ownedHelms,
@@ -431,8 +495,28 @@ interface GameState extends Save {
   pendingStoryDuel: { name: string; style: StyleId; color: string; rewardCycles: number } | null;
   nearSpecialShrine: 'v01' | 'restore_spire' | null;
   activeSpecialModal: 'v01' | 'restore_spire' | 'restore_choice' | null;
-  specialBoutKind: 'v01_boss' | 'garbage_collector' | 'nemesis' | 'grand_prix' | null;
+  specialBoutKind: 'v01_boss' | 'garbage_collector' | 'nemesis' | 'grand_prix' | 'wild_boss' | null;
   grandPrixWager: number;
+  streakCount: number;
+  streakPotCycles: number;
+  streakPotShards: number;
+  streakPotSignal: number;
+  streakCarryHpRatio: number;
+  activeWildBossId: string | null;
+  nearBossId: string | null;
+  atelierYaw: number;
+  rotateAtelier: (delta: number) => void;
+  setNearBoss: (id: string | null) => void;
+  startWildBossBout: (bossId: string) => boolean;
+  startStreakRound: (card: FightCard, nextRound: number, carryHpRatio?: number) => void;
+  cashOutStreak: () => { cycles: number; shards: number; signal: number; rounds: number };
+  upgradeGearItem: (itemId: string) => boolean;
+  buyOrEquipDye: (id: string) => boolean;
+  buyOrEquipTrim: (id: string) => boolean;
+  setVisorColor: (hex: string) => void;
+  buyOrEquipAura: (id: AuraId) => boolean;
+  buyOrEquipTrail: (id: TrailId) => boolean;
+  applyRacePreset: (raceId: RaceId) => void;
   setNearStory: (id: string | null) => void;
   openStoryModal: (id: string | null) => void;
   chooseStoryOption: (storyId: string, verb: StoryChoiceVerb) => { outcomeText: string; completed: boolean } | null;
@@ -545,12 +629,21 @@ export const useGame = create<GameState>((set, get) => {
       day: s.day,
       timeOfDay: s.timeOfDay,
       denarii: s.denarii,
+      forgeShards: s.forgeShards,
       fame: s.fame,
       level: s.level,
       xp: s.xp,
       statPoints: s.statPoints,
       stats: s.stats,
       loadout: s.loadout,
+      gearLevels: s.gearLevels,
+      cosmetics: s.cosmetics,
+      ownedDyes: s.ownedDyes,
+      ownedTrims: s.ownedTrims,
+      ownedAuras: s.ownedAuras,
+      ownedTrails: s.ownedTrails,
+      defeatedWildBosses: s.defeatedWildBosses,
+      bestStreak: s.bestStreak,
       ownedWeapons: s.ownedWeapons,
       ownedOffhands: s.ownedOffhands,
       ownedHelms: s.ownedHelms,
@@ -639,6 +732,226 @@ export const useGame = create<GameState>((set, get) => {
     activeSpecialModal: null,
     specialBoutKind: null,
     grandPrixWager: 0,
+    streakCount: 0,
+    streakPotCycles: 0,
+    streakPotShards: 0,
+    streakPotSignal: 0,
+    streakCarryHpRatio: 1,
+    activeWildBossId: null,
+    nearBossId: null,
+    atelierYaw: 0.35,
+    rotateAtelier: (delta) => set((s) => ({ atelierYaw: s.atelierYaw + delta })),
+    setNearBoss: (nearBossId) => { if (get().nearBossId !== nearBossId) set({ nearBossId }); },
+    startWildBossBout: (bossId) => {
+      const boss = DERELICT_BOSSES.find((b) => b.id === bossId);
+      if (!boss) return false;
+      const card = createDerelictBossFightCard(boss);
+      set({
+        activeColosseumId: 'cache_city',
+        selectedCard: card,
+        specialBoutKind: 'wild_boss',
+        activeWildBossId: boss.id,
+        streakCount: 0,
+        streakPotCycles: 0,
+        streakPotShards: 0,
+        streakPotSignal: 0,
+        streakCarryHpRatio: 1,
+        spectatorBout: null,
+        lastResult: null,
+        scene: 'arena',
+        panel: null,
+        near: null,
+        nearBossId: null,
+        activePropertyId: null,
+        atlasOpen: false,
+        onCycle: false,
+      });
+      save();
+      return true;
+    },
+    startStreakRound: (card, nextRound, carryHpRatio = 1) => {
+      const clampedCarry = Math.max(0.35, Math.min(1, carryHpRatio));
+      set({
+        selectedCard: card,
+        specialBoutKind: null,
+        activeWildBossId: null,
+        grandPrixWager: 0,
+        streakCount: Math.max(1, nextRound),
+        streakCarryHpRatio: clampedCarry,
+        spectatorBout: null,
+        lastResult: null,
+        scene: 'arena',
+        panel: null,
+        near: null,
+        activePropertyId: null,
+        atlasOpen: false,
+        onCycle: false,
+      });
+      save();
+    },
+    cashOutStreak: () => {
+      const s = get();
+      const cycles = s.streakPotCycles;
+      const shards = s.streakPotShards;
+      const signal = s.streakPotSignal;
+      const rounds = s.streakCount;
+      const crownUnlocked = rounds >= 3 && !s.ownedAuras.includes('sovereign_crown');
+      const nextAuras = crownUnlocked ? [...s.ownedAuras, 'sovereign_crown' as AuraId] : s.ownedAuras;
+      set({
+        denarii: s.denarii + cycles,
+        forgeShards: s.forgeShards + shards,
+        fame: s.fame + signal,
+        glory: s.glory + signal,
+        bestStreak: Math.max(s.bestStreak, rounds),
+        ownedAuras: nextAuras,
+        streakCount: 0,
+        streakPotCycles: 0,
+        streakPotShards: 0,
+        streakPotSignal: 0,
+        streakCarryHpRatio: 1,
+        scene: 'ludus',
+        streetToast: cycles > 0 || shards > 0
+          ? {
+              speaker: `STREAK CASHED OUT (${rounds} ROUNDS)`,
+              text: `Banked +${cycles} Cycles · +${shards} Shards${crownUnlocked ? ' · UNLOCKED KERNEL CROWN AURA!' : '!'}`,
+              color: '#ffd866',
+              id: ++toastId,
+            }
+          : s.streetToast,
+      });
+      save();
+      return { cycles, shards, signal, rounds };
+    },
+    upgradeGearItem: (itemId) => {
+      const s = get();
+      const catalog = [...WEAPONS, ...OFFHANDS, ...HELMS, ...BODIES, ...CAPES];
+      const item = catalog.find((it) => it.id === itemId);
+      if (!item) return false;
+      const cur = gearTierOf(s.gearLevels, itemId);
+      if (cur >= MAX_GEAR_TIER) return false;
+      const { cycles, shards } = gearUpgradeCost(item.cost, cur);
+      if (s.denarii < cycles || s.forgeShards < shards) return false;
+      set({
+        denarii: s.denarii - cycles,
+        forgeShards: s.forgeShards - shards,
+        gearLevels: { ...s.gearLevels, [itemId]: cur + 1 },
+      });
+      save();
+      return true;
+    },
+    buyOrEquipDye: (id) => {
+      const s = get();
+      const dye = ARMOR_DYES.find((d) => d.id === id);
+      if (!dye) return false;
+      if (s.ownedDyes.includes(id)) {
+        set({ cosmetics: { ...s.cosmetics, armorDye: id } });
+        save();
+        return true;
+      }
+      if (s.denarii < dye.cost) return false;
+      set({
+        denarii: s.denarii - dye.cost,
+        ownedDyes: [...s.ownedDyes, id],
+        cosmetics: { ...s.cosmetics, armorDye: id },
+      });
+      save();
+      return true;
+    },
+    buyOrEquipTrim: (id) => {
+      const s = get();
+      const trim = TRIM_GLOWS.find((t) => t.id === id);
+      if (!trim) return false;
+      if (s.ownedTrims.includes(id)) {
+        set({ cosmetics: { ...s.cosmetics, trimGlow: id } });
+        save();
+        return true;
+      }
+      if (s.denarii < trim.cost) return false;
+      set({
+        denarii: s.denarii - trim.cost,
+        ownedTrims: [...s.ownedTrims, id],
+        cosmetics: { ...s.cosmetics, trimGlow: id },
+      });
+      save();
+      return true;
+    },
+    setVisorColor: (visorColor) => {
+      const s = get();
+      set({ cosmetics: { ...s.cosmetics, visorColor } });
+      save();
+    },
+    buyOrEquipAura: (id) => {
+      const s = get();
+      const aura = AURAS.find((a) => a.id === id);
+      if (!aura) return false;
+      if (s.ownedAuras.includes(id)) {
+        set({ cosmetics: { ...s.cosmetics, auraId: id } });
+        save();
+        return true;
+      }
+      if (s.denarii < aura.cost) return false;
+      set({
+        denarii: s.denarii - aura.cost,
+        ownedAuras: [...s.ownedAuras, id],
+        cosmetics: { ...s.cosmetics, auraId: id },
+      });
+      save();
+      return true;
+    },
+    buyOrEquipTrail: (id) => {
+      const s = get();
+      const trail = TRAILS.find((t) => t.id === id);
+      if (!trail) return false;
+      if (s.ownedTrails.includes(id)) {
+        set({ cosmetics: { ...s.cosmetics, trailId: id } });
+        save();
+        return true;
+      }
+      if (s.denarii < trail.cost) return false;
+      set({
+        denarii: s.denarii - trail.cost,
+        ownedTrails: [...s.ownedTrails, id],
+        cosmetics: { ...s.cosmetics, trailId: id },
+      });
+      save();
+      return true;
+    },
+    applyRacePreset: (raceId) => {
+      const s = get();
+      const preset = RACE_PRESETS.find((r) => r.raceId === raceId);
+      if (!preset) return;
+      const nextDyes = s.ownedDyes.includes(preset.armorDye) ? s.ownedDyes : [...s.ownedDyes, preset.armorDye];
+      const nextTrims = s.ownedTrims.includes(preset.trimGlow) ? s.ownedTrims : [...s.ownedTrims, preset.trimGlow];
+      set({
+        ownedDyes: nextDyes,
+        ownedTrims: nextTrims,
+        cosmetics: {
+          ...s.cosmetics,
+          armorDye: preset.armorDye,
+          trimGlow: preset.trimGlow,
+          visorColor: preset.visorColor,
+        },
+        loadout: {
+          ...s.loadout,
+          weaponId: preset.suggestedLoadout.weaponId && s.ownedWeapons.includes(preset.suggestedLoadout.weaponId)
+            ? preset.suggestedLoadout.weaponId
+            : s.loadout.weaponId,
+          offhandId: preset.suggestedLoadout.offhandId && s.ownedOffhands.includes(preset.suggestedLoadout.offhandId)
+            ? preset.suggestedLoadout.offhandId
+            : s.loadout.offhandId,
+          helmId: preset.suggestedLoadout.helmId && s.ownedHelms.includes(preset.suggestedLoadout.helmId)
+            ? preset.suggestedLoadout.helmId
+            : s.loadout.helmId,
+          bodyId: preset.suggestedLoadout.bodyId && s.ownedBodies.includes(preset.suggestedLoadout.bodyId)
+            ? preset.suggestedLoadout.bodyId
+            : s.loadout.bodyId,
+          capeId: preset.suggestedLoadout.capeId && s.ownedCapes.includes(preset.suggestedLoadout.capeId)
+            ? preset.suggestedLoadout.capeId
+            : s.loadout.capeId,
+        },
+      });
+      save();
+    },
     setNearStory: (nearStoryId) => { if (get().nearStoryId !== nearStoryId) set({ nearStoryId }); },
     openStoryModal: (activeStoryId) => set({ activeStoryId, panel: null, activePropertyId: null, atlasOpen: false }),
     clearPendingStoryDuel: () => set({ pendingStoryDuel: null }),
@@ -930,6 +1243,7 @@ export const useGame = create<GameState>((set, get) => {
       const bonusWeaponName = echo.bonusWeaponId ? WEAPONS.find((w) => w.id === echo.bonusWeaponId)?.name : null;
       set({
         denarii: s.denarii + echo.rewardCycles,
+        forgeShards: s.forgeShards + 3,
         fame: s.fame + 35,
         glory: s.glory + 35,
         level: lv.level,
@@ -944,7 +1258,7 @@ export const useGame = create<GameState>((set, get) => {
         atlasOpen: false,
         streetToast: {
           speaker: `MEMORY ECHO DECRYPTED (${s.claimedEchoes.length + 1}/${MEMORY_ECHOES.length})`,
-          text: `${echo.title}: +${echo.rewardCycles}C · +1 Spec Pt${bonusWeaponName ? ` · UNLOCKED ${bonusWeaponName}!` : ''}`,
+          text: `${echo.title}: +${echo.rewardCycles}C · +3 Shards · +1 Spec Pt${bonusWeaponName ? ` · UNLOCKED ${bonusWeaponName}!` : ''}`,
           color: echo.color,
           id: ++toastId,
         },
@@ -1115,11 +1429,13 @@ export const useGame = create<GameState>((set, get) => {
     },
     awardStreetReward: (cycles, xpGain, signal) => {
       const s = get();
-      const gear = resolveLoadout(s.loadout);
+      const gear = resolveLoadout(s.loadout, s.gearLevels);
       const famGain = signal > 0 ? Math.round(signal * gear.fameMul) : signal;
       const lv = applyXp(s.level, s.xp, s.statPoints, xpGain);
+      const shardDrop = cycles >= 25 ? 1 : 0;
       set({
         denarii: Math.max(0, s.denarii + cycles),
+        forgeShards: s.forgeShards + shardDrop,
         fame: Math.max(0, s.fame + famGain),
         glory: Math.max(0, s.glory + Math.max(0, famGain)),
         level: lv.level,
@@ -1294,7 +1610,13 @@ export const useGame = create<GameState>((set, get) => {
       set({
         selectedCard: card,
         specialBoutKind: null,
+        activeWildBossId: null,
         grandPrixWager: 0,
+        streakCount: 1,
+        streakPotCycles: 0,
+        streakPotShards: 0,
+        streakPotSignal: 0,
+        streakCarryHpRatio: 1,
         spectatorBout: null,
         lastResult: null,
         scene: 'arena',
@@ -1374,7 +1696,7 @@ export const useGame = create<GameState>((set, get) => {
 
     settleBout: (summary) => {
       const s = get();
-      const gear = resolveLoadout(s.loadout);
+      const gear = resolveLoadout(s.loadout, s.gearLevels);
       const updatedQuests = updateQuestProgress(s.activeQuests, summary);
       const bonusCombatXp = summary.parries * 8 + summary.armorsBroken * 5 + summary.limbsSevered * 4;
       const wagerDef = WAGER_OATHS[s.activeWager];
@@ -1397,7 +1719,9 @@ export const useGame = create<GameState>((set, get) => {
         const cMul = wagerFulfilled ? wagerDef.mult : 1.0;
         const fMul = wagerFulfilled ? wagerDef.fameMult : 1.0;
 
-        const isTier4 = summary.card?.tier === 4 && s.specialBoutKind !== 'v01_boss';
+        const isWildBossWin = s.specialBoutKind === 'wild_boss' && s.activeWildBossId;
+        const wildBoss = isWildBossWin ? DERELICT_BOSSES.find((b) => b.id === s.activeWildBossId) : undefined;
+        const isTier4 = summary.card?.tier === 4 && s.specialBoutKind !== 'v01_boss' && !wildBoss;
         const isNewBelt = Boolean(isTier4 && !s.championBelts.includes(s.activeColosseumId));
         const beltName = isNewBelt
           ? (COLOSSEUMS.find((c) => c.id === s.activeColosseumId)?.name ?? s.activeColosseumId)
@@ -1411,17 +1735,39 @@ export const useGame = create<GameState>((set, get) => {
           ? [...s.ownedWeapons, 'proto_wire_blade']
           : s.ownedWeapons;
 
-        const baseD = Math.round((summary.card?.denarii ?? Math.max(40, summary.kills * 35)) * cMul) + beltBonus;
+        const isEscrowedStreak = s.streakCount >= 2 && s.specialBoutKind === null;
+        const sMul = isEscrowedStreak ? streakMultiplierFor(s.streakCount) : 1.0;
+        const baseD = Math.round((summary.card?.denarii ?? Math.max(40, summary.kills * 35)) * cMul * sMul) + beltBonus;
+        const baseShards = wildBoss
+          ? wildBoss.rewardShards
+          : Math.round(((summary.card?.tier ?? 1) + 1) * (sMul >= 2 ? 1.5 : 1));
         const baseX = summary.card?.xp ?? Math.max(45, summary.kills * 35);
         const baseF = summary.card?.fame ?? Math.max(25, summary.kills * 20);
-        const fameGain = Math.round(baseF * gear.fameMul * fMul);
+        const fameGain = Math.round(baseF * gear.fameMul * fMul * (isEscrowedStreak ? 1.25 : 1));
         const xpEarned = baseX + bonusCombatXp;
         const lv = applyXp(s.level, s.xp, s.statPoints + (isNewBelt ? 1 : 0) + v01SpecBonus, xpEarned);
         const nextBelts = isNewBelt ? [...s.championBelts, s.activeColosseumId] : s.championBelts;
 
+        let nextAuras = s.ownedAuras;
+        let nextTrails = s.ownedTrails;
+        let nextBosses = s.defeatedWildBosses;
+        let unlockedCosmeticNote: string | undefined;
+        if (wildBoss) {
+          if (!nextBosses.includes(wildBoss.id)) nextBosses = [...nextBosses, wildBoss.id];
+          if (!nextAuras.includes(wildBoss.unlockAura)) nextAuras = [...nextAuras, wildBoss.unlockAura];
+          if (!nextTrails.includes(wildBoss.unlockTrail)) nextTrails = [...nextTrails, wildBoss.unlockTrail];
+          const aName = AURAS.find((a) => a.id === wildBoss.unlockAura)?.name ?? wildBoss.unlockAura;
+          const tName = TRAILS.find((t) => t.id === wildBoss.unlockTrail)?.name ?? wildBoss.unlockTrail;
+          unlockedCosmeticNote = `UNLOCKED AURA: ${aName} + TRAIL: ${tName}`;
+        } else if (s.streakCount >= 3 && !nextAuras.includes('sovereign_crown')) {
+          nextAuras = [...nextAuras, 'sovereign_crown'];
+          unlockedCosmeticNote = 'STREAK 3+ UNLOCK: KERNEL CROWN AURA!';
+        }
+
         const outcome: BoutOutcome = {
           victory: true,
           denariiDelta: baseD,
+          shardsDelta: baseShards,
           fameDelta: fameGain,
           xpEarned,
           levelsGained: lv.levelsGained,
@@ -1429,11 +1775,18 @@ export const useGame = create<GameState>((set, get) => {
           wagerId: s.activeWager,
           wagerFulfilled,
           beltEarned: beltName,
+          escrowedInStreak: isEscrowedStreak,
+          unlockedCosmeticNote,
         };
         set({
-          denarii: s.denarii + baseD,
-          fame: s.fame + fameGain,
-          glory: s.glory + fameGain,
+          denarii: isEscrowedStreak ? s.denarii : s.denarii + baseD,
+          forgeShards: isEscrowedStreak ? s.forgeShards : s.forgeShards + baseShards,
+          fame: isEscrowedStreak ? s.fame : s.fame + fameGain,
+          glory: isEscrowedStreak ? s.glory : s.glory + fameGain,
+          streakPotCycles: isEscrowedStreak ? s.streakPotCycles + baseD : s.streakPotCycles,
+          streakPotShards: isEscrowedStreak ? s.streakPotShards + baseShards : s.streakPotShards,
+          streakPotSignal: isEscrowedStreak ? s.streakPotSignal + fameGain : s.streakPotSignal,
+          bestStreak: Math.max(s.bestStreak, s.streakCount),
           level: lv.level,
           xp: lv.xp,
           statPoints: lv.statPoints,
@@ -1442,9 +1795,13 @@ export const useGame = create<GameState>((set, get) => {
           championBelts: nextBelts,
           nemesisRoster: nextNemesis,
           ownedWeapons: nextWeapons,
+          ownedAuras: nextAuras,
+          ownedTrails: nextTrails,
+          defeatedWildBosses: nextBosses,
           v01BossDefeated: s.v01BossDefeated || isV01Win,
           activeSpecialModal: isGcWin ? 'restore_choice' : s.activeSpecialModal,
           specialBoutKind: null,
+          activeWildBossId: null,
           grandPrixWager: 0,
           activeWager: 'standard',
           timeOfDay: 'dusk',
@@ -1455,7 +1812,7 @@ export const useGame = create<GameState>((set, get) => {
         return outcome;
       }
 
-      // Option A Defeat: wake in Ludus Barracks, pay healer fee, lose small Fame, keep all stats & gear!
+      // Option A Defeat: wake in Ludus Barracks, pay healer fee, clear unbanked streak escrow, keep stats & gear!
       const healerFee = s.denarii > 0 ? Math.min(s.denarii, Math.max(10, Math.round(s.denarii * 0.15))) : 0;
       const lostFame = Math.min(s.fame, 15);
       const xpEarned = 15 + bonusCombatXp;
@@ -1480,7 +1837,13 @@ export const useGame = create<GameState>((set, get) => {
         losses: s.losses + 1,
         nemesisRoster: nextNemesis,
         specialBoutKind: null,
+        activeWildBossId: null,
         grandPrixWager: 0,
+        streakCount: 0,
+        streakPotCycles: 0,
+        streakPotShards: 0,
+        streakPotSignal: 0,
+        streakCarryHpRatio: 1,
         activeWager: 'standard',
         timeOfDay: 'dusk',
         activeQuests: updatedQuests,

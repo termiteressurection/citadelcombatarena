@@ -21,8 +21,12 @@ import { drawBoons, modsFor } from './arena/boons';
 import { CHAMPION_BONUS, boutRosterFor, carryHp, gloryForBout, isFinalBout, lookColor, type BoutEnemy } from './arena/run';
 import { STYLE_IDS, styleOf, type ArmorKey, type StyleId } from './arena/styles';
 import { gearFromStyle, itemById, resolveLoadout, WEAPONS, type WeaponFamily } from './rpg/items';
+import {
+  resolveDyeHex, resolveTrailHex, resolveTrimHex, type AuraId,
+} from './rpg/cosmetics';
 import { buildPlayerMods } from './rpg/stats';
 import type { FightCard } from './rpg/quests';
+import { DERELICT_BOSSES } from './world/derelictBosses';
 import { COLOSSEUMS, type CapitalId } from './world/universe';
 import { consumeMouseLook, keys, pressed } from './input';
 import { useGame, type SpectatorBout } from './store';
@@ -82,8 +86,14 @@ interface ArenaWorld {
   crowdFavor: number;
   tauntT: number;
   tauntCd: number;
-  specialKind: 'v01_boss' | 'garbage_collector' | 'nemesis' | 'grand_prix' | null;
+  specialKind: 'v01_boss' | 'garbage_collector' | 'nemesis' | 'grand_prix' | 'wild_boss' | null;
   nemesisCyberLimbs?: Partial<Record<LimbKey, boolean>>;
+  trailColor: string;
+  playerTrim: string;
+  playerVisor: string;
+  playerAura: AuraId;
+  upgradeGlow: number;
+  streakCount: number;
 }
 
 function resolveQueryStyle(): StyleId | null {
@@ -113,6 +123,13 @@ function newWorld(
   const spectator = gs.spectatorBout;
   const specialKind = gs.specialBoutKind;
   const nemesisRival = specialKind === 'nemesis' ? gs.nemesisRoster[gs.activeColosseumId] : undefined;
+  const wildBoss = specialKind === 'wild_boss' && gs.activeWildBossId
+    ? DERELICT_BOSSES.find((b) => b.id === gs.activeWildBossId)
+    : undefined;
+  const dyeHex = resolveDyeHex(gs.cosmetics.armorDye);
+  const trimHex = resolveTrimHex(gs.cosmetics.trimGlow);
+  const trailColor = resolveTrailHex(gs.cosmetics.trailId, dyeHex);
+  let upgradeGlow = 0;
   let fighters: Fighter[] = [];
   let weaponFamily: WeaponFamily = queryStyle ? STYLE_FAMILY[queryStyle] : itemById(WEAPONS, gs.loadout.weaponId).family;
 
@@ -133,12 +150,16 @@ function newWorld(
     fighters = [redF, blueF];
     weaponFamily = redGear.visuals.weapon;
   } else {
-    const playerGear = queryStyle ? gearFromStyle(queryStyle) : resolveLoadout(gs.loadout);
+    const playerGear = queryStyle ? gearFromStyle(queryStyle) : resolveLoadout(gs.loadout, gs.gearLevels);
+    upgradeGlow = Math.max(0, (playerGear.avgUpgradeTier - 1) / 4);
     const mods = buildPlayerMods(gs.stats, playerGear, gs.dailyBuffs, modsFor(boons));
     const player = makeFighter(0, 'player', -4.2, 0, mods, queryStyle ?? gs.style, playerGear);
     player.yaw = Math.PI / 2;
-    player.stats = { ...player.stats, color: lookColor(gs.look) };
+    player.stats = { ...player.stats, color: dyeHex };
     if (carry > 0) player.hp = Math.min(player.maxHp, carry + Math.max(0, player.maxHp - carryMax));
+    else if (gs.streakCount >= 2 && gs.streakCarryHpRatio < 1) {
+      player.hp = Math.max(18, Math.min(player.maxHp, Math.round(player.maxHp * gs.streakCarryHpRatio)));
+    }
     fighters = [player];
 
     if (card) {
@@ -148,13 +169,17 @@ function newWorld(
         if (specialKind === 'garbage_collector' && i === 0) eMods.maxHp = 180;
         else if (specialKind === 'nemesis' && nemesisRival) eMods.maxHp = nemesisRival.level * 28;
         else if (specialKind === 'v01_boss') eMods.maxHp = 95;
+        else if (wildBoss) {
+          eMods.maxHp = 85;
+          eMods.dmg = 1.15;
+        }
         const spawnZ = (i - (card.enemies.length - 1) / 2) * 2.1;
         const e = makeFighter(i + 1, item.kind, 4.2, spawnZ, eMods, item.style, eGear);
         e.yaw = -Math.PI / 2;
         e.stats = {
           ...e.stats,
           name: item.name,
-          color: specialKind === 'v01_boss' ? '#4dffa0' : nemesisRival?.color ?? eGear.color,
+          color: wildBoss ? wildBoss.color : specialKind === 'v01_boss' ? '#4dffa0' : nemesisRival?.color ?? eGear.color,
         };
         fighters.push(e);
       });
@@ -174,6 +199,8 @@ function newWorld(
     kills: 0, parries: 0, armorsBroken: 0, limbsSevered: 0, usedFlask: false, weaponFamily,
     spectator, spectatorSpeed: 1, spectatorCamMode: 'side', cheerCd: 0,
     crowdFavor: 20, tauntT: 0, tauntCd: 0, specialKind, nemesisCyberLimbs: nemesisRival?.cyberLimbs,
+    trailColor, playerTrim: trimHex, playerVisor: gs.cosmetics.visorColor, playerAura: gs.cosmetics.auraId,
+    upgradeGlow, streakCount: gs.streakCount,
     phys: createArenaWorld(), fighters, ragdolls: [], debris: [],
     shards: new ShardPool(), slashes: new SlashPool(), ghosts: new GhostPool(),
     hitstop: 0, slowMo: 0, shake: 0, fovKick: 0, time: 0, acc: 0,
@@ -588,7 +615,7 @@ function simulate(w: ArenaWorld, dt: number, bout: number) {
       if (startGhost && f === player) sfx.dodge();
       const stepGhost = Math.floor(f.t / 0.09) > Math.floor(Math.max(0, f.t - dt) / 0.09);
       if (startGhost || stepGhost) {
-        w.ghosts.spawn(f.x, f.z, f.yaw, f.stats.color, f.dodgeLocalZ * 0.45, -f.dodgeLocalX * 0.45);
+        w.ghosts.spawn(f.x, f.z, f.yaw, f.team === 'p' ? w.trailColor : f.stats.color, f.dodgeLocalZ * 0.45, -f.dodgeLocalX * 0.45);
       }
     }
 
@@ -618,7 +645,7 @@ function simulate(w: ArenaWorld, dt: number, bout: number) {
       sfx.swing(f.atk === 'heavy' || f.atk === 'light3');
       const fg = gearOf(f);
       const motion = fg.moves[f.atk].motion;
-      const slashColor = f.atk === 'light3' ? '#ffc95c' : motion === 'netThrow' ? '#3ff0ff' : f.team === 'p' ? f.stats.color : '#ff4f6d';
+      const slashColor = f.atk === 'light3' ? '#ffc95c' : motion === 'netThrow' ? '#3ff0ff' : f.team === 'p' ? w.trailColor : '#ff4f6d';
       w.slashes.spawn(f.x, f.z, f.yaw, f.atk, slashColor, f.style, motion);
       for (const e of resolveStrike(f, w.fighters)) onHit(w, e);
     }
@@ -727,12 +754,17 @@ function FighterView({ w, index }: { w: ArenaWorld; index: number }) {
     const sp = Math.hypot(f.vx, f.vz);
     h.setMoving(f.state === 'dodge' ? 1 : Math.min(1, sp / (f.stats.speed * fg.speedMul)));
   });
+  const isPlayer = f.team === 'p' && !w.spectator;
   return (
     <Gladiator
       ref={g}
       gear={fg.visuals}
       color={f.stats.color}
-      accent={f.team === 'p' ? '#ffc95c' : '#e9e6ff'}
+      accent={isPlayer ? w.playerTrim : f.team === 'p' ? '#ffc95c' : '#e9e6ff'}
+      visorColor={isPlayer ? w.playerVisor : undefined}
+      auraId={isPlayer ? w.playerAura : 'none'}
+      trailColor={isPlayer ? w.trailColor : undefined}
+      upgradeGlow={isPlayer ? w.upgradeGlow : 0}
       scale={
         f.team === 'e' && w.specialKind === 'garbage_collector' && f.kind === 'champion'
           ? 1.42
@@ -1468,6 +1500,7 @@ export function Arena() {
   const bout = useArena((s) => s.bout);
   const cardId = useGame((s) => s.selectedCard?.id ?? null);
   const spectatorId = useGame((s) => s.spectatorBout?.id ?? null);
+  const streakCount = useGame((s) => s.streakCount);
   const [world, setWorld] = useState<ArenaWorld | null>(null);
   useEffect(() => {
     setCurvature(0, 0, 0);
@@ -1501,7 +1534,7 @@ export function Arena() {
       }
       setWorld(null);
     };
-  }, [bout, cardId, spectatorId]);
+  }, [bout, cardId, spectatorId, streakCount]);
   if (!world || world.freed || world.bout !== bout) return null;
-  return <Scene key={`${world.bout}-${cardId ?? spectatorId ?? 'run'}`} w={world} bout={world.bout} />;
+  return <Scene key={`${world.bout}-${streakCount}-${cardId ?? spectatorId ?? 'run'}`} w={world} bout={world.bout} />;
 }

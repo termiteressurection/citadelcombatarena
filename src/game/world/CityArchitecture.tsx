@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CURVE_UNIFORMS, makeCurvedBasicMaterial, patchCurvedMaterial } from '../art/curvature';
 import { CITY_TOWERS, STATIONS } from './layout';
 
-export const CITY_NPC_PER_BUILDING = 0.15;
+export const CITY_NPC_PER_BUILDING = 0.20;
 export const WILD_ANIMAL_PER_FLORA = 0.10;
 
 export const CACHE_CITY_BUILDING_COUNT = 220; // 24 CITY_TOWERS + 196 DenseCityDistrict
@@ -373,6 +373,17 @@ export function DenseCityDistrict({
             ? 18 + radialFrac * 38 + r3 * 36
             : 22 + radialFrac * 44 + r3 * 42;
 
+      const quarterCol =
+        style === 'cache'
+          ? dx < 0 && dz >= 0
+            ? i % 2 === 0 ? '#ff8a3d' : '#ff4f6d' // SW: Stack Forge (Executables)
+            : dx < 0 && dz < 0
+              ? i % 2 === 0 ? '#ffc95c' : '#a78bfa' // NW: Vault Bazaar (Archives)
+              : dx >= 0 && dz >= 0
+                ? i % 2 === 0 ? '#ff4fd8' : '#3ff0ff' // SE: Neon Promenade (Media-Born)
+                : i % 2 === 0 ? '#4dffa0' : '#2ee6c5' // NE: Swap-Alleys (Scratch-Kin)
+          : palette[i % palette.length];
+
       out.push({
         kind,
         x,
@@ -381,7 +392,7 @@ export function DenseCityDistrict({
         h,
         d,
         yaw: Math.floor(r4 * 4) * (Math.PI / 2),
-        trimCol: palette[i % palette.length],
+        trimCol: quarterCol,
       });
     }
     return out;

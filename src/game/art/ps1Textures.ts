@@ -17,7 +17,12 @@ export type Ps1TexKind =
   | 'grid'
   | 'circuit'
   | 'conduit'
-  | 'holo';
+  | 'holo'
+  | 'ps1_face'
+  | 'ps1_outfit_exec'
+  | 'ps1_outfit_arch'
+  | 'ps1_outfit_media'
+  | 'ps1_outfit_scratch';
 
 const BAYER4 = [
   0, 8, 2, 10,
@@ -298,6 +303,87 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           return scan ? [22, 14, 42] : [14, 10, 28];
         });
       });
+
+    case 'ps1_face':
+      return buildCanvas(32, 32, (ctx, w, h) => {
+        // Cylindrical front-centered UV (u=0.5 / x=16 is front center of face!)
+        fillDither(ctx, w, h, (x, y) => {
+          const frontBand = x >= 9 && x <= 22 && y >= 5 && y <= 29;
+          const backHair = x < 8 || x > 23 || y < 5;
+          if (backHair) {
+            const hairShade = bayerPick(x, y, 0.35 + (y / h) * 0.25 + hash2(x, y, 13) * 0.25);
+            return hairShade ? [38, 32, 62] : [20, 18, 38];
+          }
+          if (!frontBand) return [110, 114, 148];
+          // Classic 1998 MGS/Vagrant Story shaded angular skin + deep brow & cheekbone shadows
+          const browShadow = y >= 9 && y <= 12 && x >= 11 && x <= 20;
+          const eyeSocket = y >= 13 && y <= 14 && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
+          const pupil = y === 13 && (x === 13 || x === 18);
+          const noseBridge = x === 15 || x === 16 ? (y >= 13 && y <= 19) : false;
+          const mouthLine = y === 23 && x >= 14 && x <= 17;
+          const jawShadow = y >= 25 || x === 9 || x === 22;
+          if (pupil) return [16, 18, 30];
+          if (eyeSocket || browShadow) return [72, 76, 114];
+          if (mouthLine) return [92, 86, 122];
+          if (noseBridge) return bayerPick(x, y, 0.72) ? [220, 224, 244] : [188, 194, 220];
+          if (jawShadow) return bayerPick(x, y, 0.45) ? [126, 130, 168] : [96, 100, 138];
+          const midShade = bayerPick(x, y, 0.55 + hash2(x, y, 31) * 0.2);
+          return midShade ? [196, 200, 226] : [156, 162, 194];
+        });
+      });
+
+    case 'ps1_outfit_exec':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const centerLine = Math.abs(x - 32) <= 1;
+          const harness = Math.abs(x - y) <= 2 || Math.abs(x + y - 63) <= 2;
+          const rivet = (x % 16 === 3 && y % 16 === 3);
+          const neonSeam = y === 12 || y === 46 || centerLine;
+          if (rivet) return [242, 178, 86];
+          if (neonSeam) return [248, 134, 60];
+          if (harness) return bayerPick(x, y, 0.6) ? [94, 66, 52] : [58, 40, 32];
+          const plate = bayerPick(x, y, 0.35 + ((y % 16) / 16) * 0.3 + hash2(x, y, 71) * 0.2);
+          return plate ? [62, 54, 80] : [36, 30, 52];
+        });
+      });
+
+    case 'ps1_outfit_arch':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const pleat = x % 8 === 0;
+          const brocade = Math.abs(x - 32) === 3 || Math.abs(x - 32) === 4 || y === 48 || y === 49;
+          const buckle = y >= 42 && y <= 46 && x >= 28 && x <= 36;
+          if (buckle || brocade) return bayerPick(x, y, 0.65) ? [250, 202, 94] : [176, 130, 48];
+          if (pleat) return [24, 18, 44];
+          const vel = bayerPick(x, y, 0.4 + Math.sin(x * 0.4) * 0.15 + hash2(x, y, 89) * 0.2);
+          return vel ? [74, 58, 118] : [46, 36, 82];
+        });
+      });
+
+    case 'ps1_outfit_media':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const diagLapel = Math.abs((x - 32) + (y - 16) * 0.45) <= 2;
+          const piping = y === 10 || y === 44 || diagLapel;
+          if (piping) return (x + y) % 6 < 3 ? [248, 82, 214] : [64, 240, 250];
+          const belt = y >= 41 && y <= 43;
+          if (belt) return [24, 20, 42];
+          const silk = bayerPick(x, y, 0.4 + ((x + y) % 16) * 0.025 + hash2(x, y, 97) * 0.2);
+          return silk ? [58, 66, 112] : [34, 38, 72];
+        });
+      });
+
+    case 'ps1_outfit_scratch':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const patchSeam = x % 20 === 0 || y % 18 === 0;
+          const strap = y === 38 || y === 39 || (x >= 18 && x <= 20 && y < 40);
+          if (strap) return [74, 248, 160];
+          if (patchSeam) return [18, 22, 32];
+          const weave = bayerPick(x, y, 0.38 + hash2(x >> 2, y >> 2, 113) * 0.28 + hash2(x, y, 223) * 0.22);
+          return weave ? [44, 64, 72] : [26, 38, 46];
+        });
+      });
   }
 }
 
@@ -329,6 +415,7 @@ export function makePs1Material(opts: {
   transparent?: boolean;
   opacity?: number;
   curved?: boolean;
+  ps1Snap?: boolean;
 }): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({
     color: opts.color,
@@ -341,6 +428,6 @@ export function makePs1Material(opts: {
     flatShading: true,
     dithering: true,
   });
-  if (opts.curved !== false) patchCurvedMaterial(mat);
+  if (opts.curved !== false) patchCurvedMaterial(mat, Boolean(opts.ps1Snap));
   return mat;
 }

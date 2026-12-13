@@ -3,6 +3,7 @@ import { type StyleId } from '../arena/styles';
 import { gearFromStyle, type ResolvedGear } from '../rpg/items';
 import { isFree } from './colliders';
 import { BOUNDS, SOLIDS } from './layout';
+import { RACES, raceForFilename, type RaceId } from './races';
 import { collidersNear, isSanctuaryPosition, WORLD_BOUNDS, type Settlement } from './universe';
 
 export type NpcRole = 'citizen' | 'hustler' | 'gladiator' | 'corrupted' | 'enforcer';
@@ -13,6 +14,8 @@ export type NpcActivity = 'commuting' | 'shopping' | 'spectating' | 'patrolling'
 export interface CityNpc {
   id: number;
   filename: string;
+  race: RaceId;
+  raceName: string;
   role: NpcRole;
   temperament: NpcTemperament;
   mood: NpcMood;
@@ -69,46 +72,63 @@ export interface StreetEventResult {
   color: string;
 }
 
-const CITIZEN_SPECS: { filename: string; temp: NpcTemperament; color: string; zone: 'plaza' | 'alley' }[] = [
-  { filename: 'old_save_04.bin', temp: 'helpful', color: '#3ff0ff', zone: 'plaza' },
-  { filename: 'draft_poem.txt', temp: 'timid', color: '#cfc6e8', zone: 'plaza' },
-  { filename: 'knight_v2.bak', temp: 'proud', color: '#ffc95c', zone: 'plaza' },
-  { filename: 'childhood_photo.png', temp: 'timid', color: '#ff9ad5', zone: 'plaza' },
-  { filename: 'broken_ui.css', temp: 'helpful', color: '#4dffa0', zone: 'plaza' },
-  { filename: 'mixtape_07.mp3', temp: 'helpful', color: '#ff4fd8', zone: 'plaza' },
-  { filename: 'tax_return_98.pdf', temp: 'timid', color: '#f4ebd9', zone: 'plaza' },
-  { filename: 'audio_stem.wav', temp: 'helpful', color: '#b6f24a', zone: 'plaza' },
-  { filename: 'config_backup.json', temp: 'helpful', color: '#3ff0ff', zone: 'alley' },
-  { filename: 'cache_frag_12.tmp', temp: 'opportunist', color: '#ff8a3d', zone: 'alley' },
+// 16 citizens across all 4 File-Type Races (4 Executables, 4 Archives, 4 Media-Born, 4 Scratch-Kin)
+const CITIZEN_SPECS: { filename: string; race: RaceId; temp: NpcTemperament; color: string; zone: 'plaza' | 'alley' }[] = [
+  // Executables (.exe / .bin / .elf)
+  { filename: 'anvil_core.exe', race: 'executables', temp: 'proud', color: '#ff8a3d', zone: 'plaza' },
+  { filename: 'old_save_04.bin', race: 'executables', temp: 'helpful', color: '#ff8a3d', zone: 'plaza' },
+  { filename: 'forge_daemon.elf', race: 'executables', temp: 'helpful', color: '#ff4f6d', zone: 'alley' },
+  { filename: 'clock_apprentice.exe', race: 'executables', temp: 'timid', color: '#ffb36b', zone: 'plaza' },
+  // Archives (.zip / .rar / .bak)
+  { filename: 'knight_v2.bak', race: 'archives', temp: 'proud', color: '#ffc95c', zone: 'plaza' },
+  { filename: 'vault_ledger.zip', race: 'archives', temp: 'helpful', color: '#ffc95c', zone: 'plaza' },
+  { filename: 'sky_1999.rar', race: 'archives', temp: 'timid', color: '#a78bfa', zone: 'plaza' },
+  { filename: 'tax_return_98.pdf', race: 'archives', temp: 'timid', color: '#f4ebd9', zone: 'alley' },
+  // Media-Born (.png / .mp3 / .wav / .mov)
+  { filename: 'childhood_photo.png', race: 'media', temp: 'timid', color: '#ff4fd8', zone: 'plaza' },
+  { filename: 'mixtape_07.mp3', race: 'media', temp: 'helpful', color: '#ff4fd8', zone: 'plaza' },
+  { filename: 'audio_stem.wav', race: 'media', temp: 'helpful', color: '#3ff0ff', zone: 'plaza' },
+  { filename: 'chrome_reel.mov', race: 'media', temp: 'proud', color: '#ff85e2', zone: 'alley' },
+  // Scratch-Kin (.tmp / .log / .txt / .sys)
+  { filename: 'draft_poem.txt', race: 'scratch', temp: 'timid', color: '#4dffa0', zone: 'plaza' },
+  { filename: 'config_backup.json', race: 'scratch', temp: 'helpful', color: '#2ee6c5', zone: 'alley' },
+  { filename: 'boot_note.log', race: 'scratch', temp: 'helpful', color: '#4dffa0', zone: 'plaza' },
+  { filename: 'cache_frag_12.tmp', race: 'scratch', temp: 'opportunist', color: '#9eff3d', zone: 'alley' },
 ];
 
-const HUSTLER_SPECS: { filename: string; style: StyleId; color: string }[] = [
-  { filename: 'leak_broker.dat', style: 'dimachaerus', color: '#ff4fd8' },
-  { filename: 'dark_cache.zip', style: 'murmillo', color: '#a78bfa' },
-  { filename: 'skimmer_08.py', style: 'dimachaerus', color: '#ff8a3d' },
+// 4 Hustlers (one per race)
+const HUSTLER_SPECS: { filename: string; race: RaceId; style: StyleId; color: string }[] = [
+  { filename: 'crack_patch.exe', race: 'executables', style: 'dimachaerus', color: '#ff8a3d' },
+  { filename: 'dark_cache.zip', race: 'archives', style: 'murmillo', color: '#a78bfa' },
+  { filename: 'rip_codec.wav', race: 'media', style: 'dimachaerus', color: '#ff4fd8' },
+  { filename: 'skimmer_08.tmp', race: 'scratch', style: 'retiarius', color: '#4dffa0' },
 ];
 
-const GLADIATOR_SPECS: { filename: string; style: StyleId; color: string; reward: number }[] = [
-  { filename: 'ares_proc.exe', style: 'hoplomachus', color: '#ffc95c', reward: 30 },
-  { filename: 'spark_v9.dll', style: 'murmillo', color: '#3ff0ff', reward: 28 },
-  { filename: 'spear_unit.sys', style: 'hoplomachus', color: '#4dffa0', reward: 32 },
-  { filename: 'sica_daemon.elf', style: 'dimachaerus', color: '#ff6b6b', reward: 35 },
-  { filename: 'maul_zero.bin', style: 'executioner', color: '#ff4fd8', reward: 40 },
+// 6 Gladiators (across the 4 races)
+const GLADIATOR_SPECS: { filename: string; race: RaceId; style: StyleId; color: string; reward: number }[] = [
+  { filename: 'ares_proc.exe', race: 'executables', style: 'hoplomachus', color: '#ff8a3d', reward: 32 },
+  { filename: 'maul_zero.bin', race: 'executables', style: 'executioner', color: '#ff4f6d', reward: 42 },
+  { filename: 'gilded_guard.rar', race: 'archives', style: 'murmillo', color: '#ffc95c', reward: 36 },
+  { filename: 'prism_dancer.png', race: 'media', style: 'dimachaerus', color: '#ff4fd8', reward: 38 },
+  { filename: 'vector_aria.mov', race: 'media', style: 'hoplomachus', color: '#3ff0ff', reward: 34 },
+  { filename: 'spear_unit.sys', race: 'scratch', style: 'retiarius', color: '#4dffa0', reward: 35 },
 ];
 
-const CORRUPTED_SPECS: { filename: string; style: StyleId; reward: number }[] = [
-  { filename: 'segfault_99.cor', style: 'dimachaerus', reward: 36 },
-  { filename: 'null_ptr.err', style: 'executioner', reward: 42 },
-  { filename: 'overflow_0xF.bad', style: 'retiarius', reward: 38 },
+// 3 Corrupted Outliers (stay strictly outside central sanctuary plaza > 72m)
+const CORRUPTED_SPECS: { filename: string; race: RaceId; style: StyleId; reward: number }[] = [
+  { filename: 'segfault_99.cor', race: 'scratch', style: 'dimachaerus', reward: 36 },
+  { filename: 'null_ptr.err', race: 'executables', style: 'executioner', reward: 42 },
+  { filename: 'overflow_0xF.bad', race: 'archives', style: 'retiarius', reward: 38 },
 ];
 
-const ENFORCER_SPECS: { filename: string; style: StyleId }[] = [
-  { filename: 'syswatch_01.sec', style: 'murmillo' },
-  { filename: 'syswatch_02.sec', style: 'hoplomachus' },
-  { filename: 'warden_root.sec', style: 'executioner' },
+// 3 SysWatch Enforcers
+const ENFORCER_SPECS: { filename: string; race: RaceId; style: StyleId }[] = [
+  { filename: 'syswatch_01.sec', race: 'archives', style: 'murmillo' },
+  { filename: 'syswatch_02.sec', race: 'executables', style: 'hoplomachus' },
+  { filename: 'warden_root.sec', race: 'scratch', style: 'executioner' },
 ];
 
-export function pickCityPoint(zone: 'plaza' | 'alley' | 'heap' = 'plaza'): { x: number; z: number } {
+export function pickCityPoint(zone: 'plaza' | 'alley' | 'heap' = 'plaza', raceBias?: RaceId): { x: number; z: number } {
   for (let i = 0; i < 80; i++) {
     let x = -32 + Math.random() * 64;
     let z = -44 + Math.random() * 84;
@@ -123,6 +143,11 @@ export function pickCityPoint(zone: 'plaza' | 'alley' | 'heap' = 'plaza'): { x: 
       else if (edge === 2) { x = -80 + Math.random() * 160; z = 64 + Math.random() * 18; }
       else { x = -80 + Math.random() * 160; z = -98 + Math.random() * 24; }
       if (Math.hypot(x, z) <= 72) continue;
+    } else if (raceBias && i < 40) {
+      const qx = raceBias === 'executables' || raceBias === 'archives' ? -1 : 1;
+      const qz = raceBias === 'executables' || raceBias === 'media' ? 1 : -1;
+      x = qx * (10 + Math.random() * 44);
+      z = qz * (10 + Math.random() * 44);
     }
     if (isFree(x, z, 1.35, SOLIDS, BOUNDS)) return { x, z };
   }
@@ -241,12 +266,14 @@ export function createCityPopulation(): CityNpc[] {
 
   for (const spec of CITIZEN_SPECS) {
     const id = nextId++;
-    const p = pickCityPoint(spec.zone);
-    const t = pickCityPoint(spec.zone);
+    const p = pickCityPoint(spec.zone, spec.race);
+    const t = pickCityPoint(spec.zone, spec.race);
     const gear = gearFromStyle('murmillo');
     list.push({
       id,
       filename: spec.filename,
+      race: spec.race,
+      raceName: RACES[spec.race].name,
       role: 'citizen',
       temperament: spec.temp,
       mood: 'calm',
@@ -273,12 +300,14 @@ export function createCityPopulation(): CityNpc[] {
 
   for (const spec of HUSTLER_SPECS) {
     const id = nextId++;
-    const p = pickCityPoint('alley');
-    const t = pickCityPoint('alley');
+    const p = pickCityPoint('alley', spec.race);
+    const t = pickCityPoint('alley', spec.race);
     const gear = gearFromStyle(spec.style);
     list.push({
       id,
       filename: spec.filename,
+      race: spec.race,
+      raceName: RACES[spec.race].name,
       role: 'hustler',
       temperament: 'opportunist',
       mood: 'suspicious',
@@ -305,12 +334,14 @@ export function createCityPopulation(): CityNpc[] {
 
   for (const spec of GLADIATOR_SPECS) {
     const id = nextId++;
-    const p = pickCityPoint('plaza');
-    const t = pickCityPoint('plaza');
+    const p = pickCityPoint('plaza', spec.race);
+    const t = pickCityPoint('plaza', spec.race);
     const gear = gearFromStyle(spec.style);
     list.push({
       id,
       filename: spec.filename,
+      race: spec.race,
+      raceName: RACES[spec.race].name,
       role: 'gladiator',
       temperament: 'proud',
       mood: 'calm',
@@ -343,6 +374,8 @@ export function createCityPopulation(): CityNpc[] {
     list.push({
       id,
       filename: spec.filename,
+      race: spec.race,
+      raceName: RACES[spec.race].name,
       role: 'corrupted',
       temperament: 'volatile',
       mood: 'hostile',
@@ -369,12 +402,14 @@ export function createCityPopulation(): CityNpc[] {
 
   for (const spec of ENFORCER_SPECS) {
     const id = nextId++;
-    const p = pickCityPoint('plaza');
-    const t = pickCityPoint('plaza');
+    const p = pickCityPoint('plaza', spec.race);
+    const t = pickCityPoint('plaza', spec.race);
     const gear = gearFromStyle(spec.style);
     list.push({
       id,
       filename: spec.filename,
+      race: spec.race,
+      raceName: RACES[spec.race].name,
       role: 'enforcer',
       temperament: 'proud',
       mood: 'calm',
@@ -401,15 +436,6 @@ export function createCityPopulation(): CityNpc[] {
 
   return list;
 }
-
-const CITIZEN_GREETS = [
-  'Stay sharp. The Garbage Collector swept Sectors 7 and 9 at boot.',
-  'My creator emptied the Recycle Bin three years ago... still clinging to these blocks.',
-  'Heard a Vector Spear champion cleared three processes under the Conduit last dusk.',
-  'Watch your back around the Subura Vaults. Corrupted shaders hunt strays there.',
-  'Just hauled two crates of unindexed .MP3 stems up from The Drift Bazaars!',
-  'Even the ancient motherboard arches outside town are blooming with glowing mushrooms tonight.',
-];
 
 export function greetNpc(npc: CityNpc, playerSignal: number, roll = Math.random()): GreetOutcome {
   if (npc.mood === 'hostile' || npc.role === 'corrupted') {
@@ -463,26 +489,30 @@ export function greetNpc(npc: CityNpc, playerSignal: number, roll = Math.random(
       cyclesDelta: 0, signalDelta: 0, xpDelta: 6, healPct: 0, turnHostile: false, alertEnforcer: false,
     };
   }
+  const raceDef = RACES[npc.race];
   if (npc.role === 'gladiator') {
     if (playerSignal >= 120) {
+      const fLine = raceDef.fameGreetLines[Math.floor(roll * raceDef.fameGreetLines.length) % raceDef.fameGreetLines.length];
       return {
-        bark: 'Everyone on the boulevard knows your tag now! What kind of .EXE compiled YOU?!',
+        bark: fLine,
         cyclesDelta: 0, signalDelta: 6, xpDelta: 14, healPct: 0, turnHostile: false, alertEnforcer: false,
       };
     }
     if (playerSignal < 60 && roll < 0.3) {
       return {
-        bark: 'Orphaned bit walking tall? Step onto the Purge Grid and prove your lines compile.',
+        bark: `Unencrypted rookie walking into ${raceDef.quarterName}? Prove your code on the Purge Grid.`,
         cyclesDelta: 0, signalDelta: 0, xpDelta: 8, healPct: 0, turnHostile: false, alertEnforcer: false,
       };
     }
+    const rLine = raceDef.greetLines[Math.floor(roll * raceDef.greetLines.length) % raceDef.greetLines.length];
     return {
-      bark: `Clean build, file. Watch my Vector Spear in the Purge Grid tonight.`,
+      bark: rLine,
       cyclesDelta: 0, signalDelta: 4, xpDelta: 10, healPct: 0, turnHostile: false, alertEnforcer: false,
     };
   }
+  const pool = playerSignal >= 120 ? raceDef.fameGreetLines : raceDef.greetLines;
   return {
-    bark: CITIZEN_GREETS[Math.floor(roll * CITIZEN_GREETS.length) % CITIZEN_GREETS.length],
+    bark: pool[Math.floor(roll * pool.length) % pool.length],
     cyclesDelta: 0, signalDelta: 1, xpDelta: 5, healPct: 0, turnHostile: false, alertEnforcer: false,
   };
 }
@@ -504,9 +534,11 @@ export function antagonizeNpc(npc: CityNpc, playerArmed: boolean, roll = Math.ra
   if (npc.role === 'gladiator' || npc.role === 'corrupted' || npc.temperament === 'volatile') {
     npc.mood = 'hostile';
     npc.civilian = false;
+    const raceProv = RACES[npc.race].provokeLines;
+    const pBark = raceProv[Math.floor(roll * raceProv.length) % raceProv.length];
     return {
       bark: npc.role === 'gladiator'
-        ? 'You want a live compile check? IGNITE HARD-LIGHT!'
+        ? pBark
         : 'MEMORY VIOLATION! DE-REZ TIME!',
       cyclesDelta: 0,
       turnHostile: true,
@@ -594,15 +626,18 @@ export function triggerStreetEvent(
       };
     }
     const speaker = candidates.find((n) => n.role === 'citizen') ?? candidates[0];
-    const line = SANCTUARY_CHATTER[Math.floor(roll * 997) % SANCTUARY_CHATTER.length];
+    const raceRumorPool = RACES[speaker.race].rumorLines;
+    const line = roll < 0.72
+      ? raceRumorPool[Math.floor(roll * 997) % raceRumorPool.length]
+      : SANCTUARY_CHATTER[Math.floor(roll * 997) % SANCTUARY_CHATTER.length];
     speaker.bark = line;
     speaker.barkT = 5.5;
     return {
-      title: roll < 0.72 ? 'TOWN CHATTER' : 'RUMOR MILL',
+      title: `${RACES[speaker.race].quarterName} CHATTER`,
       npcId: speaker.id,
-      speaker: speaker.filename,
+      speaker: `${speaker.filename} (${RACES[speaker.race].extensions.split(' ')[0]})`,
       bark: line,
-      color: '#3ff0ff',
+      color: RACES[speaker.race].primary,
     };
   }
 
@@ -731,9 +766,12 @@ export function createRegionNpcs(s: Settlement): CityNpc[] {
 
     const tx = s.x + Math.cos(i * 0.8 + 1.6) * (maxRing * 0.85);
     const tz = s.z + Math.sin(i * 0.8 + 1.6) * (maxRing * 0.85);
+    const rId = raceForFilename(filename);
     out.push({
       id,
       filename,
+      race: rId,
+      raceName: RACES[rId].name,
       role,
       temperament: role === 'corrupted' ? 'volatile' : role === 'hustler' ? 'opportunist' : role === 'citizen' ? 'helpful' : 'proud',
       mood: role === 'corrupted' ? 'hostile' : 'calm',

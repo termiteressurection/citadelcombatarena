@@ -38,6 +38,9 @@ interface SpriteTextProps {
   opacity?: number;
   letterSpacing?: number;
   maxWidth?: number;
+  maxWorldWidth?: number;
+  hideWithin?: number;
+  fadeBeyond?: number;
   depthTest?: boolean;
   renderOrder?: number;
 }
@@ -55,6 +58,9 @@ export default function SpriteText({
   opacity = 1,
   letterSpacing = 0,
   maxWidth,
+  maxWorldWidth,
+  hideWithin = 0,
+  fadeBeyond = Infinity,
   depthTest = true,
   renderOrder,
 }: SpriteTextProps) {
@@ -114,7 +120,7 @@ export default function SpriteText({
 
   useEffect(() => () => texture.dispose(), [texture]);
 
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const sp = spriteRef.current;
     if (!sp) return;
     sp.position.y = position[1];
@@ -123,13 +129,19 @@ export default function SpriteText({
     const org = CURVE_UNIFORMS.uCurveOrigin.value;
     const drop = curveDrop(worldVec.current.x - org.x, worldVec.current.z - org.z);
     if (drop > 0) sp.position.y = position[1] - drop;
+    if (hideWithin > 0 || Number.isFinite(fadeBeyond)) {
+      const camDist = camera.position.distanceTo(worldVec.current);
+      sp.visible = camDist >= hideWithin && camDist <= fadeBeyond;
+    }
   });
 
   const height = Math.max(fontSize * lineCount * 1.2, fontSize);
-  const width = height * aspect;
+  const rawW = height * aspect;
+  const width = maxWorldWidth ? Math.min(rawW, maxWorldWidth) : rawW;
+  const scaledHeight = maxWorldWidth && rawW > maxWorldWidth ? height * (maxWorldWidth / rawW) : height;
 
   return (
-    <sprite ref={spriteRef} position={position} scale={[width, height, 1]} renderOrder={renderOrder}>
+    <sprite ref={spriteRef} position={position} scale={[width, scaledHeight, 1]} renderOrder={renderOrder}>
       <spriteMaterial map={texture} transparent opacity={opacity} depthTest={depthTest} depthWrite={false} toneMapped={false} />
     </sprite>
   );

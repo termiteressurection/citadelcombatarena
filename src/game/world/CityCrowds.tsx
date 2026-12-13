@@ -2,6 +2,8 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { makeCurvedBasicMaterial, patchCurvedMaterial } from '../art/curvature';
+import { getPs1CharGeos } from '../art/ps1Character';
+import { getPs1Texture } from '../art/ps1Textures';
 
 function hash(seed: number, i: number, salt = 0): number {
   let h = (Math.imul(seed, 374761393) + Math.imul(i + 1, 668265263) + Math.imul(salt + 1, 1442695041)) | 0;
@@ -65,45 +67,7 @@ let cachedGeos: {
 function getCrowdGeos() {
   if (cachedGeos) return cachedGeos;
   const dummy = new THREE.Object3D();
-
-  // File-Type Townsfolk Body (dark slate tunic/boots + faceted torso + pale visor head)
-  const leg = new THREE.BoxGeometry(0.16, 0.62, 0.18);
-  const torso = new THREE.CylinderGeometry(0.24, 0.3, 0.72, 6);
-  const head = new THREE.DodecahedronGeometry(0.21, 0);
-  const bodyPieces: Piece[] = [];
-  for (const sx of [-0.12, 0.12]) {
-    dummy.position.set(sx, 0.31, 0);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    bodyPieces.push({ geo: leg, matrix: dummy.matrix.clone(), color: '#1b2347' });
-  }
-  dummy.position.set(0, 0.96, 0);
-  dummy.updateMatrix();
-  bodyPieces.push({ geo: torso, matrix: dummy.matrix.clone(), color: '#27315c' });
-  dummy.position.set(0, 1.54, 0.02);
-  dummy.scale.set(0.95, 1.05, 1);
-  dummy.updateMatrix();
-  bodyPieces.push({ geo: head, matrix: dummy.matrix.clone(), color: '#dceeff' });
-  leg.dispose();
-  torso.dispose();
-  head.dispose();
-
-  // Faction-tinted File-Type Overlay (shoulder mantle + chest badge + floating file-tag crest overhead)
-  const shoulder = new THREE.BoxGeometry(0.68, 0.16, 0.32);
-  const crest = new THREE.OctahedronGeometry(0.16, 0);
-  const trimPieces: Piece[] = [];
-  dummy.position.set(0, 1.24, 0);
-  dummy.rotation.set(0, 0, 0);
-  dummy.scale.set(1, 1, 1);
-  dummy.updateMatrix();
-  trimPieces.push({ geo: shoulder, matrix: dummy.matrix.clone(), color: '#ffffff' });
-  dummy.position.set(0, 2.02, 0);
-  dummy.scale.set(0.85, 1.25, 0.55);
-  dummy.updateMatrix();
-  trimPieces.push({ geo: crest, matrix: dummy.matrix.clone(), color: '#ffffff' });
-  shoulder.dispose();
-  crest.dispose();
+  const charGeos = getPs1CharGeos();
 
   // Sleek Hover-Shuttle / Data-Skiff Hull
   const mainHull = new THREE.BoxGeometry(1.15, 0.42, 3.2);
@@ -143,8 +107,8 @@ function getCrowdGeos() {
   strip.dispose();
 
   cachedGeos = {
-    citizenBody: mergePieces(bodyPieces),
-    citizenTrim: mergePieces(trimPieces),
+    citizenBody: charGeos.crowdWalker,
+    citizenTrim: charGeos.crowdTrim,
     shuttleHull: mergePieces(hullPieces),
     shuttleGlow: mergePieces(glowPieces),
   };
@@ -183,11 +147,32 @@ export function CityCrowds({
 }) {
   const geos = useMemo(getCrowdGeos, []);
   const bodyMat = useMemo(
-    () => patchCurvedMaterial(new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, flatShading: true })),
+    () =>
+      patchCurvedMaterial(
+        new THREE.MeshLambertMaterial({
+          color: '#dce6ff',
+          map: getPs1Texture('ps1_outfit_scratch'),
+          vertexColors: true,
+          flatShading: true,
+          emissive: '#14172b',
+          emissiveIntensity: 0.28,
+        }),
+        true,
+      ),
     [],
   );
   const trimMat = useMemo(
-    () => makeCurvedBasicMaterial({ color: '#ffffff', vertexColors: true }),
+    () =>
+      patchCurvedMaterial(
+        new THREE.MeshLambertMaterial({
+          color: '#ffffff',
+          map: getPs1Texture('ps1_outfit_media'),
+          vertexColors: true,
+          flatShading: true,
+          side: THREE.DoubleSide,
+        }),
+        true,
+      ),
     [],
   );
 

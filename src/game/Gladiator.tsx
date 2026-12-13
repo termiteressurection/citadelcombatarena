@@ -3,9 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Atk, FinisherChoreo, HitReaction, LimbKey, StanceHeight, State } from './arena/combat';
 import { moveOf, type ArmorKey, type MoveMotion, type StyleId } from './arena/styles';
+import type { AuraId } from './rpg/cosmetics';
 import { gearFromStyle, type GearVisuals } from './rpg/items';
+import type { RaceId } from './world/races';
 import { makeCurvedBasicMaterial } from './art/curvature';
-import { getPs1Texture, makePs1Material } from './art/ps1Textures';
+import { getPs1CharGeos } from './art/ps1Character';
+import { getPs1Texture, makePs1Material, type Ps1TexKind } from './art/ps1Textures';
 
 export type LimbPose = Record<LimbKey, { ratio: number; severed: boolean }>;
 
@@ -81,19 +84,38 @@ const smooth = (cur: number, target: number, rate: number, dt: number) =>
 
 const CIVILIAN_VISUALS: GearVisuals = { weapon: 'gladius', offhand: 'none', helm: 'none', body: 'tunic', cape: 'scarf' };
 
-/** Articulated low-poly PS1 triangle & polygon TRON deleted-file fighter driven by modular hard-light gear. */
+/** Articulated 1998 PlayStation 1 sculpted low-poly TRON deleted-file fighter & citizen. */
 export const Gladiator = forwardRef<GladiatorHandle, {
   color: string;
   accent?: string;
+  visorColor?: string;
+  auraId?: AuraId;
+  trailColor?: string;
+  upgradeGlow?: number;
+  race?: RaceId;
   scale?: number;
   style?: StyleId;
   gear?: GearVisuals;
   civilian?: boolean;
   sheathed?: boolean;
 }>(
-  function Gladiator({ color, accent = '#ffc95c', scale = 1, style = 'murmillo', gear, civilian = false, sheathed = false }, ref) {
+  function Gladiator({
+    color,
+    accent = '#ffc95c',
+    visorColor,
+    auraId = 'none',
+    trailColor,
+    upgradeGlow = 0,
+    race,
+    scale = 1,
+    style = 'murmillo',
+    gear,
+    civilian = false,
+    sheathed = false,
+  }, ref) {
     const armed = !civilian && !sheathed;
     const v = civilian ? CIVILIAN_VISUALS : (gear ?? gearFromStyle(style).visuals);
+    const charGeos = useMemo(getPs1CharGeos, []);
     const group = useRef<THREE.Group>(null!);
     const root = useRef<THREE.Group>(null!);
     const upper = useRef<THREE.Group>(null!);
@@ -110,6 +132,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
     const weaponGroupR = useRef<THREE.Group>(null!);
     const snareMesh = useRef<THREE.Mesh>(null!);
     const glintMesh = useRef<THREE.Mesh>(null!);
+    const auraGroup = useRef<THREE.Group>(null!);
     const coreRuneR = useRef<THREE.Mesh>(null!);
     const cape0 = useRef<THREE.Group>(null!), cape1 = useRef<THREE.Group>(null!), cape2 = useRef<THREE.Group>(null!);
     const dustRefs = [useRef<THREE.Mesh>(null!), useRef<THREE.Mesh>(null!), useRef<THREE.Mesh>(null!), useRef<THREE.Mesh>(null!)];
@@ -131,9 +154,11 @@ export const Gladiator = forwardRef<GladiatorHandle, {
     });
 
     const colors = useMemo(() => ({
-      base: new THREE.Color(color).lerp(new THREE.Color('#282442'), 0.58),
-      gear: new THREE.Color(color),
+      faceBase: new THREE.Color(color).lerp(new THREE.Color('#eef4ff'), 0.78),
+      base: new THREE.Color(color).lerp(new THREE.Color('#cfd8f8'), 0.56),
+      gear: new THREE.Color(trailColor ?? color),
       trim: new THREE.Color(accent),
+      eye: new THREE.Color(visorColor ?? color),
       metal: new THREE.Color('#8e9ab8'),
       amber: new THREE.Color('#ffae33'),
       crimson: new THREE.Color('#ff2e4c'),
@@ -142,37 +167,54 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       proto: new THREE.Color('#4dffa0'),
       white: new THREE.Color('#ffffff'),
       black: new THREE.Color('#000000'),
-    }), [color, accent]);
+    }), [color, accent, visorColor, trailColor]);
 
     const mats = useMemo(() => {
-      const tunicTex = getPs1Texture('tunic');
+      const faceTex = getPs1Texture('ps1_face');
+      const outfitKind: Ps1TexKind =
+        race === 'executables' ? 'ps1_outfit_exec'
+        : race === 'archives' ? 'ps1_outfit_arch'
+        : race === 'media' ? 'ps1_outfit_media'
+        : race === 'scratch' ? 'ps1_outfit_scratch'
+        : 'ps1_outfit_media';
+      const outfitTex = getPs1Texture(outfitKind);
       const bronzeTex = getPs1Texture('bronze');
       const woodTex = getPs1Texture('wood');
       const bannerTex = getPs1Texture('banner');
+      const auraCol =
+        auraId === 'ember_spark' ? '#ff8a3d'
+        : auraId === 'vault_halo' ? '#ffc95c'
+        : auraId === 'prism_rings' ? '#ff4fd8'
+        : auraId === 'glitch_orbit' ? '#4dffa0'
+        : auraId === 'sovereign_crown' ? '#ffd866'
+        : accent;
       return {
-        head: makePs1Material({ color: colors.base, map: tunicTex, emissive: '#141226', emissiveIntensity: 0.25 }),
-        torso: makePs1Material({ color: colors.base, map: tunicTex, emissive: '#141226', emissiveIntensity: 0.25 }),
-        armL: makePs1Material({ color: colors.base, map: tunicTex, emissive: '#141226', emissiveIntensity: 0.25 }),
-        armR: makePs1Material({ color: colors.base, map: tunicTex, emissive: '#141226', emissiveIntensity: 0.25 }),
-        legL: makePs1Material({ color: colors.base, map: tunicTex, emissive: '#141226', emissiveIntensity: 0.25 }),
-        legR: makePs1Material({ color: colors.base, map: tunicTex, emissive: '#141226', emissiveIntensity: 0.25 }),
-        leather: makePs1Material({ color: '#2b2442', map: woodTex }),
-        bronze: makePs1Material({ color: '#ffd06b', map: bronzeTex, emissive: '#7a5218', emissiveIntensity: 0.22 }),
-        iron: makePs1Material({ color: colors.metal, map: bronzeTex, emissive: '#1d2238', emissiveIntensity: 0.2 }),
-        wood: makePs1Material({ color: '#383254', map: woodTex }),
-        blade: makePs1Material({ color: '#e8fbff', map: bronzeTex, emissive: colors.gear, emissiveIntensity: 0.55 }),
-        gearPaint: makePs1Material({ color: colors.gear, map: bronzeTex, emissive: colors.gear, emissiveIntensity: 0.28 }),
-        trim: makePs1Material({ color: colors.trim, map: bronzeTex, emissive: colors.trim, emissiveIntensity: 0.3 }),
-        cape: makePs1Material({ color: '#ffffff', map: bannerTex, side: THREE.DoubleSide, emissive: colors.gear, emissiveIntensity: 0.15 }),
-        eye: makeCurvedBasicMaterial({ color: colors.gear }),
+        head: makePs1Material({ color: colors.faceBase, map: faceTex, emissive: '#1d1c33', emissiveIntensity: 0.34, ps1Snap: true }),
+        torso: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#14152a', emissiveIntensity: 0.3, ps1Snap: true }),
+        armL: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#14152a', emissiveIntensity: 0.28, ps1Snap: true }),
+        armR: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#14152a', emissiveIntensity: 0.28, ps1Snap: true }),
+        legL: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#121324', emissiveIntensity: 0.24, ps1Snap: true }),
+        legR: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#121324', emissiveIntensity: 0.24, ps1Snap: true }),
+        outfit: makePs1Material({ color: colors.base, map: outfitTex, side: THREE.DoubleSide, emissive: '#14152a', emissiveIntensity: 0.28, ps1Snap: true }),
+        leather: makePs1Material({ color: '#2b2442', map: woodTex, ps1Snap: true }),
+        bronze: makePs1Material({ color: '#ffd06b', map: bronzeTex, emissive: '#7a5218', emissiveIntensity: 0.22 + upgradeGlow * 0.2, ps1Snap: true }),
+        iron: makePs1Material({ color: colors.metal, map: bronzeTex, emissive: '#1d2238', emissiveIntensity: 0.2 + upgradeGlow * 0.15, ps1Snap: true }),
+        wood: makePs1Material({ color: '#383254', map: woodTex, ps1Snap: true }),
+        blade: makePs1Material({ color: '#e8fbff', map: bronzeTex, emissive: colors.gear, emissiveIntensity: 0.55 + upgradeGlow * 0.7, ps1Snap: true }),
+        gearPaint: makePs1Material({ color: colors.gear, map: bronzeTex, emissive: colors.gear, emissiveIntensity: 0.28 + upgradeGlow * 0.4, ps1Snap: true }),
+        trim: makePs1Material({ color: colors.trim, map: bronzeTex, emissive: colors.trim, emissiveIntensity: 0.3 + upgradeGlow * 0.3, side: THREE.DoubleSide, ps1Snap: true }),
+        cape: makePs1Material({ color: '#ffffff', map: bannerTex, side: THREE.DoubleSide, emissive: colors.trim, emissiveIntensity: 0.2, ps1Snap: true }),
+        eye: makeCurvedBasicMaterial({ color: colors.eye }),
+        aura: makeCurvedBasicMaterial({ color: auraCol, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
+        auraWire: makeCurvedBasicMaterial({ color: '#3ff0ff', wireframe: true, transparent: true, opacity: 0.8 }),
         net: makeCurvedBasicMaterial({ color: '#3ff0ff', wireframe: true, transparent: true, opacity: 0.72 }),
         glint: makeCurvedBasicMaterial({ color: '#fff5c0' }),
         coreRune: makeCurvedBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.92 }),
         dust: makeCurvedBasicMaterial({ color: '#8ae8ff', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
         shadow: makeCurvedBasicMaterial({ color: '#04020a', transparent: true, opacity: 0.62 }),
-        ring: makeCurvedBasicMaterial({ color: colors.gear, transparent: true, opacity: 0.68 }),
+        ring: makeCurvedBasicMaterial({ color: colors.trim, transparent: true, opacity: 0.68 }),
       };
-    }, [colors]);
+    }, [colors, auraId, accent, upgradeGlow, race]);
 
     useImperativeHandle(ref, () => ({ group: group.current, pose: pose.current, setMoving: (s) => { speed.current = s; } }), []);
 
@@ -772,7 +814,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       // Per-limb colors & emissive damage hints + cyber-limb prosthetics + Version 0.1 wireframe boss override
       const pulse = 0.5 + 0.5 * Math.sin(clock.elapsedTime * 22);
       const isWire = Boolean(p.wireframeBoss);
-      const tint = (mat: THREE.MeshLambertMaterial, ratio: number, cyber?: boolean) => {
+      const tint = (mat: THREE.MeshLambertMaterial, ratio: number, cyber?: boolean, restColor = colors.base) => {
         mat.wireframe = isWire;
         if (isWire) {
           mat.color.copy(colors.proto);
@@ -785,9 +827,9 @@ export const Gladiator = forwardRef<GladiatorHandle, {
           mat.emissive.copy(colors.cyber);
           mat.emissiveIntensity = 0.48;
         } else if (ratio > 0.65) {
-          mat.color.copy(colors.base);
+          mat.color.copy(restColor);
           mat.emissive.copy(colors.black);
-          mat.emissiveIntensity = 0;
+          mat.emissiveIntensity = 0.24;
         } else if (ratio > 0.30) {
           mat.color.copy(colors.amber);
           mat.emissive.copy(colors.amber);
@@ -807,7 +849,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
           mat.emissiveIntensity = Math.max(mat.emissiveIntensity, p.hurt > 0.35 ? 0.92 : p.hurt * 0.85);
         }
       };
-      tint(mats.head, limbs?.head.ratio ?? 1, p.cyberLimbs?.head);
+      tint(mats.head, limbs?.head.ratio ?? 1, p.cyberLimbs?.head, colors.faceBase);
       tint(mats.torso, limbs?.torso.ratio ?? 1, p.cyberLimbs?.torso);
       tint(mats.armL, limbs?.armL.ratio ?? 1, p.cyberLimbs?.armL);
       tint(mats.armR, limbs?.armR.ratio ?? 1, p.cyberLimbs?.armR);
@@ -821,7 +863,13 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       const rip = p.riposte ?? 0;
       mats.blade.color.copy(colors.white).lerp(colors.warn, p.telegraph).lerp(gold, rip * 0.85);
       mats.blade.emissive.copy(p.telegraph > 0.1 ? colors.warn : rip > 0.1 ? gold : colors.gear);
-      mats.blade.emissiveIntensity = Math.max(0.28 + p.telegraph * 0.8, rip * 1.15);
+      mats.blade.emissiveIntensity = Math.max(0.28 + upgradeGlow * 0.75 + p.telegraph * 0.8, rip * 1.15);
+
+      if (auraGroup.current && auraId !== 'none') {
+        const t = clock.elapsedTime;
+        auraGroup.current.rotation.y = t * (auraId === 'glitch_orbit' ? 2.4 : 1.15);
+        auraGroup.current.position.y = auraId === 'sovereign_crown' ? 0.92 + Math.sin(t * 2.8) * 0.05 : Math.sin(t * 2.2) * 0.04;
+      }
 
       mats.gearPaint.color.copy(colors.gear).lerp(colors.warn, p.telegraph).lerp(gold, parryStance * 0.7).lerp(colors.white, p.hurt);
       mats.gearPaint.emissive.copy(parryStance > 0.1 ? gold : colors.gear).lerp(colors.warn, p.telegraph);
@@ -844,64 +892,48 @@ export const Gladiator = forwardRef<GladiatorHandle, {
           </mesh>
         ))}
 
-        <group ref={root} position={[0, 0.92, 0]}>
-          {/* Pelvis + bronze waist belt */}
-          <mesh position={[0, -0.02, 0]} scale={[1, 1, 0.72]} material={mats.leather}>
-            <cylinderGeometry args={[0.16, 0.14, 0.16, 6]} />
-          </mesh>
-          <mesh position={[0, 0.03, 0]} scale={[1, 1, 0.74]} material={mats.bronze}>
-            <cylinderGeometry args={[0.175, 0.175, 0.07, 6]} />
+        <group ref={root} position={[0, 0.92, 0]} scale={[race === 'executables' ? 1.07 : race === 'media' ? 0.94 : 1, race === 'media' ? 1.03 : 1, 1]}>
+          {/* Sculpted PS1 pelvis + metallic waist clasp */}
+          <mesh geometry={charGeos.pelvis} position={[0, -0.02, 0]} material={mats.leather} />
+          <mesh position={[0, 0.03, 0]} scale={[1.03, 1, 0.72]} material={mats.bronze}>
+            <cylinderGeometry args={[0.168, 0.172, 0.055, 8]} />
           </mesh>
 
-          {/* Left leg (+X): faceted thigh, articulated bronze knee cap, shin greave, ankle-pivoted boot */}
-          <group ref={hipL} position={[0.11, 0, 0]}>
-            <mesh position={[0, -0.21, 0]} material={mats.legL}>
-              <cylinderGeometry args={[0.09, 0.068, 0.42, 5]} />
-            </mesh>
+          {/* Left leg (+X): Sculpted tapered thigh -> calf + cuffed PS1 boot & toe */}
+          <group ref={hipL} position={[0.105, 0, 0]}>
+            <mesh geometry={charGeos.thigh} material={mats.legL} />
             <group ref={kneeL} position={[0, -0.44, 0]}>
-              <mesh position={[0, 0.01, 0.02]} material={mats.bronze}>
-                <boxGeometry args={[0.096, 0.09, 0.096]} />
-              </mesh>
-              <mesh position={[0, -0.20, 0]} material={mats.legL}>
-                <cylinderGeometry args={[0.072, 0.052, 0.40, 5]} />
-              </mesh>
-              <mesh position={[0, -0.18, 0.038]} material={mats.bronze}>
-                <boxGeometry args={[0.088, 0.25, 0.05]} />
-              </mesh>
-              <mesh position={[0.05, -0.17, 0.01]} rotation={[0, 0, -0.15]} material={mats.gearPaint}>
-                <boxGeometry args={[0.025, 0.22, 0.08]} />
-              </mesh>
-              <group ref={footL} position={[0, -0.40, 0]}>
-                <mesh position={[0, -0.02, 0.035]} material={mats.leather}>
-                  <boxGeometry args={[0.10, 0.09, 0.17]} />
-                </mesh>
-              </group>
+              <mesh geometry={charGeos.shinBoot} material={mats.legL} />
+              {!civilian && (
+                <>
+                  <mesh position={[0, 0.01, 0.05]} material={mats.bronze}>
+                    <boxGeometry args={[0.088, 0.075, 0.04]} />
+                  </mesh>
+                  <mesh position={[0, -0.17, 0.052]} material={mats.gearPaint}>
+                    <boxGeometry args={[0.052, 0.22, 0.028]} />
+                  </mesh>
+                </>
+              )}
+              <group ref={footL} position={[0, -0.42, 0]} />
             </group>
           </group>
 
-          {/* Right leg (-X): faceted thigh, articulated bronze knee cap, shin greave, ankle-pivoted boot */}
-          <group ref={hipR} position={[-0.11, 0, 0]}>
-            <mesh position={[0, -0.21, 0]} material={mats.legR}>
-              <cylinderGeometry args={[0.09, 0.068, 0.42, 5]} />
-            </mesh>
+          {/* Right leg (-X): Sculpted tapered thigh -> calf + cuffed PS1 boot & toe */}
+          <group ref={hipR} position={[-0.105, 0, 0]}>
+            <mesh geometry={charGeos.thigh} material={mats.legR} />
             <group ref={kneeR} position={[0, -0.44, 0]}>
-              <mesh position={[0, 0.01, 0.02]} material={mats.bronze}>
-                <boxGeometry args={[0.096, 0.09, 0.096]} />
-              </mesh>
-              <mesh position={[0, -0.20, 0]} material={mats.legR}>
-                <cylinderGeometry args={[0.072, 0.052, 0.40, 5]} />
-              </mesh>
-              <mesh position={[0, -0.18, 0.038]} material={mats.bronze}>
-                <boxGeometry args={[0.088, 0.25, 0.05]} />
-              </mesh>
-              <mesh position={[-0.05, -0.17, 0.01]} rotation={[0, 0, 0.15]} material={mats.gearPaint}>
-                <boxGeometry args={[0.025, 0.22, 0.08]} />
-              </mesh>
-              <group ref={footR} position={[0, -0.40, 0]}>
-                <mesh position={[0, -0.02, 0.035]} material={mats.leather}>
-                  <boxGeometry args={[0.10, 0.09, 0.17]} />
-                </mesh>
-              </group>
+              <mesh geometry={charGeos.shinBoot} material={mats.legR} />
+              {!civilian && (
+                <>
+                  <mesh position={[0, 0.01, 0.05]} material={mats.bronze}>
+                    <boxGeometry args={[0.088, 0.075, 0.04]} />
+                  </mesh>
+                  <mesh position={[0, -0.17, 0.052]} material={mats.gearPaint}>
+                    <boxGeometry args={[0.052, 0.22, 0.028]} />
+                  </mesh>
+                </>
+              )}
+              <group ref={footR} position={[0, -0.42, 0]} />
             </group>
           </group>
 
@@ -910,50 +942,49 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             <cylinderGeometry args={[0.52, 0.62, 1.85, 8, 3, true]} />
           </mesh>
 
-          {/* Upper torso + faceted armor & weapons */}
+          {/* Upper torso + sculpted PS1 anatomy + armor & racial silhouettes */}
           <group ref={upper} position={[0, 0.05, 0]}>
-            {/* Pleated gladiatorial kilt */}
-            <mesh position={[0, 0.02, 0]} scale={[1, 1, 0.72]} material={mats.leather}>
-              <cylinderGeometry args={[0.17, 0.23, 0.24, 6]} />
-            </mesh>
-            {/* Tapered 6-sided chest + sculpted angular PS1 sternum & collar gorget */}
-            <mesh position={[0, 0.34, 0]} scale={[1.05, 1, 0.66]} material={mats.torso}>
-              <cylinderGeometry args={[0.23, 0.15, 0.48, 6]} />
-            </mesh>
-            <mesh position={[0, 0.36, 0.11]} rotation={[0.08, Math.PI / 4, 0]} material={mats.gearPaint}>
-              <cylinderGeometry args={[0.14, 0.08, 0.36, 4]} />
-            </mesh>
-            <mesh position={[0, 0.56, 0.01]} scale={[1.1, 1, 0.78]} material={mats.bronze}>
-              <cylinderGeometry args={[0.17, 0.21, 0.08, 6]} />
-            </mesh>
-            {/* Diagonal bronze harness strap */}
-            <mesh position={[0, 0.34, 0.01]} rotation={[0, 0, 0.56]} material={mats.bronze}>
-              <boxGeometry args={[0.055, 0.52, 0.24]} />
-            </mesh>
+            {/* Flared open-hem PS1 tunic / coat-skirt */}
+            <mesh geometry={charGeos.coatSkirt} position={[0, 0.02, 0]} scale={[1, civilian ? 1.12 : 0.84, 1]} material={mats.outfit} />
+            {/* V-tapered sculpted torso */}
+            <mesh geometry={charGeos.torso} position={[0, 0.02, 0]} material={mats.torso} />
+            {race === 'executables' && (
+              <mesh geometry={charGeos.shoulderMantle} material={mats.gearPaint} />
+            )}
+            {race === 'archives' && (
+              <mesh geometry={charGeos.highCollar} position={[0, 0.54, 0]} material={mats.trim} />
+            )}
+            {!civilian && (
+              <>
+                <mesh position={[0, 0.36, 0.12]} rotation={[0.08, Math.PI / 4, 0]} material={mats.gearPaint}>
+                  <cylinderGeometry args={[0.12, 0.075, 0.34, 4]} />
+                </mesh>
+                <mesh position={[0, 0.56, 0.01]} scale={[1.08, 1, 0.74]} material={mats.bronze}>
+                  <cylinderGeometry args={[0.15, 0.19, 0.065, 6]} />
+                </mesh>
+                <mesh position={[0, 0.34, 0.01]} rotation={[0, 0, 0.56]} material={mats.bronze}>
+                  <boxGeometry args={[0.048, 0.50, 0.22]} />
+                </mesh>
+              </>
+            )}
 
-            {/* Layer 2: Low-Poly Angular Head + Pixel Eyes + Breakable Style Helm */}
-            <group ref={head} position={[0, 0.60, 0]}>
-              <mesh position={[0, 0.05, 0]} material={mats.head}>
-                <cylinderGeometry args={[0.06, 0.072, 0.11, 5]} />
-              </mesh>
-              <mesh position={[0, 0.20, 0]} material={mats.head}>
-                <cylinderGeometry args={[0.11, 0.085, 0.21, 6]} />
-              </mesh>
-              {/* Chin wedge */}
-              <mesh position={[0, 0.095, 0.025]} rotation={[Math.PI, Math.PI / 4, 0]} material={mats.head}>
-                <coneGeometry args={[0.075, 0.1, 4]} />
-              </mesh>
-              {/* Brow band & glowing eye slits */}
-              <mesh position={[0, 0.235, 0.075]} material={mats.leather}>
-                <boxGeometry args={[0.16, 0.036, 0.06]} />
-              </mesh>
-              <mesh position={[0.036, 0.205, 0.095]} material={mats.eye}><boxGeometry args={[0.038, 0.024, 0.02]} /></mesh>
-              <mesh position={[-0.036, 0.205, 0.095]} material={mats.eye}><boxGeometry args={[0.038, 0.024, 0.02]} /></mesh>
+            {/* Layer 2: Sculpted 1998 PS1 Head + Painted Face Texture + Racial Headgear/Helms */}
+            <group ref={head} position={[0, 0.59, 0]}>
+              <mesh geometry={charGeos.head} material={mats.head} />
+              {/* Recessed razor-thin cyber-optic eye highlights flush under brow */}
+              <mesh position={[0.033, 0.172, 0.104]} material={mats.eye}><boxGeometry args={[0.024, 0.011, 0.01]} /></mesh>
+              <mesh position={[-0.033, 0.172, 0.104]} material={mats.eye}><boxGeometry args={[0.024, 0.011, 0.01]} /></mesh>
 
-              {/* Headband when unhelmeted */}
-              {v.helm === 'none' && (
-                <mesh position={[0, 0.25, 0]} material={mats.trim}>
-                  <cylinderGeometry args={[0.116, 0.116, 0.045, 6]} />
+              {/* Racial silhouette headgear when unhelmeted */}
+              {v.helm === 'none' && race === 'scratch' && (
+                <mesh geometry={charGeos.hood} material={mats.outfit} />
+              )}
+              {v.helm === 'none' && race === 'media' && (
+                <mesh geometry={charGeos.hairSpikes} material={mats.gearPaint} />
+              )}
+              {v.helm === 'none' && race !== 'scratch' && (
+                <mesh position={[0, 0.235, 0.005]} scale={[1.05, 1, 1.06]} material={mats.trim}>
+                  <cylinderGeometry args={[0.106, 0.108, 0.032, 8]} />
                 </mesh>
               )}
 
@@ -1032,40 +1063,34 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               )}
             </group>
 
-            {/* Layer 4: Flowing Textured Capes */}
+            {/* Layer 4: Tapered PS1 Cloth Capes */}
             {v.cape === 'scarf' && (
-              <group ref={cape0} position={[0, 0.54, -0.12]}>
-                <mesh position={[0, -0.20, 0]} material={mats.cape}><boxGeometry args={[0.32, 0.38, 0.02]} /></mesh>
+              <group ref={cape0} position={[0, 0.56, -0.10]}>
+                <mesh geometry={charGeos.capeSeg} scale={[0.72, 0.95, 1]} material={mats.cape} />
               </group>
             )}
             {(v.cape === 'cloak' || v.cape === 'mantle') && (
-              <group ref={cape0} position={[0, 0.54, -0.11]}>
-                <mesh position={[0, -0.18, 0]} material={v.cape === 'mantle' ? mats.bronze : mats.cape}>
-                  <boxGeometry args={[v.cape === 'mantle' ? 0.5 : 0.42, 0.36, 0.02]} />
-                </mesh>
-                <group ref={cape1} position={[0, -0.36, 0]}>
-                  <mesh position={[0, -0.18, 0]} material={mats.cape}>
-                    <boxGeometry args={[v.cape === 'mantle' ? 0.58 : 0.48, 0.36, 0.02]} />
-                  </mesh>
-                  <group ref={cape2} position={[0, -0.36, 0]}>
-                    <mesh position={[0, -0.18, 0]} material={v.cape === 'mantle' ? mats.trim : mats.cape}>
-                      <boxGeometry args={[v.cape === 'mantle' ? 0.64 : 0.54, 0.36, 0.02]} />
-                    </mesh>
+              <group ref={cape0} position={[0, 0.56, -0.10]}>
+                <mesh geometry={charGeos.capeSeg} scale={[v.cape === 'mantle' ? 1.15 : 0.95, 1, 1]} material={v.cape === 'mantle' ? mats.bronze : mats.cape} />
+                <group ref={cape1} position={[0, -0.36, -0.02]}>
+                  <mesh geometry={charGeos.capeSeg} scale={[v.cape === 'mantle' ? 1.3 : 1.08, 1, 1]} material={mats.cape} />
+                  <group ref={cape2} position={[0, -0.36, -0.02]}>
+                    <mesh geometry={charGeos.capeSeg} scale={[v.cape === 'mantle' ? 1.45 : 1.2, 0.95, 1]} material={v.cape === 'mantle' ? mats.trim : mats.cape} />
                   </group>
                 </group>
               </group>
             )}
 
-            {/* Left arm (+X) + Shield / Off-hand weapon */}
-            <group ref={shL} position={[0.23, 0.54, 0]} rotation={[0, 0, 0.18]}>
-              <mesh material={mats.armL}><cylinderGeometry args={[0.082, 0.074, 0.1, 5]} /></mesh>
-              <mesh position={[0, -0.17, 0]} material={mats.armL}><cylinderGeometry args={[0.072, 0.058, 0.34, 5]} /></mesh>
+            {/* Left arm (+X): Sculpted PS1 upper arm + bracer forearm & mitre fist */}
+            <group ref={shL} position={[0.225, 0.52, 0]} rotation={[0, 0, 0.18]}>
+              <mesh geometry={charGeos.upperArm} material={mats.armL} />
               <group ref={elL} position={[0, -0.34, 0]}>
-                <mesh position={[0, -0.15, 0]} material={mats.armL}><cylinderGeometry args={[0.062, 0.048, 0.30, 5]} /></mesh>
-                <mesh position={[0, -0.22, 0]} material={mats.bronze}><cylinderGeometry args={[0.068, 0.058, 0.14, 5]} /></mesh>
-                <mesh position={[-0.052, -0.20, 0]} material={mats.gearPaint}><boxGeometry args={[0.025, 0.16, 0.07]} /></mesh>
-                <mesh position={[0.052, -0.20, 0]} material={mats.gearPaint}><boxGeometry args={[0.025, 0.16, 0.07]} /></mesh>
-                <mesh position={[0, -0.32, 0]} material={mats.leather}><boxGeometry args={[0.08, 0.09, 0.09]} /></mesh>
+                <mesh geometry={charGeos.forearmHand} material={mats.armL} />
+                {!civilian && (
+                  <mesh position={[0, -0.18, 0.015]} material={mats.gearPaint}>
+                    <cylinderGeometry args={[0.068, 0.056, 0.14, 6]} />
+                  </mesh>
+                )}
                 {armed && v.offhand === 'scutum' && (
                   <group position={[0.08, -0.22, 0.14]}>
                     <group ref={shieldTrim}>
@@ -1097,16 +1122,16 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               </group>
             </group>
 
-            {/* Right arm (-X) + Main Polygon Weapon + Telegraph Glint */}
-            <group ref={shR} position={[-0.23, 0.54, 0]} rotation={[0, 0, -0.18]}>
-              <mesh material={mats.armR}><cylinderGeometry args={[0.082, 0.074, 0.1, 5]} /></mesh>
-              <mesh position={[0, -0.17, 0]} material={mats.armR}><cylinderGeometry args={[0.072, 0.058, 0.34, 5]} /></mesh>
+            {/* Right arm (-X): Sculpted PS1 upper arm + bracer forearm & mitre fist */}
+            <group ref={shR} position={[-0.225, 0.52, 0]} rotation={[0, 0, -0.18]}>
+              <mesh geometry={charGeos.upperArm} material={mats.armR} />
               <group ref={elR} position={[0, -0.34, 0]}>
-                <mesh position={[0, -0.15, 0]} material={mats.armR}><cylinderGeometry args={[0.062, 0.048, 0.30, 5]} /></mesh>
-                <mesh position={[0, -0.22, 0]} material={mats.bronze}><cylinderGeometry args={[0.068, 0.058, 0.14, 5]} /></mesh>
-                <mesh position={[-0.052, -0.20, 0]} material={mats.gearPaint}><boxGeometry args={[0.025, 0.16, 0.07]} /></mesh>
-                <mesh position={[0.052, -0.20, 0]} material={mats.gearPaint}><boxGeometry args={[0.025, 0.16, 0.07]} /></mesh>
-                <mesh position={[0, -0.32, 0]} material={mats.leather}><boxGeometry args={[0.08, 0.09, 0.09]} /></mesh>
+                <mesh geometry={charGeos.forearmHand} material={mats.armR} />
+                {!civilian && (
+                  <mesh position={[0, -0.18, 0.015]} material={mats.gearPaint}>
+                    <cylinderGeometry args={[0.068, 0.056, 0.14, 6]} />
+                  </mesh>
+                )}
                 <group ref={weaponGroupR}>
                   {armed && v.weapon === 'gladius' && (
                     <group position={[0, -0.32, 0]} rotation={[-0.4, 0, 0]}>
@@ -1161,6 +1186,57 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             </group>
           </group>
         </group>
+
+        {!civilian && auraId !== 'none' && (
+          <group ref={auraGroup}>
+            {auraId === 'ember_spark' && [0, 1, 2].map((i) => {
+              const a = (i / 3) * Math.PI * 2;
+              return (
+                <mesh key={i} position={[Math.cos(a) * 0.56, 1.38 + (i % 2) * 0.16, Math.sin(a) * 0.56]} material={mats.aura}>
+                  <octahedronGeometry args={[0.075, 0]} />
+                </mesh>
+              );
+            })}
+            {auraId === 'vault_halo' && (
+              <mesh position={[0, 1.48, -0.18]} material={mats.aura}>
+                <torusGeometry args={[0.42, 0.035, 6, 16]} />
+              </mesh>
+            )}
+            {auraId === 'prism_rings' && (
+              <>
+                <mesh position={[0, 1.15, 0]} rotation={[0.55, 0, 0.45]} material={mats.aura}>
+                  <torusGeometry args={[0.62, 0.025, 5, 18]} />
+                </mesh>
+                <mesh position={[0, 1.15, 0]} rotation={[-0.55, 0, -0.45]} material={mats.auraWire}>
+                  <torusGeometry args={[0.66, 0.02, 5, 18]} />
+                </mesh>
+              </>
+            )}
+            {auraId === 'glitch_orbit' && [0, 1, 2, 3].map((i) => {
+              const a = (i / 4) * Math.PI * 2;
+              return (
+                <mesh key={i} position={[Math.cos(a) * 0.58, 1.05 + ((i % 2) * 0.25), Math.sin(a) * 0.58]} material={mats.auraWire}>
+                  <boxGeometry args={[0.1, 0.1, 0.1]} />
+                </mesh>
+              );
+            })}
+            {auraId === 'sovereign_crown' && (
+              <group position={[0, 1.1, 0]}>
+                <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.aura}>
+                  <torusGeometry args={[0.26, 0.032, 6, 8]} />
+                </mesh>
+                {[0, 1, 2, 3].map((i) => {
+                  const a = (i / 4) * Math.PI * 2;
+                  return (
+                    <mesh key={i} position={[Math.cos(a) * 0.24, 0.08, Math.sin(a) * 0.24]} material={mats.aura}>
+                      <coneGeometry args={[0.045, 0.12, 4]} />
+                    </mesh>
+                  );
+                })}
+              </group>
+            )}
+          </group>
+        )}
 
         {!civilian && (
           <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.ring}>

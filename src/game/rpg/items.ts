@@ -199,6 +199,22 @@ export interface ResolvedGear {
   visuals: GearVisuals;
   coreId: EchoCoreId;
   coreColor: string | null;
+  weaponTier: number;
+  avgUpgradeTier: number;
+}
+
+export const MAX_GEAR_TIER = 5;
+
+export function gearTierOf(gearLevels: Record<string, number> | undefined, itemId: string): number {
+  const raw = gearLevels?.[itemId] ?? 1;
+  return Math.max(1, Math.min(MAX_GEAR_TIER, Math.floor(raw)));
+}
+
+export function gearUpgradeCost(baseCost: number, currentTier: number): { cycles: number; shards: number } {
+  const tier = Math.max(1, currentTier);
+  const cycles = Math.round((55 + Math.min(260, baseCost) * 0.45) * tier);
+  const shards = tier + 1;
+  return { cycles, shards };
 }
 
 export const WEAPONS: WeaponDef[] = [
@@ -365,13 +381,20 @@ const TRIDENT_HEAVY_THRUST: MoveSpec = {
   name: 'Oceanic Skewer',
 };
 
-export function resolveLoadout(loadout: Loadout): ResolvedGear {
+export function resolveLoadout(loadout: Loadout, gearLevels?: Record<string, number>): ResolvedGear {
   const w = itemById(WEAPONS, loadout.weaponId);
   const off = w.twoHanded ? OFFHANDS[0] : itemById(OFFHANDS, loadout.offhandId);
   const helm = itemById(HELMS, loadout.helmId);
   const body = itemById(BODIES, loadout.bodyId);
   const cape = itemById(CAPES, loadout.capeId);
   const core = itemById(ECHO_CORES, loadout.coreId ?? 'none');
+
+  const wTier = gearTierOf(gearLevels, w.id);
+  const oTier = gearTierOf(gearLevels, off.id);
+  const hTier = gearTierOf(gearLevels, helm.id);
+  const bTier = gearTierOf(gearLevels, body.id);
+  const cTier = gearTierOf(gearLevels, cape.id);
+  const avgUpgradeTier = Math.round(((wTier + oTier + hTier + bTier + cTier) / 5) * 10) / 10;
 
   const baseStyle = STYLES[FAMILY_TO_STYLE[w.family]];
   const moves: Record<MoveSlot, MoveSpec> = {
@@ -382,33 +405,38 @@ export function resolveLoadout(loadout: Loadout): ResolvedGear {
 
   const dualWield = w.family === 'twinSica';
   const speedMul = Math.max(0.75, w.speedMul * off.speedMul * helm.speedMul * body.speedMul * cape.speedMul);
+  const dmgTierMul = 1 + (wTier - 1) * 0.11;
+  const limbTierMul = 1 + (wTier - 1) * 0.06;
+  const helmArmor = Math.round(helm.hp * (1 + (hTier - 1) * 0.18));
+  const bodyArmor = Math.round(body.hp * (1 + (bTier - 1) * 0.18));
+  const shieldArmor = off.hasShield ? Math.round(off.shieldHp * (1 + (oTier - 1) * 0.18)) : 0;
 
   return {
-    name: w.name,
+    name: wTier > 1 ? `${w.name} Mk.${wTier}` : w.name,
     color: core.id !== 'none' ? core.color : w.color,
-    dmgMul: w.dmgMul * (1 + core.dmgBonus),
+    dmgMul: w.dmgMul * dmgTierMul * (1 + core.dmgBonus),
     windupMul: w.windupMul,
     recoverMul: w.recoverMul,
     reachMul: w.reachMul,
     lungeMul: w.lungeMul,
     knockMul: w.knockMul,
     speedMul,
-    limbMul: w.limbMul * (1 + core.limbBonus),
-    blockStamMul: off.blockStamMul,
-    parryBonus: off.parryBonus,
+    limbMul: w.limbMul * limbTierMul * (1 + core.limbBonus),
+    blockStamMul: off.blockStamMul * Math.max(0.75, 1 - (oTier - 1) * 0.04),
+    parryBonus: off.parryBonus + (off.hasShield ? (oTier - 1) * 0.01 : 0),
     blunt: w.blunt,
     dualWield,
     hasShield: off.hasShield,
     netHeavy: off.netHeavy,
     heavyBreaksBlock: w.heavyBreaksBlock,
     armor: {
-      helm: helm.hp,
-      pauldron: body.hp,
-      shield: off.hasShield ? off.shieldHp : 0,
+      helm: helmArmor,
+      pauldron: bodyArmor,
+      shield: shieldArmor,
     },
     scale: body.scale,
-    bonusHp: body.bonusHp + cape.bonusHp,
-    fameMul: helm.fameMul * cape.fameMul,
+    bonusHp: body.bonusHp + cape.bonusHp + (bTier - 1) * 6,
+    fameMul: helm.fameMul * cape.fameMul + (cTier - 1) * 0.07,
     moves,
     visuals: {
       weapon: w.family,
@@ -419,6 +447,8 @@ export function resolveLoadout(loadout: Loadout): ResolvedGear {
     },
     coreId: core.id,
     coreColor: core.id !== 'none' ? core.color : null,
+    weaponTier: wTier,
+    avgUpgradeTier,
   };
 }
 
@@ -459,5 +489,7 @@ export function gearFromStyle(id?: StyleId): ResolvedGear {
     visuals: { ...STYLE_VISUALS[st.id] },
     coreId: 'none',
     coreColor: null,
+    weaponTier: 1,
+    avgUpgradeTier: 1,
   };
 }

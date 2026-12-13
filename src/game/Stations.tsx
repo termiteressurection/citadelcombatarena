@@ -302,7 +302,7 @@ function QuarantineCell() {
           <boxGeometry args={[0.1, 3.8, 0.1]} />
         </mesh>
       ))}
-      <SpriteText position={[0, 5.2, 0]} fontSize={0.48} color="#ff4f6d" letterSpacing={0.1}>
+      <SpriteText position={[0, 4.9, 0]} fontSize={0.3} hideWithin={3.5} fadeBeyond={18} maxWorldWidth={2.8} color="#ff4f6d" letterSpacing={0.08}>
         QUARANTINE CELL
       </SpriteText>
     </group>
@@ -321,6 +321,13 @@ const BODY: Record<Station['id'], (p: { s: Station }) => JSX.Element> = {
   gate: Gate,
 };
 
+const DISPLAY_LABEL: Partial<Record<Station['id'], string>> = {
+  smith: 'STACK FORGE',
+  armorer: 'VAULT ARMORY',
+  wall: 'PRISM ATELIER',
+  locker: 'LOCKER & SPECS',
+};
+
 export function Stations() {
   const ringMats = useMemo(() => {
     const map = new Map<string, THREE.MeshBasicMaterial>();
@@ -332,14 +339,23 @@ export function Stations() {
     <group>
       {STATIONS.filter((s) => s.id !== 'board').map((s) => {
         const Body = BODY[s.id];
+        const title = DISPLAY_LABEL[s.id] ?? s.label;
         return (
           <group key={s.id} position={[s.pos[0], 0, s.pos[1]]}>
             <Body s={s} />
             <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} material={ringMats.get(s.id)}>
               <ringGeometry args={[3.9, 4.15, 16]} />
             </mesh>
-            <SpriteText position={[0, s.id === 'gate' ? 9.4 : 5.4, 0]} fontSize={0.55} color={s.color} letterSpacing={0.1}>
-              {s.label}
+            <SpriteText
+              position={[0, s.id === 'gate' ? 9.0 : 5.0, 0]}
+              fontSize={s.id === 'gate' ? 0.44 : 0.32}
+              hideWithin={3.2}
+              fadeBeyond={22}
+              maxWorldWidth={3.4}
+              color={s.color}
+              letterSpacing={0.08}
+            >
+              {title}
             </SpriteText>
           </group>
         );
