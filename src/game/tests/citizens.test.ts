@@ -3,8 +3,13 @@ import { CITY_CURVE_RADIUS, curveDrop } from '../art/curvature';
 import { isFree } from '../world/colliders';
 import { BOUNDS, SOLIDS } from '../world/layout';
 import {
-  advanceNpcSchedule, antagonizeNpc, createCityPopulation, greetNpc, triggerStreetEvent,
+  advanceNpcSchedule, antagonizeNpc, createCityPopulation, createRegionNpcs, greetNpc, triggerStreetEvent,
 } from '../world/citizens';
+import {
+  CACHE_CITY_BUILDING_COUNT, CAPITAL_BUILDING_COUNT, SATELLITE_BUILDING_COUNT,
+  permittedCityNpcs, permittedWildAnimals,
+} from '../world/CityArchitecture';
+import { CAPITALS, SATELLITES } from '../world/universe';
 
 describe('city horizon curvature math', () => {
   it('computes continuous d^2 / (2R) sagitta drop at R = 200', () => {
@@ -17,14 +22,23 @@ describe('city horizon curvature math', () => {
 });
 
 describe('deleted-file city NPCs & RDR2 street interactions', () => {
-  it('spawns 50+ unique File-Type NPCs across free city coordinates', () => {
+  it('spawns 24 unique File-Type NPCs across free city coordinates', () => {
     const pop = createCityPopulation();
-    expect(pop.length).toBeGreaterThanOrEqual(50);
+    expect(pop).toHaveLength(24);
     const names = new Set(pop.map((n) => n.filename));
-    expect(names.size).toBe(pop.length);
+    expect(names.size).toBe(24);
     for (const n of pop) {
       expect(isFree(n.x, n.z, 0.55, SOLIDS, BOUNDS)).toBe(true);
     }
+  });
+
+  it('enforces strict 0.15 NPC/building ratio in cities and 0.10 animal/flora ratio in woods', () => {
+    expect(createCityPopulation().length + 8).toBeLessThanOrEqual(permittedCityNpcs(CACHE_CITY_BUILDING_COUNT));
+    expect(createRegionNpcs(CAPITALS[1]).length + 6).toBeLessThanOrEqual(permittedCityNpcs(CAPITAL_BUILDING_COUNT));
+    expect(createRegionNpcs(SATELLITES[0]).length + 2).toBeLessThanOrEqual(permittedCityNpcs(SATELLITE_BUILDING_COUNT));
+    expect(permittedWildAnimals(100, 150)).toBe(25);
+    expect(permittedWildAnimals(10, 0)).toBe(1);
+    expect(permittedWildAnimals(0, 0)).toBe(0);
   });
 
   it('grants Cycles and healing from helpful deleted-file greets', () => {

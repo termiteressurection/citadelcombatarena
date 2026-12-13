@@ -41,6 +41,7 @@ import {
   stepNpcTrafficYield, triggerStreetEvent, type CityNpc,
 } from './world/citizens';
 import { CityCrowds, CitySkyTraffic } from './world/CityCrowds';
+import { CitySearchlights, DenseCityDistrict } from './world/CityArchitecture';
 import { consumeMouseLook, keys, pressed } from './input';
 import { useGame } from './store';
 
@@ -77,6 +78,10 @@ function Colonnade({ playerPos }: { playerPos: PosRef }) {
 function NeonCityFloor() {
   const waterRef = useRef<THREE.Mesh>(null!);
   const waterfallRef = useRef<THREE.Mesh>(null!);
+  const orrery1 = useRef<THREE.Mesh>(null!);
+  const orrery2 = useRef<THREE.Mesh>(null!);
+  const orrery3 = useRef<THREE.Mesh>(null!);
+  const coreCrystal = useRef<THREE.Mesh>(null!);
   const mats = useMemo(() => {
     const waterTex = cloneTex(getPs1Texture('water'), 2, 4);
     const waterMat = makePs1Material({ color: '#ffffff', map: waterTex, emissive: '#22c8e8', emissiveIntensity: 0.65 });
@@ -86,6 +91,8 @@ function NeonCityFloor() {
       cross: makePs1Material({ color: '#7ccaff', map: cloneTex(getPs1Texture('conduit'), 16, 1), emissive: '#123654', emissiveIntensity: 0.48 }),
       cyanStrip: makeCurvedBasicMaterial({ color: '#3ff0ff' }),
       magStrip: makeCurvedBasicMaterial({ color: '#ff4fd8' }),
+      goldHolo: makeCurvedBasicMaterial({ color: '#ffd866' }),
+      coreBeam: makeCurvedBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
       conduit: makePs1Material({ color: '#273054', map: cloneTex(getPs1Texture('conduit'), 4, 1), emissive: '#10293d', emissiveIntensity: 0.35 }),
       gold: makePs1Material({ color: '#ffd480', map: getPs1Texture('bronze'), emissive: '#785212', emissiveIntensity: 0.35 }),
       water: waterMat,
@@ -94,12 +101,29 @@ function NeonCityFloor() {
   }, []);
 
   useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
     if (mats.waterTex) {
-      mats.waterTex.offset.y = -clock.elapsedTime * 0.45;
-      mats.waterTex.offset.x = Math.sin(clock.elapsedTime * 0.6) * 0.04;
+      mats.waterTex.offset.y = -t * 0.45;
+      mats.waterTex.offset.x = Math.sin(t * 0.6) * 0.04;
     }
-    if (waterRef.current) waterRef.current.position.y = 1.44 + Math.sin(clock.elapsedTime * 2.2) * 0.03;
-    if (waterfallRef.current) waterfallRef.current.rotation.y = clock.elapsedTime * 1.1;
+    if (waterRef.current) waterRef.current.position.y = 1.44 + Math.sin(t * 2.2) * 0.03;
+    if (waterfallRef.current) waterfallRef.current.rotation.y = t * 1.1;
+    if (orrery1.current) {
+      orrery1.current.rotation.z = t * 0.55;
+      orrery1.current.rotation.x = Math.sin(t * 0.3) * 0.28 + 0.35;
+    }
+    if (orrery2.current) {
+      orrery2.current.rotation.y = -t * 0.72;
+      orrery2.current.rotation.z = t * 0.35;
+    }
+    if (orrery3.current) {
+      orrery3.current.rotation.x = -t * 0.48;
+      orrery3.current.rotation.y = t * 0.42;
+    }
+    if (coreCrystal.current) {
+      coreCrystal.current.rotation.y = t * 0.9;
+      coreCrystal.current.position.y = 18.2 + Math.sin(t * 1.8) * 0.55;
+    }
   });
 
   return (
@@ -125,7 +149,7 @@ function NeonCityFloor() {
         </mesh>
       ))}
 
-      {/* Memory Core Fountain + Data Waterfall from Overhead Aqueduct */}
+      {/* Memory Core Fountain + Soaring 26m Holographic CPU Orrery */}
       <group position={[BASIN.x, 0, BASIN.z]}>
         <mesh position={[0, 0.16, 0]} material={mats.conduit}><cylinderGeometry args={[3.6, 3.8, 0.32, 8]} /></mesh>
         <mesh position={[0, 0.85, 0]} material={mats.conduit}><cylinderGeometry args={[3.0, 2.7, 1.1, 8]} /></mesh>
@@ -133,6 +157,21 @@ function NeonCityFloor() {
         <mesh ref={waterRef} position={[0, 1.44, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.water}><circleGeometry args={[2.82, 8]} /></mesh>
         <mesh ref={waterfallRef} position={[0, 7.3, 0]} material={mats.water}>
           <cylinderGeometry args={[0.42, 0.72, 12.2, 6, 8]} />
+        </mesh>
+        <mesh position={[0, 21, 0]} material={mats.coreBeam} frustumCulled={false}>
+          <cylinderGeometry args={[0.6, 2.4, 34, 8, 1, true]} />
+        </mesh>
+        <mesh ref={orrery1} position={[0, 18.2, 0]} material={mats.cyanStrip} frustumCulled={false}>
+          <torusGeometry args={[6.4, 0.2, 6, 24]} />
+        </mesh>
+        <mesh ref={orrery2} position={[0, 18.2, 0]} material={mats.magStrip} frustumCulled={false}>
+          <torusGeometry args={[4.8, 0.16, 6, 20]} />
+        </mesh>
+        <mesh ref={orrery3} position={[0, 18.2, 0]} material={mats.goldHolo} frustumCulled={false}>
+          <torusGeometry args={[3.3, 0.14, 6, 16]} />
+        </mesh>
+        <mesh ref={coreCrystal} position={[0, 18.2, 0]} material={mats.goldHolo} frustumCulled={false}>
+          <octahedronGeometry args={[1.45, 0]} />
         </mesh>
       </group>
     </group>
@@ -239,28 +278,10 @@ function NightCityArchitecture() {
     { x: 0, z: 58, y: 20.5, w: 38 },
   ];
 
-  const outerMegatowers = useMemo(() => {
-    const out: { x: number; z: number; w: number; d: number; h: number; accent: string; spire: boolean }[] = [];
-    const cols = ['#3ff0ff', '#ff4fd8', '#ffc95c', '#4dffa0', '#a78bfa'];
-    for (let i = 0; i < 38 && out.length < 34; i++) {
-      const a = (i / 38) * Math.PI * 2 + 0.11;
-      const rad = 104 + ((i * 23) % 58);
-      const x = Math.round(Math.cos(a) * rad);
-      const z = Math.round(Math.sin(a) * rad);
-      // Leave wide North/South/East/West highway exits unobstructed
-      if (Math.abs(x) < 18 || Math.abs(z) < 18) continue;
-      out.push({
-        x,
-        z,
-        w: 14 + (i % 4) * 2.5,
-        d: 14 + ((i + 2) % 4) * 2.5,
-        h: 48 + ((i * 19) % 68),
-        accent: cols[i % cols.length],
-        spire: i % 2 === 0,
-      });
-    }
-    return out;
-  }, []);
+  const triumphalArches: { z: number; span: number; h: number; primary: THREE.MeshBasicMaterial; sec: THREE.MeshBasicMaterial }[] = [
+    { z: 54, span: 19, h: 15, primary: mats.cyan, sec: mats.gold },
+    { z: -46, span: 20, h: 17, primary: mats.magenta, sec: mats.cyan },
+  ];
 
   const marketStalls: { x: number; z: number; rot: number; col: string }[] = [
     { x: -15.5, z: 22, rot: 0, col: '#3ff0ff' },
@@ -291,6 +312,10 @@ function NightCityArchitecture() {
             {/* Mid-tower glowing floor bands */}
             <mesh position={[0, t.h * 0.45, 0]} material={edgeMat}><boxGeometry args={[t.w + 0.3, 0.35, t.d + 0.3]} /></mesh>
             <mesh position={[0, t.h * 0.72, 0]} material={edgeMat}><boxGeometry args={[t.w + 0.3, 0.35, t.d + 0.3]} /></mesh>
+            {/* Tall Vertical Holo-Banner Fin */}
+            <mesh position={[t.x < 0 ? t.w / 2 + 0.45 : -t.w / 2 - 0.45, t.h * 0.56, 0]} material={edgeMat}>
+              <boxGeometry args={[0.18, t.h * 0.42, 2.1]} />
+            </mesh>
             {/* Glowing vertical PS1 neon corner ribs */}
             {([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sz], ci) => (
               <mesh key={ci} position={[sx * (t.w / 2 + 0.06), stripH / 2, sz * (t.d / 2 + 0.06)]} material={edgeMat}>
@@ -314,21 +339,20 @@ function NightCityArchitecture() {
         );
       })}
 
-      {/* Outer Megacity Skyline Ring (34 monumental highrises framing Cache City) */}
-      {outerMegatowers.map((t, i) => {
-        const edgeMat = accentMat(t.accent);
-        return (
-          <group key={`mega-${i}`} position={[t.x, 0, t.z]}>
-            <mesh position={[0, t.h / 2, 0]} material={mats.podium}><boxGeometry args={[t.w, t.h, t.d]} /></mesh>
-            <mesh position={[0, t.h * 0.38, 0]} material={edgeMat}><boxGeometry args={[t.w + 0.35, 0.55, t.d + 0.35]} /></mesh>
-            <mesh position={[0, t.h * 0.76, 0]} material={edgeMat}><boxGeometry args={[t.w + 0.35, 0.55, t.d + 0.35]} /></mesh>
-            <mesh position={[0, t.h + 0.45, 0]} material={edgeMat}><boxGeometry args={[t.w * 0.74, 0.6, t.d * 0.74]} /></mesh>
-            {t.spire && (
-              <mesh position={[0, t.h + 7.5, 0]} material={edgeMat}><cylinderGeometry args={[0.16, 0.55, 14, 4]} /></mesh>
-            )}
-          </group>
-        );
-      })}
+      {/* Triumphal Arrival & Purge Gate Cyber-Arches */}
+      {triumphalArches.map((ar, ai) => (
+        <group key={`tarch-${ai}`} position={[0, 0, ar.z]}>
+          {([-ar.span / 2, ar.span / 2] as const).map((ax, pi) => (
+            <group key={pi} position={[ax, 0, 0]}>
+              <mesh position={[0, ar.h / 2, 0]} material={mats.podium}><boxGeometry args={[2.1, ar.h, 2.2]} /></mesh>
+              <mesh position={[0, ar.h + 1.8, 0]} material={ar.primary}><octahedronGeometry args={[0.95, 0]} /></mesh>
+            </group>
+          ))}
+          <mesh position={[0, ar.h - 1.2, 0]} material={mats.podium}><boxGeometry args={[ar.span + 2.4, 1.9, 2.2, 8, 1, 1]} /></mesh>
+          <mesh position={[0, ar.h - 0.1, 0]} material={ar.primary}><boxGeometry args={[ar.span + 2.8, 0.36, 2.4, 8, 1, 1]} /></mesh>
+          <mesh position={[0, ar.h - 2.3, 0]} material={ar.sec}><boxGeometry args={[ar.span + 1.4, 0.32, 2.35, 8, 1, 1]} /></mesh>
+        </group>
+      ))}
 
       {/* 8 Street-Level Neon Night-Market Pavilions & Lantern Stalls */}
       {marketStalls.map((st, i) => {
@@ -2249,6 +2273,48 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
   );
 }
 
+function OrbitalMonorailRing() {
+  const train1 = useRef<THREE.Group>(null!);
+  const train2 = useRef<THREE.Group>(null!);
+  const mats = useMemo(() => ({
+    track: makePs1Material({ color: '#1b2347', map: cloneTex(getPs1Texture('conduit'), 18, 1), emissive: '#0a1d36', emissiveIntensity: 0.45 }),
+    rail: makeCurvedBasicMaterial({ color: '#3ff0ff' }),
+    tram: makeCurvedBasicMaterial({ color: '#ff4fd8' }),
+    gold: makeCurvedBasicMaterial({ color: '#ffd866' }),
+  }), []);
+
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime * 0.24;
+    if (train1.current) {
+      const a = t;
+      train1.current.position.set(Math.cos(a) * 82, 20.1, Math.sin(a) * 82);
+      train1.current.rotation.y = -a;
+    }
+    if (train2.current) {
+      const a = t + Math.PI;
+      train2.current.position.set(Math.cos(a) * 82, 20.1, Math.sin(a) * 82);
+      train2.current.rotation.y = -a;
+    }
+  });
+
+  return (
+    <group>
+      <mesh position={[0, 19, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.track} frustumCulled={false}>
+        <torusGeometry args={[82, 0.9, 6, 64]} />
+      </mesh>
+      <mesh position={[0, 19.65, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.rail} frustumCulled={false}>
+        <torusGeometry args={[82.7, 0.14, 4, 64]} />
+      </mesh>
+      {([train1, train2] as const).map((ref, i) => (
+        <group key={`tram-${i}`} ref={ref}>
+          <mesh material={i === 0 ? mats.rail : mats.tram}><boxGeometry args={[2.1, 1.8, 10.5]} /></mesh>
+          <mesh position={[0, 1.0, 0]} material={mats.gold}><boxGeometry args={[1.6, 0.25, 8.8]} /></mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 function CacheCityDistrict({ playerPos }: { playerPos: PosRef }) {
   const grp = useRef<THREE.Group>(null!);
   useFrame(() => {
@@ -2261,15 +2327,29 @@ function CacheCityDistrict({ playerPos }: { playerPos: PosRef }) {
       <NeonCityFloor />
       <SurrealSpores />
       <NeonDataAqueduct />
+      <OrbitalMonorailRing />
       <StaticBatch>
         <Colonnade playerPos={playerPos} />
         <NightCityArchitecture />
       </StaticBatch>
+      <DenseCityDistrict
+        centerX={0}
+        centerZ={0}
+        count={196}
+        minR={56}
+        maxR={215}
+        clearCorridorHalfW={16}
+        accent="#3ff0ff"
+        secondary="#ff4fd8"
+        seed={101}
+        style="cache"
+      />
+      <CitySearchlights centerX={0} centerZ={0} radius={76} color="#3ff0ff" secondary="#ff4fd8" count={6} />
       <CityCrowds
         centerX={0}
         centerZ={0}
         radius={62}
-        count={140}
+        count={8}
         colors={['#3ff0ff', '#ff4fd8', '#ffc95c', '#4dffa0', '#a78bfa']}
         seed={101}
         mode="cache"
@@ -2278,7 +2358,7 @@ function CacheCityDistrict({ playerPos }: { playerPos: PosRef }) {
         centerX={0}
         centerZ={0}
         radius={135}
-        count={48}
+        count={18}
         colors={['#3ff0ff', '#ff4fd8', '#ffc95c', '#4dffa0']}
         seed={101}
       />

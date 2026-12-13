@@ -7,6 +7,7 @@ import { CITY_CURVE_RADIUS, curveDrop, makeCurvedBasicMaterial } from '../art/cu
 import { cloneTex, getPs1Texture, makePs1Material } from '../art/ps1Textures';
 import { useGame } from '../store';
 import { BiomeWeather } from './BiomeWeather';
+import { CitySearchlights, DenseCityDistrict } from './CityArchitecture';
 import { CityCrowds, CitySkyTraffic } from './CityCrowds';
 import { MemoryWoodsAndFlora } from './MemoryWoods';
 import {
@@ -226,26 +227,8 @@ function CapitalView({ s }: { s: Settlement }) {
   const accentMat = useMemo(() => makeCurvedBasicMaterial({ color: s.accent }), [s.accent]);
   const secMat = useMemo(() => makeCurvedBasicMaterial({ color: s.secondary }), [s.secondary]);
   const haloRef = useRef<THREE.Mesh>(null!);
-
-  const outerMegatowers = useMemo(() => {
-    const out: { x: number; z: number; w: number; d: number; h: number; spire: boolean }[] = [];
-    for (let i = 0; i < 24 && out.length < 20; i++) {
-      const a = (i / 24) * Math.PI * 2 + 0.14;
-      const rad = 84 + ((i * 17) % 42);
-      const dx = Math.round(Math.cos(a) * rad);
-      const dz = Math.round(Math.sin(a) * rad);
-      if (Math.abs(dx) < 14 || Math.abs(dz) < 14) continue;
-      out.push({
-        x: s.x + dx,
-        z: s.z + dz,
-        w: 11 + (i % 4) * 2.5,
-        d: 11 + ((i + 1) % 4) * 2.5,
-        h: 32 + ((i * 19) % 54),
-        spire: i % 2 === 0,
-      });
-    }
-    return out;
-  }, [s.x, s.z]);
+  const haloRef2 = useRef<THREE.Mesh>(null!);
+  const coreSpinRef = useRef<THREE.Mesh>(null!);
 
   const marketStalls = useMemo(() => {
     const out: { x: number; z: number; rot: number }[] = [];
@@ -258,7 +241,13 @@ function CapitalView({ s }: { s: Settlement }) {
   }, [s.x, s.z]);
 
   useFrame(({ clock }) => {
-    if (haloRef.current) haloRef.current.rotation.z = clock.elapsedTime * 0.45;
+    const t = clock.elapsedTime;
+    if (haloRef.current) haloRef.current.rotation.z = t * 0.45;
+    if (haloRef2.current) haloRef2.current.rotation.y = -t * 0.62;
+    if (coreSpinRef.current) {
+      coreSpinRef.current.rotation.y = t * 0.8;
+      coreSpinRef.current.position.y = (s.biome === 'bazaar' ? 7.6 : 16.5) + Math.sin(t * 1.9) * 0.45;
+    }
   });
 
   const bodyMat =
@@ -301,30 +290,79 @@ function CapitalView({ s }: { s: Settlement }) {
         </group>
       ))}
 
-      {/* Signature Capital Centerpiece */}
+      {/* Jaw-Dropping Signature Capital First-Arrival Landmark */}
       {s.biome === 'kernel' ? (
         <group position={[s.x, 0, s.z - 22]}>
-          <mesh position={[0, 48, 0]} material={m.gold}><cylinderGeometry args={[1.6, 5.4, 96, 8]} /></mesh>
-          <mesh position={[0, 102, 0]} material={secMat}><octahedronGeometry args={[4.5, 0]} /></mesh>
-          <mesh ref={haloRef} position={[0, 74, 0]} rotation={[Math.PI / 2.2, 0, 0]} material={accentMat}>
-            <torusGeometry args={[12, 0.55, 6, 16]} />
+          <mesh position={[0, 54, 0]} material={m.gold}><cylinderGeometry args={[1.8, 6.2, 108, 8]} /></mesh>
+          <mesh position={[0, 114, 0]} material={secMat}><octahedronGeometry args={[5.2, 0]} /></mesh>
+          <mesh ref={haloRef} position={[0, 78, 0]} rotation={[Math.PI / 2.2, 0, 0]} material={accentMat}>
+            <torusGeometry args={[15, 0.65, 6, 20]} />
           </mesh>
+          <mesh ref={haloRef2} position={[0, 56, 0]} rotation={[Math.PI / 3, 0.4, 0]} material={secMat}>
+            <torusGeometry args={[11, 0.45, 6, 18]} />
+          </mesh>
+          {Array.from({ length: 8 }, (_, ci) => {
+            const ca = (ci / 8) * Math.PI * 2;
+            return (
+              <mesh key={`kc-${ci}`} position={[Math.cos(ca) * 14, 12, Math.sin(ca) * 14]} material={m.gold}>
+                <cylinderGeometry args={[0.8, 1.1, 24, 6]} />
+              </mesh>
+            );
+          })}
         </group>
       ) : s.biome === 'vault' ? (
         <group position={[s.x, 0, s.z]}>
-          <mesh position={[0, 5.5, 0]} material={m.crystal}><octahedronGeometry args={[2.6, 0]} /></mesh>
-          <mesh position={[0, 0.8, 0]} material={accentMat}><torusGeometry args={[3.4, 0.16, 6, 12]} /></mesh>
+          {/* Frozen Synthwave Cathedral Spire & Orbiting Crystalline Halos */}
+          <mesh position={[0, 32, 0]} material={m.crystal}><cylinderGeometry args={[1.1, 4.6, 64, 6]} /></mesh>
+          <mesh position={[0, 66, 0]} material={accentMat}><octahedronGeometry args={[3.4, 0]} /></mesh>
+          <mesh ref={haloRef} position={[0, 26, 0]} rotation={[Math.PI / 2.6, 0, 0]} material={accentMat}>
+            <torusGeometry args={[11, 0.42, 6, 18]} />
+          </mesh>
+          <mesh ref={haloRef2} position={[0, 18, 0]} rotation={[Math.PI / 3.1, 0.5, 0]} material={secMat}>
+            <torusGeometry args={[8.5, 0.34, 6, 16]} />
+          </mesh>
+          {Array.from({ length: 6 }, (_, bi) => {
+            const ba = (bi / 6) * Math.PI * 2;
+            return (
+              <mesh key={`vb-${bi}`} position={[Math.cos(ba) * 10.5, 7.5, Math.sin(ba) * 10.5]} rotation={[Math.sin(ba) * 0.25, 0, -Math.cos(ba) * 0.25]} material={m.crystal}>
+                <boxGeometry args={[1.8, 16, 1.8]} />
+              </mesh>
+            );
+          })}
         </group>
       ) : s.biome === 'bazaar' ? (
         <group position={[s.x, 0, s.z]}>
-          <mesh position={[0, 4.2, 0]} material={m.wood}><cylinderGeometry args={[0.5, 0.9, 8.4, 6]} /></mesh>
-          <mesh position={[0, 8.6, 0]} material={accentMat}><octahedronGeometry args={[1.2, 0]} /></mesh>
-          <mesh position={[0, 6.2, 0]} material={m.holo}><boxGeometry args={[7.4, 0.35, 0.35]} /></mesh>
+          {/* Fallout 3 Megaton-Inspired Scrap Crater Bowl & Core Reactor Relic */}
+          <mesh position={[0, 1.4, 0]} material={m.hullDark}><cylinderGeometry args={[5.5, 6.2, 0.8, 10]} /></mesh>
+          <mesh ref={coreSpinRef} position={[0, 7.6, 0]} material={accentMat}><octahedronGeometry args={[2.1, 0]} /></mesh>
+          <mesh ref={haloRef} position={[0, 7.6, 0]} rotation={[Math.PI / 2.5, 0, 0]} material={secMat}>
+            <torusGeometry args={[4.4, 0.26, 6, 16]} />
+          </mesh>
+          <mesh position={[0, 4.6, 0]} material={m.holo}><boxGeometry args={[11, 0.42, 0.42]} /></mesh>
+          {Array.from({ length: 6 }, (_, wi) => {
+            const wa = (wi / 6) * Math.PI * 2 + 0.25;
+            return (
+              <group key={`megawing-${wi}`} position={[Math.cos(wa) * 39, 0, Math.sin(wa) * 39]} rotation={[0, -wa + Math.PI / 2, 0]}>
+                <mesh position={[0, 9.5, 0]} rotation={[-0.24, 0, 0]} material={m.wood}><boxGeometry args={[16, 20, 2.2]} /></mesh>
+                <mesh position={[0, 19.2, -2.2]} material={wi % 2 === 0 ? accentMat : secMat}><boxGeometry args={[16.6, 0.65, 2.5]} /></mesh>
+              </group>
+            );
+          })}
         </group>
       ) : (
         <group position={[s.x, 0, s.z]}>
-          <mesh position={[0, 4.6, 0]} rotation={[0.12, 0.4, 0.08]} material={m.rust}><cylinderGeometry args={[0.9, 2.2, 9.2, 4]} /></mesh>
-          <mesh position={[0, 9.8, 0]} material={accentMat}><octahedronGeometry args={[1.3, 0]} /></mesh>
+          {/* Rust Citadel Iron Foundry Crucible & Giant Crossed Hard-Light Cleavers */}
+          <mesh position={[0, 26, 0]} material={m.rust}><cylinderGeometry args={[2.4, 5.2, 52, 6]} /></mesh>
+          <mesh position={[0, 54, 0]} material={accentMat}><octahedronGeometry args={[3.2, 0]} /></mesh>
+          <mesh ref={haloRef} position={[0, 32, 0]} rotation={[Math.PI / 2.2, 0, 0]} material={secMat}>
+            <torusGeometry args={[7.5, 0.45, 6, 14]} />
+          </mesh>
+          {([-6.2, 6.2] as const).map((cx, ci) => (
+            <group key={`clv-${ci}`} position={[cx, 9, 4.5]} rotation={[0, 0, ci === 0 ? -0.45 : 0.45]}>
+              <mesh material={m.hullDark}><boxGeometry args={[1.1, 18, 0.45]} /></mesh>
+              <mesh position={[0, 6.2, 0]} material={ci === 0 ? accentMat : secMat}><boxGeometry args={[3.2, 9.5, 0.55]} /></mesh>
+            </group>
+          ))}
         </group>
       )}
 
@@ -341,7 +379,7 @@ function CapitalView({ s }: { s: Settlement }) {
         );
       })}
 
-      {/* Seeded Architecture Ring */}
+      {/* Seeded Architecture Ring (24 Inner Buildings) */}
       {buildings.map((b, i) => {
         const trimM = i % 2 === 0 ? accentMat : secMat;
         return (
@@ -358,27 +396,27 @@ function CapitalView({ s }: { s: Settlement }) {
         );
       })}
 
-      {/* Outer Capital Megaskyline Ring (20 monumental towers) */}
-      {outerMegatowers.map((t, i) => {
-        const trimM = i % 2 === 0 ? accentMat : secMat;
-        return (
-          <group key={`cm-${i}`} position={[t.x, 0, t.z]}>
-            <mesh position={[0, t.h / 2, 0]} material={bodyMat}><boxGeometry args={[t.w, t.h, t.d]} /></mesh>
-            <mesh position={[0, t.h * 0.45, 0]} material={trimM}><boxGeometry args={[t.w + 0.35, 0.48, t.d + 0.35]} /></mesh>
-            <mesh position={[0, t.h + 0.4, 0]} material={trimM}><boxGeometry args={[t.w * 0.72, 0.55, t.d * 0.72]} /></mesh>
-            {t.spire && (
-              <mesh position={[0, t.h + 6.5, 0]} material={trimM}><cylinderGeometry args={[0.16, 0.5, 12, 4]} /></mesh>
-            )}
-          </group>
-        );
-      })}
+      {/* Dense Batched Capital Skyline Districts (116 blocks = 140 total; 20 NPCs = 0.143 <= 0.15) */}
+      <DenseCityDistrict
+        centerX={s.x}
+        centerZ={s.z}
+        count={116}
+        minR={54}
+        maxR={178}
+        clearCorridorHalfW={14}
+        accent={s.accent}
+        secondary={s.secondary}
+        seed={s.seed}
+        style="capital"
+      />
+      <CitySearchlights centerX={s.x} centerZ={s.z} radius={58} color={s.accent} secondary={s.secondary} count={4} />
 
-      {/* Living File-Type Plaza Crowds & Overhead Hover-Shuttles */}
+      {/* Strict 0.15 NPC/Building Ratio Crowds (14 interactive + 6 ambient = 20 / 140) & Overhead Shuttles */}
       <CityCrowds
         centerX={s.x}
         centerZ={s.z}
         radius={46}
-        count={76}
+        count={6}
         colors={[s.accent, s.secondary, '#e9e6ff', '#4dffa0']}
         seed={s.seed}
         mode="capital"
@@ -387,7 +425,7 @@ function CapitalView({ s }: { s: Settlement }) {
         centerX={s.x}
         centerZ={s.z}
         radius={95}
-        count={24}
+        count={10}
         colors={[s.accent, s.secondary, '#ffc95c']}
         seed={s.seed}
       />
@@ -504,7 +542,7 @@ function buildCourierGeo(): THREE.BufferGeometry {
   return merged;
 }
 
-const MAX_HIGHWAY_COURIERS = 36;
+const MAX_HIGHWAY_COURIERS = 16;
 
 function DataHighwayNetwork({ playerPos }: { playerPos: React.MutableRefObject<THREE.Vector3> }) {
   const [visibleSegs, setVisibleSegs] = useState<string[]>([]);
@@ -639,11 +677,28 @@ function SatelliteView({ s }: { s: Settlement }) {
           </group>
         );
       })}
+      {/* Tall Fortified Watch-Beacon Spire */}
+      <group position={[s.x - 16, 0, s.z - 16]}>
+        <mesh position={[0, 11, 0]} material={m.hull}><cylinderGeometry args={[0.9, 1.8, 22, 6]} /></mesh>
+        <mesh position={[0, 23, 0]} material={accentMat}><octahedronGeometry args={[1.35, 0]} /></mesh>
+      </group>
+      <DenseCityDistrict
+        centerX={s.x}
+        centerZ={s.z}
+        count={36}
+        minR={32}
+        maxR={84}
+        clearCorridorHalfW={10}
+        accent={col}
+        secondary={s.secondary}
+        seed={s.seed}
+        style="satellite"
+      />
       <CityCrowds
         centerX={s.x}
         centerZ={s.z}
         radius={26}
-        count={26}
+        count={2}
         colors={[col, s.secondary, '#e9e6ff']}
         seed={s.seed}
         mode="satellite"

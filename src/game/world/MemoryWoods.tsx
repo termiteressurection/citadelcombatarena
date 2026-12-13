@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CURVE_UNIFORMS, CITY_CURVE_RADIUS, curveDrop, makeCurvedBasicMaterial, patchCurvedMaterial } from '../art/curvature';
 import type { Circle } from './colliders';
+import { permittedWildAnimals } from './CityArchitecture';
 import { CAPITALS, compassBearing, SETTLEMENTS, type BiomeId } from './universe';
 
 export interface MemoryEchoDef {
@@ -893,7 +894,6 @@ let floraGeosCache: {
   wonderFlower: THREE.BufferGeometry;
   colossalArch: THREE.BufferGeometry;
   skyIsland: THREE.BufferGeometry;
-  wisp: THREE.BufferGeometry;
   dataRabbit: THREE.BufferGeometry;
   bitBeetle: THREE.BufferGeometry;
   skyManta: THREE.BufferGeometry;
@@ -1346,16 +1346,6 @@ function getFloraGeos() {
   siSpire.dispose();
   siCap.dispose();
 
-  // Luminescent Wonderland Firefly / Spore-Wisp
-  const wispCore = new THREE.OctahedronGeometry(0.16, 0);
-  const wispPieces: ColoredGeoPiece[] = [];
-  dummy.position.set(0, 0, 0);
-  dummy.rotation.set(0, 0, 0);
-  dummy.scale.set(1, 1.4, 1);
-  dummy.updateMatrix();
-  wispPieces.push({ geo: wispCore, matrix: dummy.matrix.clone(), color: '#ffffff' });
-  wispCore.dispose();
-
   floraGeosCache = {
     fern: mergeColoredPieces(fernPieces),
     bloom: mergeColoredPieces(bloomPieces),
@@ -1373,7 +1363,6 @@ function getFloraGeos() {
     wonderFlower: mergeColoredPieces(flowerPieces),
     colossalArch: mergeColoredPieces(caPieces),
     skyIsland: mergeColoredPieces(siPieces),
-    wisp: mergeColoredPieces(wispPieces),
     dataRabbit: mergeColoredPieces(rabbitPieces),
     bitBeetle: mergeColoredPieces(beetlePieces),
     skyManta: mergeColoredPieces(mantaPieces),
@@ -1398,7 +1387,6 @@ const MAX_SKY_ISLES = 28;
 const MAX_RABBITS = 56;
 const MAX_BEETLES = 64;
 const MAX_MANTAS = 32;
-const MAX_WISPS = 96;
 const MAX_RINGS = 32;
 const MAX_ECHOES = MEMORY_ECHOES.length;
 
@@ -1485,7 +1473,6 @@ export function MemoryWoodsAndFlora({
   const wonderFlowerRef = useRef<THREE.InstancedMesh>(null!);
   const colossalArchRef = useRef<THREE.InstancedMesh>(null!);
   const skyIslandRef = useRef<THREE.InstancedMesh>(null!);
-  const wispRef = useRef<THREE.InstancedMesh>(null!);
   const rabbitRef = useRef<THREE.InstancedMesh>(null!);
   const beetleRef = useRef<THREE.InstancedMesh>(null!);
   const mantaRef = useRef<THREE.InstancedMesh>(null!);
@@ -1497,7 +1484,7 @@ export function MemoryWoodsAndFlora({
   const rabbits = useRef<RoamingCritter[]>(makeCritterPool(MAX_RABBITS));
   const beetles = useRef<RoamingCritter[]>(makeCritterPool(MAX_BEETLES));
   const mantas = useRef<RoamingCritter[]>(makeCritterPool(MAX_MANTAS));
-  const wisps = useRef<RoamingCritter[]>(makeCritterPool(MAX_WISPS));
+  const activeFloraRef = useRef({ trees: 0, shrooms: 0 });
 
   const lastGrid = useRef({ cx: 99999, cz: 99999 });
   const dummy = useMemo(() => new THREE.Object3D(), []);
@@ -1544,10 +1531,187 @@ export function MemoryWoodsAndFlora({
       if (echoCrystalRef.current.instanceColor) echoCrystalRef.current.instanceColor.needsUpdate = true;
     }
 
-    // Animate Alice-in-Wonderland critters (zero per-frame heap allocations)
+    if (skyIslandRef.current && skyIslandRef.current.count > 0) {
+      skyIslandRef.current.position.y = Math.sin(t * 0.72) * 1.15;
+    }
+
+    if (gcx !== lastGrid.current.cx || gcz !== lastGrid.current.cz) {
+      lastGrid.current.cx = gcx;
+      lastGrid.current.cz = gcz;
+
+      // 1. Update 8 Memory Tree variant pools & tally live tree count
+      const nearbyTrees = memoryTreesNear(px, pz, 230);
+      const grouped: Record<TreeVariantId, MemoryTreePlacement[]> = {
+        wireframe: [], dream: [], acid: [], ukiyoe: [],
+        cathedral: [], crt: [], kintsugi: [], biolume: [],
+      };
+      for (const tr of nearbyTrees) grouped[tr.variant].push(tr);
+
+      let totalTrees = 0;
+      for (const v of TREE_VARIANT_IDS) {
+        const items = grouped[v];
+        const n = Math.min(items.length, MAX_TREES_PER_VARIANT);
+        totalTrees += n;
+        const lMesh = treeLimbRefs.current[v];
+        const cMesh = treeCanopyRefs.current[v];
+        const oMesh = treeOrnamentRefs.current[v];
+        if (!lMesh || !cMesh || !oMesh) continue;
+        lMesh.count = n;
+        cMesh.count = n;
+        oMesh.count = n;
+        for (let i = 0; i < n; i++) {
+          const it = items[i];
+          dummy.position.set(it.x, 0, it.z);
+          dummy.rotation.set(0, it.yaw, 0);
+          dummy.scale.setScalar(it.scale);
+          dummy.updateMatrix();
+          tmpColor.set(it.tint);
+          lMesh.setMatrixAt(i, dummy.matrix);
+          cMesh.setMatrixAt(i, dummy.matrix);
+          oMesh.setMatrixAt(i, dummy.matrix);
+          cMesh.setColorAt(i, tmpColor);
+        }
+        lMesh.instanceMatrix.needsUpdate = true;
+        cMesh.instanceMatrix.needsUpdate = true;
+        oMesh.instanceMatrix.needsUpdate = true;
+        if (cMesh.instanceColor) cMesh.instanceColor.needsUpdate = true;
+      }
+
+      // 2. Populate lush Alice-in-Wonderland flora (colossal mushroom clusters, mega-arches, sky-islands, spiral bells, ferns, geodes)
+      const cMinX = Math.floor((px - 205) / CELL_SIZE);
+      const cMaxX = Math.floor((px + 205) / CELL_SIZE);
+      const cMinZ = Math.floor((pz - 205) / CELL_SIZE);
+      const cMaxZ = Math.floor((pz + 205) / CELL_SIZE);
+
+      let fIdx = 0, bIdx = 0, bmIdx = 0, sIdx = 0, lIdx = 0, aIdx = 0, shIdx = 0, gIdx = 0, wIdx = 0;
+      let mshIdx = 0, wfIdx = 0, caIdx = 0, siIdx = 0;
+      for (let cx = cMinX; cx <= cMaxX; cx++) {
+        for (let cz = cMinZ; cz <= cMaxZ; cz++) {
+          // Colossal Mother-Arches & Floating Sky-Islands anchored cleanly across wild cells
+          const archRoll = hashCell(cx, cz, 701);
+          if (archRoll > 0.32 && caIdx < MAX_COLOSSAL_ARCHES) {
+            const ax = cx * CELL_SIZE + hashCell(cx, cz, 702) * CELL_SIZE;
+            const az = cz * CELL_SIZE + hashCell(cx, cz, 703) * CELL_SIZE;
+            if ((ax - px) * (ax - px) + (az - pz) * (az - pz) <= 215 * 215 && Math.abs(ax) < 1940 && Math.abs(az) < 1940 && !insideAnySettlement(ax, az)) {
+              dummy.position.set(ax, 0, az);
+              dummy.rotation.set(0, hashCell(cx, cz, 704) * Math.PI * 2, 0);
+              dummy.scale.setScalar(1.0 + hashCell(cx, cz, 705) * 0.72);
+              dummy.updateMatrix();
+              colossalArchRef.current?.setMatrixAt(caIdx++, dummy.matrix);
+            }
+          }
+          const skyRoll = hashCell(cx, cz, 711);
+          if (skyRoll > 0.36 && siIdx < MAX_SKY_ISLES) {
+            const sx = cx * CELL_SIZE + hashCell(cx, cz, 712) * CELL_SIZE;
+            const sz = cz * CELL_SIZE + hashCell(cx, cz, 713) * CELL_SIZE;
+            if ((sx - px) * (sx - px) + (sz - pz) * (sz - pz) <= 220 * 220 && Math.abs(sx) < 1950 && Math.abs(sz) < 1950) {
+              const sy = 19 + hashCell(cx, cz, 714) * 23;
+              dummy.position.set(sx, sy, sz);
+              dummy.rotation.set(0, hashCell(cx, cz, 715) * Math.PI * 2, 0);
+              dummy.scale.setScalar(1.15 + hashCell(cx, cz, 716) * 1.45);
+              dummy.updateMatrix();
+              skyIslandRef.current?.setMatrixAt(siIdx++, dummy.matrix);
+            }
+          }
+
+          for (let k = 0; k < 52; k++) {
+            const rx = hashCell(cx, cz, 800 + k * 5);
+            const rz = hashCell(cx, cz, 801 + k * 5);
+            const fx = cx * CELL_SIZE + rx * CELL_SIZE;
+            const fz = cz * CELL_SIZE + rz * CELL_SIZE;
+            if ((fx - px) * (fx - px) + (fz - pz) * (fz - pz) > 190 * 190) continue;
+            if (Math.abs(fx) > 1970 || Math.abs(fz) > 1970 || insideAnySettlement(fx, fz)) continue;
+
+            const kindRoll = hashCell(cx, cz, 802 + k * 5);
+            const yaw = hashCell(cx, cz, 803 + k * 5) * Math.PI * 2;
+            const sc = 0.76 + hashCell(cx, cz, 804 + k * 5) * 0.84;
+            const isGiantShroom = kindRoll >= 0.36 && kindRoll < 0.54;
+            dummy.position.set(fx, 0, fz);
+            dummy.rotation.set(0, yaw, 0);
+            dummy.scale.setScalar(isGiantShroom ? 2.1 + hashCell(cx, cz, 804 + k * 5) * 2.1 : sc);
+            dummy.updateMatrix();
+
+            if (kindRoll < 0.16 && fIdx < MAX_FERNS) {
+              fernRef.current?.setMatrixAt(fIdx++, dummy.matrix);
+            } else if (kindRoll < 0.26 && bIdx < MAX_BLOOMS) {
+              bloomRef.current?.setMatrixAt(bIdx++, dummy.matrix);
+            } else if (kindRoll < 0.36 && wfIdx < MAX_WONDER_FLOWERS) {
+              wonderFlowerRef.current?.setMatrixAt(wfIdx++, dummy.matrix);
+            } else if (isGiantShroom && mshIdx < MAX_SHROOMS) {
+              shroomRef.current?.setMatrixAt(mshIdx++, dummy.matrix);
+              for (let c = 0; c < 2 && mshIdx < MAX_SHROOMS; c++) {
+                const ca = yaw + c * 2.2 + 0.8;
+                dummy.position.set(fx + Math.cos(ca) * 2.6, 0, fz + Math.sin(ca) * 2.6);
+                dummy.rotation.set(0, ca, 0);
+                dummy.scale.setScalar(0.75 + c * 0.55);
+                dummy.updateMatrix();
+                shroomRef.current?.setMatrixAt(mshIdx++, dummy.matrix);
+              }
+            } else if (kindRoll < 0.66 && bmIdx < MAX_BAMBOO) {
+              bambooRef.current?.setMatrixAt(bmIdx++, dummy.matrix);
+            } else if (kindRoll < 0.74 && sIdx < MAX_STONES) {
+              stoneRef.current?.setMatrixAt(sIdx++, dummy.matrix);
+            } else if (kindRoll < 0.80 && lIdx < MAX_LANTERNS) {
+              lanternRef.current?.setMatrixAt(lIdx++, dummy.matrix);
+            } else if (kindRoll < 0.87 && gIdx < MAX_GEODES) {
+              geodeRef.current?.setMatrixAt(gIdx++, dummy.matrix);
+            } else if (kindRoll < 0.92 && wIdx < MAX_WAYLAMPS) {
+              waylampRef.current?.setMatrixAt(wIdx++, dummy.matrix);
+            } else if (kindRoll < 0.96 && aIdx < MAX_ARCHES) {
+              archRef.current?.setMatrixAt(aIdx++, dummy.matrix);
+            } else if (shIdx < MAX_SHRINES) {
+              shrineRef.current?.setMatrixAt(shIdx++, dummy.matrix);
+            }
+          }
+        }
+      }
+
+      activeFloraRef.current.trees = totalTrees;
+      activeFloraRef.current.shrooms = mshIdx;
+
+      if (colossalArchRef.current) { colossalArchRef.current.count = caIdx; colossalArchRef.current.instanceMatrix.needsUpdate = true; }
+      if (skyIslandRef.current) { skyIslandRef.current.count = siIdx; skyIslandRef.current.instanceMatrix.needsUpdate = true; }
+      if (fernRef.current) { fernRef.current.count = fIdx; fernRef.current.instanceMatrix.needsUpdate = true; }
+      if (bloomRef.current) { bloomRef.current.count = bIdx; bloomRef.current.instanceMatrix.needsUpdate = true; }
+      if (wonderFlowerRef.current) { wonderFlowerRef.current.count = wfIdx; wonderFlowerRef.current.instanceMatrix.needsUpdate = true; }
+      if (shroomRef.current) { shroomRef.current.count = mshIdx; shroomRef.current.instanceMatrix.needsUpdate = true; }
+      if (bambooRef.current) { bambooRef.current.count = bmIdx; bambooRef.current.instanceMatrix.needsUpdate = true; }
+      if (stoneRef.current) { stoneRef.current.count = sIdx; stoneRef.current.instanceMatrix.needsUpdate = true; }
+      if (lanternRef.current) { lanternRef.current.count = lIdx; lanternRef.current.instanceMatrix.needsUpdate = true; }
+      if (geodeRef.current) { geodeRef.current.count = gIdx; geodeRef.current.instanceMatrix.needsUpdate = true; }
+      if (waylampRef.current) { waylampRef.current.count = wIdx; waylampRef.current.instanceMatrix.needsUpdate = true; }
+      if (archRef.current) { archRef.current.count = aIdx; archRef.current.instanceMatrix.needsUpdate = true; }
+      if (shrineRef.current) { shrineRef.current.count = shIdx; shrineRef.current.instanceMatrix.needsUpdate = true; }
+
+      // 3. Populate Overclock Boost-Archways
+      const nearbyRings = boostRingsNear(px, pz, 185);
+      if (ringRef.current) {
+        const rn = Math.min(nearbyRings.length, MAX_RINGS);
+        ringRef.current.count = rn;
+        for (let i = 0; i < rn; i++) {
+          const rg = nearbyRings[i];
+          dummy.position.set(rg.x, 0, rg.z);
+          dummy.rotation.set(0, rg.yaw, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          tmpColor.set(rg.color);
+          ringRef.current.setMatrixAt(i, dummy.matrix);
+          ringRef.current.setColorAt(i, tmpColor);
+        }
+        ringRef.current.instanceMatrix.needsUpdate = true;
+        if (ringRef.current.instanceColor) ringRef.current.instanceColor.needsUpdate = true;
+      }
+    }
+
+    // 4. Animate Alice-in-Wonderland wildlife strictly capped at <= 0.10 animals per (tree + mushroom)
+    const maxAnimals = permittedWildAnimals(activeFloraRef.current.trees, activeFloraRef.current.shrooms);
+    const rabbitBudget = Math.min(MAX_RABBITS, Math.floor(maxAnimals * 0.4));
+    const beetleBudget = Math.min(MAX_BEETLES, Math.floor(maxAnimals * 0.35));
+    const mantaBudget = Math.min(MAX_MANTAS, Math.max(0, maxAnimals - rabbitBudget - beetleBudget));
+
     if (rabbitRef.current) {
       let rCount = 0;
-      for (let i = 0; i < rabbits.current.length; i++) {
+      for (let i = 0; i < rabbitBudget; i++) {
         const rb = rabbits.current[i];
         const dx = rb.x - px;
         const dz = rb.z - pz;
@@ -1595,7 +1759,7 @@ export function MemoryWoodsAndFlora({
 
     if (beetleRef.current) {
       let bCount = 0;
-      for (let i = 0; i < beetles.current.length; i++) {
+      for (let i = 0; i < beetleBudget; i++) {
         const bt = beetles.current[i];
         const dx = bt.x - px;
         const dz = bt.z - pz;
@@ -1630,7 +1794,7 @@ export function MemoryWoodsAndFlora({
 
     if (mantaRef.current) {
       let mCount = 0;
-      for (let i = 0; i < mantas.current.length; i++) {
+      for (let i = 0; i < mantaBudget; i++) {
         const mn = mantas.current[i];
         const dx = mn.ax - px;
         const dz = mn.az - pz;
@@ -1661,207 +1825,6 @@ export function MemoryWoodsAndFlora({
       }
       mantaRef.current.count = mCount;
       mantaRef.current.instanceMatrix.needsUpdate = true;
-    }
-
-    if (skyIslandRef.current && skyIslandRef.current.count > 0) {
-      skyIslandRef.current.position.y = Math.sin(t * 0.72) * 1.15;
-    }
-
-    if (wispRef.current) {
-      const wispCols = ['#ffe066', '#4dffa0', '#ff4fd8', '#3ff0ff'];
-      let wCount = 0;
-      for (let i = 0; i < wisps.current.length; i++) {
-        const ws = wisps.current[i];
-        const dx = ws.ax - px;
-        const dz = ws.az - pz;
-        if (!ws.init || dx * dx + dz * dz > 140 * 140) {
-          const spot = pickWildPointNear(px, pz, i * 41 + gcx * 13 + gcz * 7, 12, 115);
-          if (!spot) {
-            ws.init = false;
-            continue;
-          }
-          ws.init = true;
-          ws.ax = spot.x;
-          ws.az = spot.z;
-        }
-        const ox = ws.ax + Math.cos(t * 0.9 + ws.phase) * 3.5;
-        const oz = ws.az + Math.sin(t * 0.8 + ws.phase * 1.3) * 3.5;
-        const oy = 1.2 + (i % 5) * 0.9 + Math.sin(t * 1.8 + ws.phase) * 0.65;
-        dummy.position.set(ox, oy, oz);
-        dummy.rotation.set(0, t * 2.2 + i, 0);
-        dummy.scale.setScalar(ws.scale * (0.75 + 0.35 * Math.sin(t * 3.2 + i)));
-        dummy.updateMatrix();
-        tmpColor.set(wispCols[i % wispCols.length]);
-        wispRef.current.setMatrixAt(wCount, dummy.matrix);
-        wispRef.current.setColorAt(wCount, tmpColor);
-        wCount++;
-      }
-      wispRef.current.count = wCount;
-      wispRef.current.instanceMatrix.needsUpdate = true;
-      if (wispRef.current.instanceColor) wispRef.current.instanceColor.needsUpdate = true;
-    }
-
-    if (gcx === lastGrid.current.cx && gcz === lastGrid.current.cz) return;
-    lastGrid.current.cx = gcx;
-    lastGrid.current.cz = gcz;
-
-    // 1. Update 8 Memory Tree variant pools
-    const nearbyTrees = memoryTreesNear(px, pz, 230);
-    const grouped: Record<TreeVariantId, MemoryTreePlacement[]> = {
-      wireframe: [], dream: [], acid: [], ukiyoe: [],
-      cathedral: [], crt: [], kintsugi: [], biolume: [],
-    };
-    for (const tr of nearbyTrees) grouped[tr.variant].push(tr);
-
-    for (const v of TREE_VARIANT_IDS) {
-      const items = grouped[v];
-      const n = Math.min(items.length, MAX_TREES_PER_VARIANT);
-      const lMesh = treeLimbRefs.current[v];
-      const cMesh = treeCanopyRefs.current[v];
-      const oMesh = treeOrnamentRefs.current[v];
-      if (!lMesh || !cMesh || !oMesh) continue;
-      lMesh.count = n;
-      cMesh.count = n;
-      oMesh.count = n;
-      for (let i = 0; i < n; i++) {
-        const it = items[i];
-        dummy.position.set(it.x, 0, it.z);
-        dummy.rotation.set(0, it.yaw, 0);
-        dummy.scale.setScalar(it.scale);
-        dummy.updateMatrix();
-        tmpColor.set(it.tint);
-        lMesh.setMatrixAt(i, dummy.matrix);
-        cMesh.setMatrixAt(i, dummy.matrix);
-        oMesh.setMatrixAt(i, dummy.matrix);
-        cMesh.setColorAt(i, tmpColor);
-      }
-      lMesh.instanceMatrix.needsUpdate = true;
-      cMesh.instanceMatrix.needsUpdate = true;
-      oMesh.instanceMatrix.needsUpdate = true;
-      if (cMesh.instanceColor) cMesh.instanceColor.needsUpdate = true;
-    }
-
-    // 2. Populate lush Alice-in-Wonderland flora (colossal mushroom clusters, mega-arches, sky-islands, spiral bells, ferns, geodes)
-    const cMinX = Math.floor((px - 205) / CELL_SIZE);
-    const cMaxX = Math.floor((px + 205) / CELL_SIZE);
-    const cMinZ = Math.floor((pz - 205) / CELL_SIZE);
-    const cMaxZ = Math.floor((pz + 205) / CELL_SIZE);
-
-    let fIdx = 0, bIdx = 0, bmIdx = 0, sIdx = 0, lIdx = 0, aIdx = 0, shIdx = 0, gIdx = 0, wIdx = 0;
-    let mshIdx = 0, wfIdx = 0, caIdx = 0, siIdx = 0;
-    for (let cx = cMinX; cx <= cMaxX; cx++) {
-      for (let cz = cMinZ; cz <= cMaxZ; cz++) {
-        // Colossal Mother-Arches & Floating Sky-Islands anchored cleanly across wild cells
-        const archRoll = hashCell(cx, cz, 701);
-        if (archRoll > 0.32 && caIdx < MAX_COLOSSAL_ARCHES) {
-          const ax = cx * CELL_SIZE + hashCell(cx, cz, 702) * CELL_SIZE;
-          const az = cz * CELL_SIZE + hashCell(cx, cz, 703) * CELL_SIZE;
-          if ((ax - px) * (ax - px) + (az - pz) * (az - pz) <= 215 * 215 && Math.abs(ax) < 1940 && Math.abs(az) < 1940 && !insideAnySettlement(ax, az)) {
-            dummy.position.set(ax, 0, az);
-            dummy.rotation.set(0, hashCell(cx, cz, 704) * Math.PI * 2, 0);
-            dummy.scale.setScalar(1.0 + hashCell(cx, cz, 705) * 0.72);
-            dummy.updateMatrix();
-            colossalArchRef.current?.setMatrixAt(caIdx++, dummy.matrix);
-          }
-        }
-        const skyRoll = hashCell(cx, cz, 711);
-        if (skyRoll > 0.36 && siIdx < MAX_SKY_ISLES) {
-          const sx = cx * CELL_SIZE + hashCell(cx, cz, 712) * CELL_SIZE;
-          const sz = cz * CELL_SIZE + hashCell(cx, cz, 713) * CELL_SIZE;
-          if ((sx - px) * (sx - px) + (sz - pz) * (sz - pz) <= 220 * 220 && Math.abs(sx) < 1950 && Math.abs(sz) < 1950) {
-            const sy = 19 + hashCell(cx, cz, 714) * 23;
-            dummy.position.set(sx, sy, sz);
-            dummy.rotation.set(0, hashCell(cx, cz, 715) * Math.PI * 2, 0);
-            dummy.scale.setScalar(1.15 + hashCell(cx, cz, 716) * 1.45);
-            dummy.updateMatrix();
-            skyIslandRef.current?.setMatrixAt(siIdx++, dummy.matrix);
-          }
-        }
-
-        for (let k = 0; k < 52; k++) {
-          const rx = hashCell(cx, cz, 800 + k * 5);
-          const rz = hashCell(cx, cz, 801 + k * 5);
-          const fx = cx * CELL_SIZE + rx * CELL_SIZE;
-          const fz = cz * CELL_SIZE + rz * CELL_SIZE;
-          if ((fx - px) * (fx - px) + (fz - pz) * (fz - pz) > 190 * 190) continue;
-          if (Math.abs(fx) > 1970 || Math.abs(fz) > 1970 || insideAnySettlement(fx, fz)) continue;
-
-          const kindRoll = hashCell(cx, cz, 802 + k * 5);
-          const yaw = hashCell(cx, cz, 803 + k * 5) * Math.PI * 2;
-          const sc = 0.76 + hashCell(cx, cz, 804 + k * 5) * 0.84;
-          const isGiantShroom = kindRoll >= 0.36 && kindRoll < 0.54;
-          dummy.position.set(fx, 0, fz);
-          dummy.rotation.set(0, yaw, 0);
-          dummy.scale.setScalar(isGiantShroom ? 2.1 + hashCell(cx, cz, 804 + k * 5) * 2.1 : sc);
-          dummy.updateMatrix();
-
-          if (kindRoll < 0.16 && fIdx < MAX_FERNS) {
-            fernRef.current?.setMatrixAt(fIdx++, dummy.matrix);
-          } else if (kindRoll < 0.26 && bIdx < MAX_BLOOMS) {
-            bloomRef.current?.setMatrixAt(bIdx++, dummy.matrix);
-          } else if (kindRoll < 0.36 && wfIdx < MAX_WONDER_FLOWERS) {
-            wonderFlowerRef.current?.setMatrixAt(wfIdx++, dummy.matrix);
-          } else if (isGiantShroom && mshIdx < MAX_SHROOMS) {
-            shroomRef.current?.setMatrixAt(mshIdx++, dummy.matrix);
-            // Fairy-ring companion mushrooms tucked beside Mother Toadstool
-            for (let c = 0; c < 2 && mshIdx < MAX_SHROOMS; c++) {
-              const ca = yaw + c * 2.2 + 0.8;
-              dummy.position.set(fx + Math.cos(ca) * 2.6, 0, fz + Math.sin(ca) * 2.6);
-              dummy.rotation.set(0, ca, 0);
-              dummy.scale.setScalar(0.75 + c * 0.55);
-              dummy.updateMatrix();
-              shroomRef.current?.setMatrixAt(mshIdx++, dummy.matrix);
-            }
-          } else if (kindRoll < 0.66 && bmIdx < MAX_BAMBOO) {
-            bambooRef.current?.setMatrixAt(bmIdx++, dummy.matrix);
-          } else if (kindRoll < 0.74 && sIdx < MAX_STONES) {
-            stoneRef.current?.setMatrixAt(sIdx++, dummy.matrix);
-          } else if (kindRoll < 0.80 && lIdx < MAX_LANTERNS) {
-            lanternRef.current?.setMatrixAt(lIdx++, dummy.matrix);
-          } else if (kindRoll < 0.87 && gIdx < MAX_GEODES) {
-            geodeRef.current?.setMatrixAt(gIdx++, dummy.matrix);
-          } else if (kindRoll < 0.92 && wIdx < MAX_WAYLAMPS) {
-            waylampRef.current?.setMatrixAt(wIdx++, dummy.matrix);
-          } else if (kindRoll < 0.96 && aIdx < MAX_ARCHES) {
-            archRef.current?.setMatrixAt(aIdx++, dummy.matrix);
-          } else if (shIdx < MAX_SHRINES) {
-            shrineRef.current?.setMatrixAt(shIdx++, dummy.matrix);
-          }
-        }
-      }
-    }
-
-    if (colossalArchRef.current) { colossalArchRef.current.count = caIdx; colossalArchRef.current.instanceMatrix.needsUpdate = true; }
-    if (skyIslandRef.current) { skyIslandRef.current.count = siIdx; skyIslandRef.current.instanceMatrix.needsUpdate = true; }
-    if (fernRef.current) { fernRef.current.count = fIdx; fernRef.current.instanceMatrix.needsUpdate = true; }
-    if (bloomRef.current) { bloomRef.current.count = bIdx; bloomRef.current.instanceMatrix.needsUpdate = true; }
-    if (wonderFlowerRef.current) { wonderFlowerRef.current.count = wfIdx; wonderFlowerRef.current.instanceMatrix.needsUpdate = true; }
-    if (shroomRef.current) { shroomRef.current.count = mshIdx; shroomRef.current.instanceMatrix.needsUpdate = true; }
-    if (bambooRef.current) { bambooRef.current.count = bmIdx; bambooRef.current.instanceMatrix.needsUpdate = true; }
-    if (stoneRef.current) { stoneRef.current.count = sIdx; stoneRef.current.instanceMatrix.needsUpdate = true; }
-    if (lanternRef.current) { lanternRef.current.count = lIdx; lanternRef.current.instanceMatrix.needsUpdate = true; }
-    if (geodeRef.current) { geodeRef.current.count = gIdx; geodeRef.current.instanceMatrix.needsUpdate = true; }
-    if (waylampRef.current) { waylampRef.current.count = wIdx; waylampRef.current.instanceMatrix.needsUpdate = true; }
-    if (archRef.current) { archRef.current.count = aIdx; archRef.current.instanceMatrix.needsUpdate = true; }
-    if (shrineRef.current) { shrineRef.current.count = shIdx; shrineRef.current.instanceMatrix.needsUpdate = true; }
-
-    // 3. Populate Overclock Boost-Archways
-    const nearbyRings = boostRingsNear(px, pz, 185);
-    if (ringRef.current) {
-      const rn = Math.min(nearbyRings.length, MAX_RINGS);
-      ringRef.current.count = rn;
-      for (let i = 0; i < rn; i++) {
-        const rg = nearbyRings[i];
-        dummy.position.set(rg.x, 0, rg.z);
-        dummy.rotation.set(0, rg.yaw, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        tmpColor.set(rg.color);
-        ringRef.current.setMatrixAt(i, dummy.matrix);
-        ringRef.current.setColorAt(i, tmpColor);
-      }
-      ringRef.current.instanceMatrix.needsUpdate = true;
-      if (ringRef.current.instanceColor) ringRef.current.instanceColor.needsUpdate = true;
     }
   });
 
@@ -1899,7 +1862,6 @@ export function MemoryWoodsAndFlora({
       <instancedMesh ref={shroomRef} args={[floraGeos.giantShroom, mats.ornamentMat, MAX_SHROOMS]} count={0} frustumCulled={false} />
       <instancedMesh ref={colossalArchRef} args={[floraGeos.colossalArch, mats.stoneMat, MAX_COLOSSAL_ARCHES]} count={0} frustumCulled={false} />
       <instancedMesh ref={skyIslandRef} args={[floraGeos.skyIsland, mats.ornamentMat, MAX_SKY_ISLES]} count={0} frustumCulled={false} />
-      <instancedMesh ref={wispRef} args={[floraGeos.wisp, mats.ornamentMat, MAX_WISPS]} count={0} frustumCulled={false} />
       <instancedMesh ref={rabbitRef} args={[floraGeos.dataRabbit, mats.floraMat, MAX_RABBITS]} count={0} frustumCulled={false} />
       <instancedMesh ref={beetleRef} args={[floraGeos.bitBeetle, mats.floraMat, MAX_BEETLES]} count={0} frustumCulled={false} />
       <instancedMesh ref={mantaRef} args={[floraGeos.skyManta, mats.ornamentMat, MAX_MANTAS]} count={0} frustumCulled={false} />

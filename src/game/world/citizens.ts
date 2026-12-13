@@ -75,36 +75,17 @@ const CITIZEN_SPECS: { filename: string; temp: NpcTemperament; color: string; zo
   { filename: 'knight_v2.bak', temp: 'proud', color: '#ffc95c', zone: 'plaza' },
   { filename: 'childhood_photo.png', temp: 'timid', color: '#ff9ad5', zone: 'plaza' },
   { filename: 'broken_ui.css', temp: 'helpful', color: '#4dffa0', zone: 'plaza' },
-  { filename: 'unsent_mail.msg', temp: 'timid', color: '#78b4ff', zone: 'plaza' },
-  { filename: 'cache_frag_12.tmp', temp: 'opportunist', color: '#ff8a3d', zone: 'alley' },
-  { filename: 'audio_stem.wav', temp: 'helpful', color: '#b6f24a', zone: 'plaza' },
-  { filename: 'nav_mesh_old.obj', temp: 'timid', color: '#a78bfa', zone: 'alley' },
-  { filename: 'shader_test.glsl', temp: 'volatile', color: '#ff6b6b', zone: 'alley' },
   { filename: 'mixtape_07.mp3', temp: 'helpful', color: '#ff4fd8', zone: 'plaza' },
   { filename: 'tax_return_98.pdf', temp: 'timid', color: '#f4ebd9', zone: 'plaza' },
-  { filename: 'logo_final_v3.svg', temp: 'proud', color: '#3ff0ff', zone: 'plaza' },
-  { filename: 'config_backup.json', temp: 'helpful', color: '#4dffa0', zone: 'plaza' },
-  { filename: 'comic_sans_alt.ttf', temp: 'opportunist', color: '#ffe066', zone: 'plaza' },
-  { filename: 'budget_2004.csv', temp: 'timid', color: '#a78bfa', zone: 'plaza' },
-  { filename: 'vacation_lake.jpg', temp: 'helpful', color: '#ffc95c', zone: 'plaza' },
-  { filename: 'readme_unused.md', temp: 'timid', color: '#cfc6e8', zone: 'alley' },
-  { filename: 'synth_arp.midi', temp: 'proud', color: '#ff9ad5', zone: 'plaza' },
-  { filename: 'kernel_panic.log', temp: 'volatile', color: '#ff6b6b', zone: 'alley' },
-  { filename: 'spinning_cat.gif', temp: 'helpful', color: '#3ff0ff', zone: 'plaza' },
-  { filename: 'layer_merge.psd', temp: 'proud', color: '#c084fc', zone: 'alley' },
-  { filename: 'subtitles_ep1.srt', temp: 'timid', color: '#4dffa0', zone: 'plaza' },
-  { filename: 'recipe_soup.html', temp: 'helpful', color: '#ffb703', zone: 'plaza' },
+  { filename: 'audio_stem.wav', temp: 'helpful', color: '#b6f24a', zone: 'plaza' },
+  { filename: 'config_backup.json', temp: 'helpful', color: '#3ff0ff', zone: 'alley' },
+  { filename: 'cache_frag_12.tmp', temp: 'opportunist', color: '#ff8a3d', zone: 'alley' },
 ];
 
 const HUSTLER_SPECS: { filename: string; style: StyleId; color: string }[] = [
   { filename: 'leak_broker.dat', style: 'dimachaerus', color: '#ff4fd8' },
-  { filename: 'crack_key.bin', style: 'retiarius', color: '#b6f24a' },
   { filename: 'dark_cache.zip', style: 'murmillo', color: '#a78bfa' },
   { filename: 'skimmer_08.py', style: 'dimachaerus', color: '#ff8a3d' },
-  { filename: 'iso_bootleg.iso', style: 'retiarius', color: '#3ff0ff' },
-  { filename: 'archive_split.rar', style: 'murmillo', color: '#ffc95c' },
-  { filename: 'overclock_tweaks.cfg', style: 'dimachaerus', color: '#4dffa0' },
-  { filename: 'macro_script.bat', style: 'retiarius', color: '#ff6b6b' },
 ];
 
 const GLADIATOR_SPECS: { filename: string; style: StyleId; color: string; reward: number }[] = [
@@ -113,27 +94,18 @@ const GLADIATOR_SPECS: { filename: string; style: StyleId; color: string; reward
   { filename: 'spear_unit.sys', style: 'hoplomachus', color: '#4dffa0', reward: 32 },
   { filename: 'sica_daemon.elf', style: 'dimachaerus', color: '#ff6b6b', reward: 35 },
   { filename: 'maul_zero.bin', style: 'executioner', color: '#ff4fd8', reward: 40 },
-  { filename: 'ferrite_blade.rs', style: 'dimachaerus', color: '#ff8a3d', reward: 34 },
-  { filename: 'prism_trident.wasm', style: 'retiarius', color: '#a78bfa', reward: 36 },
-  { filename: 'bash_cleaver.sh', style: 'executioner', color: '#4dffa0', reward: 38 },
-  { filename: 'halberd_ptr.cpp', style: 'hoplomachus', color: '#ffd866', reward: 35 },
-  { filename: 'vanguard_irq.asm', style: 'murmillo', color: '#ff4fd8', reward: 42 },
 ];
 
 const CORRUPTED_SPECS: { filename: string; style: StyleId; reward: number }[] = [
   { filename: 'segfault_99.cor', style: 'dimachaerus', reward: 36 },
   { filename: 'null_ptr.err', style: 'executioner', reward: 42 },
   { filename: 'overflow_0xF.bad', style: 'retiarius', reward: 38 },
-  { filename: 'heap_rot_0xD.cor', style: 'murmillo', reward: 40 },
-  { filename: 'stack_tear.err', style: 'hoplomachus', reward: 44 },
 ];
 
 const ENFORCER_SPECS: { filename: string; style: StyleId }[] = [
   { filename: 'syswatch_01.sec', style: 'murmillo' },
   { filename: 'syswatch_02.sec', style: 'hoplomachus' },
-  { filename: 'syswatch_03.sec', style: 'murmillo' },
   { filename: 'warden_root.sec', style: 'executioner' },
-  { filename: 'firewall_04.sec', style: 'retiarius' },
 ];
 
 export function pickCityPoint(zone: 'plaza' | 'alley' | 'heap' = 'plaza'): { x: number; z: number } {
@@ -711,13 +683,13 @@ const BIOME_GLADIATOR_EXTS: Record<Settlement['biome'], readonly string[]> = {
   kernel: ['sys', 'asm', 'exe', 'rs'],
 };
 
-/** Build dense File-Type crowds around capitals (20 NPCs) and satellite settlements (12 NPCs) so cities buzz with life. */
+/** Build File-Type locals around capitals (14 NPCs) and satellite settlements (5 NPCs) within the 0.15 NPC/building cap. */
 export function createRegionNpcs(s: Settlement): CityNpc[] {
   const solids = collidersNear(s.x, s.z);
   const out: CityNpc[] = [];
   const prefix = s.id.slice(0, 6);
   const isFrontier = s.safety === 'frontier';
-  const total = s.kind === 'capital' ? 20 : 12;
+  const total = s.kind === 'capital' ? 14 : 5;
   const maxRing = s.kind === 'capital' ? 42 : 26;
   const citExts = BIOME_CITIZEN_EXTS[s.biome];
   const gladExts = BIOME_GLADIATOR_EXTS[s.biome];
