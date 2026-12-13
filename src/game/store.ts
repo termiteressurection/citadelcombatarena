@@ -17,9 +17,16 @@ import {
   ARMOR_DYES, AURAS, DEFAULT_COSMETICS, RACE_PRESETS, TRAILS, TRIM_GLOWS,
   type AuraId, type CosmeticProfile, type TrailId,
 } from './rpg/cosmetics';
+import {
+  CHARACTER_TAGS, CLASS_PRESETS, ORIGIN_CHARACTERS, RACIAL_TRAITS, STARTER_STAT_POINTS,
+  formatFullFilename,
+  type CharacterDraft, type CharacterTagId, type HairKind, type InstrumentId, type OriginId,
+} from './rpg/characterCreation';
+import {
+  DEMON_HORN_STYLES, SPECIES_LIST, type DemonHornStyle, type SpeciesId,
+} from './rpg/species';
 import { createDerelictBossFightCard, DERELICT_BOSSES } from './world/derelictBosses';
 import type { RaceId } from './world/races';
-import { allocatedTotal, CLASS_PRESETS, formatFullFilename, RACIAL_TRAITS, STARTER_STAT_POINTS, type CharacterDraft } from './rpg/characterCreation';
 import {
   CONSUMABLES, DEFAULT_STATS, MAX_FLASKS, applyXp,
   type ConsumableId, type DailyBuffId, type RpgStats, type StatKey,
@@ -155,8 +162,14 @@ export interface BoutOutcome {
 }
 
 interface Save {
-  characterCreated: boolean;
-  characterName: string;
+  introCompleted: boolean;
+  playerOriginId: OriginId;
+  playerHandle: string;
+  playerRace: RaceId;
+  playerSpecies: SpeciesId;
+  playerTags: CharacterTagId[];
+  playerInstrument: InstrumentId;
+  corruptedShell: boolean;
   day: number;
   timeOfDay: TimeOfDay;
   denarii: number;
@@ -226,10 +239,22 @@ const VALID_TRIMS = new Set(TRIM_GLOWS.map((t) => t.id));
 const VALID_AURAS = new Set<string>(AURAS.map((a) => a.id));
 const VALID_TRAILS = new Set<string>(TRAILS.map((t) => t.id));
 const VALID_BOSSES = new Set(DERELICT_BOSSES.map((b) => b.id));
+const VALID_ORIGINS = new Set<string>(ORIGIN_CHARACTERS.map((o) => o.id));
+const VALID_RACES = new Set<string>(['executables', 'archives', 'media', 'scratch']);
+const VALID_SPECIES = new Set<string>(SPECIES_LIST.map((s) => s.id));
+const VALID_HORNS = new Set<string>(DEMON_HORN_STYLES.map((h) => h.id));
+const VALID_TAGS = new Set<string>(CHARACTER_TAGS.map((t) => t.id));
+const VALID_INSTRUMENTS = new Set<string>(['crt_saw', 'glass_chime', 'bass_pulse', 'chip_arp']);
 
 const blank = (): Save => ({
-  characterCreated: false,
-  characterName: '',
+  introCompleted: false,
+  playerOriginId: 'custom',
+  playerHandle: 'GLADIATOR_01.TXT',
+  playerRace: 'executables',
+  playerSpecies: 'human',
+  playerTags: ['soldier', 'outlaw'],
+  playerInstrument: 'crt_saw',
+  corruptedShell: false,
   day: 1,
   timeOfDay: 'morning',
   denarii: 65,
@@ -377,11 +402,28 @@ export function loadSave(): Save {
       hairKind: ['crop', 'ponytail', 'hood', 'spikes'].includes(rawCos.hairKind) ? rawCos.hairKind : DEFAULT_COSMETICS.hairKind,
       hairColor: typeof rawCos.hairColor === 'string' ? rawCos.hairColor : DEFAULT_COSMETICS.hairColor,
       pantsColor: typeof rawCos.pantsColor === 'string' ? rawCos.pantsColor : DEFAULT_COSMETICS.pantsColor,
+      demonHorns: typeof rawCos.demonHorns === 'string' && VALID_HORNS.has(rawCos.demonHorns)
+        ? (rawCos.demonHorns as DemonHornStyle)
+        : DEFAULT_COSMETICS.demonHorns,
+      elfOrcMorph: typeof rawCos.elfOrcMorph === 'number' && Number.isFinite(rawCos.elfOrcMorph)
+        ? Math.max(0, Math.min(1, rawCos.elfOrcMorph))
+        : DEFAULT_COSMETICS.elfOrcMorph,
     };
 
+    const introDoneFallback = (Number.isFinite(p.wins) && p.wins > 0) || (Number.isFinite(p.day) && p.day > 1) || fame > 0;
+    const rawTags = Array.isArray(p.playerTags)
+      ? p.playerTags.filter((x: unknown): x is CharacterTagId => typeof x === 'string' && VALID_TAGS.has(x)).slice(0, 2)
+      : [];
+
     return {
-      characterCreated: p.characterCreated !== false,
-      characterName: typeof p.characterName === 'string' ? p.characterName : '',
+      introCompleted: typeof p.introCompleted === 'boolean' ? p.introCompleted : introDoneFallback,
+      playerOriginId: typeof p.playerOriginId === 'string' && VALID_ORIGINS.has(p.playerOriginId) ? (p.playerOriginId as OriginId) : b.playerOriginId,
+      playerHandle: typeof p.playerHandle === 'string' && p.playerHandle.trim() ? p.playerHandle.slice(0, 24) : b.playerHandle,
+      playerRace: typeof p.playerRace === 'string' && VALID_RACES.has(p.playerRace) ? (p.playerRace as RaceId) : b.playerRace,
+      playerSpecies: typeof p.playerSpecies === 'string' && VALID_SPECIES.has(p.playerSpecies) ? (p.playerSpecies as SpeciesId) : b.playerSpecies,
+      playerTags: rawTags.length ? rawTags : [...b.playerTags],
+      playerInstrument: typeof p.playerInstrument === 'string' && VALID_INSTRUMENTS.has(p.playerInstrument) ? (p.playerInstrument as InstrumentId) : b.playerInstrument,
+      corruptedShell: Boolean(p.corruptedShell),
       day: Number.isFinite(p.day) ? Math.max(1, p.day) : 1,
       timeOfDay: p.timeOfDay === 'dusk' ? 'dusk' : 'morning',
       denarii,
@@ -470,7 +512,6 @@ export interface BeaconHud {
 }
 
 interface GameState extends Save {
-  createCharacter: (draft: CharacterDraft) => boolean;
   scene: Scene;
   panel: StationId | null;
   near: StationId | null;
@@ -529,6 +570,30 @@ interface GameState extends Save {
   buyOrEquipAura: (id: AuraId) => boolean;
   buyOrEquipTrail: (id: TrailId) => boolean;
   applyRacePreset: (raceId: RaceId) => void;
+  previewCharacterDraft: (patch: {
+    playerRace?: RaceId;
+    playerSpecies?: SpeciesId;
+    demonHorns?: DemonHornStyle;
+    elfOrcMorph?: number;
+    playerHandle?: string;
+    corruptedShell?: boolean;
+    playerTags?: CharacterTagId[];
+    playerInstrument?: InstrumentId;
+    skinColor?: string;
+    hairKind?: HairKind;
+    hairColor?: string;
+    pantsColor?: string;
+    armorDye?: string;
+    trimGlow?: string;
+    visorColor?: string;
+    helmId?: string;
+    weaponId?: string;
+    offhandId?: string;
+    style?: StyleId;
+    weaponDrawn?: boolean;
+  }) => void;
+  completeCharacterCreation: (draft: CharacterDraft) => void;
+  reopenCharacterCreator: () => void;
   setNearStory: (id: string | null) => void;
   openStoryModal: (id: string | null) => void;
   chooseStoryOption: (storyId: string, verb: StoryChoiceVerb) => { outcomeText: string; completed: boolean } | null;
@@ -638,8 +703,14 @@ export const useGame = create<GameState>((set, get) => {
   const save = () => {
     const s = get();
     const payload: Save = {
-      characterCreated: s.characterCreated,
-      characterName: s.characterName,
+      introCompleted: s.introCompleted,
+      playerOriginId: s.playerOriginId,
+      playerHandle: s.playerHandle,
+      playerRace: s.playerRace,
+      playerSpecies: s.playerSpecies,
+      playerTags: s.playerTags,
+      playerInstrument: s.playerInstrument,
+      corruptedShell: s.corruptedShell,
       day: s.day,
       timeOfDay: s.timeOfDay,
       denarii: s.denarii,
@@ -708,31 +779,6 @@ export const useGame = create<GameState>((set, get) => {
 
   return {
     ...loadSave(),
-    createCharacter: (draft) => {
-      const state = get();
-      const preset = CLASS_PRESETS.find((item) => item.id === draft.presetId);
-      if (state.characterCreated || !preset || !RACIAL_TRAITS[draft.race] || allocatedTotal(draft.allocated) !== STARTER_STAT_POINTS ||
-          Object.values(draft.allocated).some((value) => !Number.isInteger(value) || value < 0)) return false;
-      const trait = RACIAL_TRAITS[draft.race];
-      const stats = { ...DEFAULT_STATS };
-      for (const key of Object.keys(stats) as StatKey[]) stats[key] += draft.allocated[key];
-      stats[trait.statKey] += 1;
-      set({
-        characterCreated: true,
-        characterName: formatFullFilename(draft.handleBase, draft.race, draft.corruptedShell),
-        stats,
-        style: preset.style,
-        loadout: { ...state.loadout, weaponId: preset.weaponId, offhandId: preset.offhandId, helmId: draft.helmId },
-        ownedWeapons: Array.from(new Set([...state.ownedWeapons, preset.weaponId])),
-        ownedOffhands: Array.from(new Set([...state.ownedOffhands, preset.offhandId])),
-        ownedHelms: Array.from(new Set([...state.ownedHelms, draft.helmId])),
-        ownedDyes: Array.from(new Set([...state.ownedDyes, draft.armorDye])),
-        ownedTrims: Array.from(new Set([...state.ownedTrims, draft.trimGlow])),
-        cosmetics: { ...state.cosmetics, armorDye: draft.armorDye, trimGlow: draft.trimGlow, visorColor: draft.visorColor, skinColor: draft.skinColor, hairKind: draft.hairKind, hairColor: draft.hairColor, pantsColor: draft.pantsColor },
-      });
-      save();
-      return true;
-    },
     scene: typeof location !== 'undefined' && location.search.includes('arena') ? 'arena' : 'ludus',
     panel: null,
     near: null,
@@ -991,6 +1037,113 @@ export const useGame = create<GameState>((set, get) => {
       });
       save();
     },
+    previewCharacterDraft: (patch) => {
+      const s = get();
+      set({
+        playerRace: patch.playerRace ?? s.playerRace,
+        playerSpecies: patch.playerSpecies ?? s.playerSpecies,
+        playerHandle: patch.playerHandle ?? s.playerHandle,
+        corruptedShell: patch.corruptedShell ?? s.corruptedShell,
+        playerTags: patch.playerTags ?? s.playerTags,
+        playerInstrument: patch.playerInstrument ?? s.playerInstrument,
+        style: patch.style ?? s.style,
+        weaponDrawn: patch.weaponDrawn ?? s.weaponDrawn,
+        cosmetics: {
+          ...s.cosmetics,
+          skinColor: patch.skinColor ?? s.cosmetics.skinColor,
+          hairKind: patch.hairKind ?? s.cosmetics.hairKind,
+          hairColor: patch.hairColor ?? s.cosmetics.hairColor,
+          pantsColor: patch.pantsColor ?? s.cosmetics.pantsColor,
+          armorDye: patch.armorDye ?? s.cosmetics.armorDye,
+          trimGlow: patch.trimGlow ?? s.cosmetics.trimGlow,
+          visorColor: patch.visorColor ?? s.cosmetics.visorColor,
+          demonHorns: patch.demonHorns ?? s.cosmetics.demonHorns,
+          elfOrcMorph: patch.elfOrcMorph ?? s.cosmetics.elfOrcMorph,
+        },
+        loadout: {
+          ...s.loadout,
+          weaponId: patch.weaponId ?? s.loadout.weaponId,
+          offhandId: patch.offhandId ?? s.loadout.offhandId,
+          helmId: patch.helmId ?? s.loadout.helmId,
+        },
+      });
+    },
+    completeCharacterCreation: (draft) => {
+      const s = get();
+      const preset = CLASS_PRESETS.find((p) => p.id === draft.presetId) ?? CLASS_PRESETS[0];
+      const fullHandle = formatFullFilename(draft.handleBase, draft.race, draft.corruptedShell, draft.species);
+      const nextWeapons = Array.from(new Set([...s.ownedWeapons, preset.weaponId]));
+      const nextOffhands = Array.from(new Set([...s.ownedOffhands, preset.offhandId]));
+      const nextHelms = Array.from(new Set([...s.ownedHelms, draft.helmId || 'none']));
+      const nextDyes = Array.from(new Set([...s.ownedDyes, draft.armorDye]));
+      const nextTrims = Array.from(new Set([...s.ownedTrims, draft.trimGlow]));
+
+      // Enforce 3 free attribute points max + racial +1 bonus
+      const nextStats: RpgStats = { ...DEFAULT_STATS };
+      const raceStatKey = RACIAL_TRAITS[draft.race].statKey;
+      nextStats[raceStatKey] += 1;
+      let rem = STARTER_STAT_POINTS;
+      for (const k of ['vit', 'str', 'agi', 'end', 'tec'] as const) {
+        const add = Math.min(rem, Math.max(0, Math.floor(draft.allocated[k] || 0)));
+        nextStats[k] += add;
+        rem -= add;
+      }
+
+      set({
+        introCompleted: true,
+        playerOriginId: draft.originId,
+        playerHandle: fullHandle,
+        playerRace: draft.race,
+        playerSpecies: draft.species,
+        playerTags: draft.tags.slice(0, 2),
+        playerInstrument: draft.instrument,
+        corruptedShell: draft.corruptedShell,
+        stats: nextStats,
+        statPoints: rem,
+        style: preset.style,
+        ownedWeapons: nextWeapons,
+        ownedOffhands: nextOffhands,
+        ownedHelms: nextHelms,
+        ownedDyes: nextDyes,
+        ownedTrims: nextTrims,
+        loadout: {
+          ...s.loadout,
+          weaponId: preset.weaponId,
+          offhandId: preset.offhandId,
+          helmId: draft.helmId || 'none',
+        },
+        cosmetics: {
+          ...s.cosmetics,
+          armorDye: draft.armorDye,
+          trimGlow: draft.trimGlow,
+          visorColor: draft.visorColor,
+          skinColor: draft.skinColor,
+          hairKind: draft.hairKind,
+          hairColor: draft.hairColor,
+          pantsColor: draft.pantsColor,
+          demonHorns: draft.demonHorns,
+          elfOrcMorph: draft.elfOrcMorph,
+        },
+        weaponDrawn: false,
+        atelierYaw: 0,
+        panel: null,
+        streetToast: {
+          speaker: `BOOT COMPLETE · ${fullHandle}`,
+          text: `Welcome to ROME-CACHE, ${fullHandle}. Press [V] for Light-Cycle or walk north to Purge Colosseum.`,
+          color: draft.visorColor,
+          id: ++toastId,
+        },
+      });
+      save();
+    },
+    reopenCharacterCreator: () => set({
+      introCompleted: false,
+      panel: null,
+      atlasOpen: false,
+      onCycle: false,
+      weaponDrawn: false,
+      atelierYaw: 0.35,
+    }),
     setNearStory: (nearStoryId) => { if (get().nearStoryId !== nearStoryId) set({ nearStoryId }); },
     openStoryModal: (activeStoryId) => set({ activeStoryId, panel: null, activePropertyId: null, atlasOpen: false }),
     clearPendingStoryDuel: () => set({ pendingStoryDuel: null }),

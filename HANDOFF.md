@@ -1,5 +1,32 @@
 # HANDOFF — BONEYARD (read this first)
 
+## Current handoff: 2026-12-13
+
+This section supersedes conflicting direction and completion claims in the historical notes below. The repository may still contain older systems; their presence does not make them current design goals.
+
+### Wyatt's direction
+- BONEYARD is a gladiator game in an old, derelict computer, not a Citadel, journaling, or productivity app. The player is a human who is not recognized as such among living file types.
+- Focus on one Roman-inspired Cache City and the Derelict Drive wilds. The core loop is combat, gear upgrades, and cosmetics. Property and quest systems are out of scope, even where legacy code remains.
+- Preserve the established neon PS1 aesthetic. NPC character references are PS1-era Silent Hill, Tomb Raider, and Resident Evil, not blocky toy figures.
+- The arena should be a bounded, front-view Tekken-style stage with foreground/background movement. The long-term world should be lively and whimsical without visually overwhelming the player. Dungeons and motion-perception ghosts are future ideas; ghost perception is undecided.
+- The current city population target is at most 0.2 NPCs per building, and wildlife is at most 0.1 animal sprites per tree or mushroom. Preserve the buffer between the city and the wilds.
+
+### This session
+- Finished the first-run character creator in `src/game/CharacterCreator.tsx`, gated by `src/game/App.tsx`. New players choose a handle, file-type guise, fighting school, three allocated attribute points, and appearance; the preview uses the in-game 3D fighter.
+- `src/game/store.ts` persists the character name, chosen equipment, stats, and appearance. Existing saves without the new completion flag are treated as established characters and skip the creator. Choices appear on the player in both the city and arena; chosen starter gear and colors are owned.
+- Creator data lives in `src/game/rpg/characterCreation.ts`; the shared model is `src/game/Gladiator.tsx`, styling is in `src/index.css`, and focused tests are in `src/game/tests/characterCreation.test.ts`. Unused origin, tag, and instrument definitions are not presented as implemented features.
+- Production build passed; `npm test` passed 99 tests across 11 files. A browser walkthrough created a character, entered the city, and verified the save after reload. The 3D preview rendered on desktop and mobile and its image changed on rotation. Automated mobile pointer hit-testing remained inconclusive; Wyatt should playtest the controls.
+- `npm run package:mac` built and signed the current app, verified its embedded bundle, and deployed it to `/Applications/BONEYARD.app` and `~/Desktop/BONEYARD.app`.
+- At Wyatt's request, native WebKit storage was moved aside while the app was closed so the next native launch starts fresh. Backup: `~/Library/WebKit/com.boneyard.game.backup-20261213-180159`. The original `~/Library/WebKit/com.boneyard.game` directory was absent at handoff; the new native first launch was not verified. Browser storage is separate.
+- At handoff, branch `boneyard` was at `6107c67` and the working tree was clean before this documentation update. Do not overwrite or reset Wyatt's save without permission.
+
+### Next session
+- Let Wyatt try the new creator in the packaged app, especially preview rotation, character appearance, and the transition into Cache City. Fix reported issues before expanding the feature.
+- Existing saves skip the introduction by design; there is no in-game new-game/reset flow in this implementation. Do not imply that changing a browser save resets the Mac app.
+- The project has a standing rule below that Wyatt playtests directly; clarify before further automated browser QA.
+
+## Historical notes
+
 Neon-shatter gladiator roguelite (*Spartacus: Legends* × *Nostalgaia* stick warriors × Citadel world). Branch: `boneyard`. Full plan + KPIs: `PLAN.md`.
 Unrelated to the Citadel project; repo is only a source of art/tech. Ludus = calm sanctuary (sparring only in Training Yard). No gore.
 **Standing Rule:** No browser QA — Wyatt playtests directly in the browser.

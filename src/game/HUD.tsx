@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { STATIONS } from './world/layout';
 import { COLOSSEUMS } from './world/universe';
 import { DERELICT_BOSSES, nearestDerelictBoss } from './world/derelictBosses';
-import { quarterAt, RACE_LIST } from './world/races';
+import { quarterAt, RACES, RACE_LIST, type RaceId } from './world/races';
 import { MEMORY_ECHOES } from './world/MemoryWoods';
 import { discountedCost, ownerShopDiscount } from './world/properties';
 import {
@@ -15,6 +15,15 @@ import { LADDER, LOOKS } from './arena/run';
 import {
   ARMOR_DYES, AURAS, RACE_PRESETS, resolveDyeHex, resolveTrimHex, TRAILS, TRIM_GLOWS, VISOR_SWATCHES,
 } from './rpg/cosmetics';
+import {
+  allocatedTotal, allocFromRecommended, buildInitialDraft, CHARACTER_TAGS, CLASS_PRESETS,
+  formatFullFilename, HAIR_STYLES, HAIR_SWATCHES, ORIGIN_CHARACTERS, PANT_SWATCHES,
+  RACIAL_TRAITS, RANDOM_HANDLES, STARTER_HELMS, STARTER_STAT_POINTS,
+  SYNTH_INSTRUMENTS, type CharacterDraft, type CharacterTagId, type OriginId, type PresetId,
+} from './rpg/characterCreation';
+import {
+  DEMON_HORN_STYLES, SPECIES_BY_ID, SPECIES_LIST, type DemonHornStyle, type SpeciesId,
+} from './rpg/species';
 import {
   BODIES, CAPES, ECHO_CORES, gearTierOf, gearUpgradeCost, HELMS, MAX_GEAR_TIER, OFFHANDS,
   resolveLoadout, WEAPONS, type GearSlot,
@@ -121,7 +130,21 @@ function TownStatusStrip() {
           display: 'grid', gap: 5, width: 244,
         }}
       >
-        {g.characterName && <div style={{ color: '#ffc95c', fontSize: 11, overflowWrap: 'anywhere' }}>{g.characterName}</div>}
+        <div style={{ color: '#3ff0ff', fontSize: 10, fontWeight: 700, letterSpacing: '.08em', overflowWrap: 'anywhere' }}>
+          {g.playerHandle}
+        </div>
+        {g.playerTags.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            {g.playerTags.map((tid) => {
+              const td = CHARACTER_TAGS.find((t) => t.id === tid);
+              return (
+                <span key={tid} style={{ fontSize: 8, padding: '1px 5px', border: `1px solid ${td?.color ?? '#ffc95c'}`, color: td?.color ?? '#ffc95c', background: '#07050e' }}>
+                  {td?.label ?? tid.toUpperCase()}
+                </span>
+              );
+            })}
+          </div>
+        )}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, letterSpacing: '.12em' }}>
           <span style={{ color: g.timeOfDay === 'morning' ? '#3ff0ff' : '#ff4fd8' }}>
             CYCLE {g.day}
@@ -434,6 +457,7 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' | 'stats
         <div style={{ display: 'flex', gap: 5 }}>
           <button className="clickable btn" style={{ padding: '4px 8px', fontSize: 10 }} onClick={() => g.rotateAtelier(-0.65)}>◀ SPIN</button>
           <button className="clickable btn" style={{ padding: '4px 8px', fontSize: 10 }} onClick={() => g.rotateAtelier(0.65)}>SPIN ▶</button>
+          <button className="clickable btn" style={{ padding: '4px 8px', fontSize: 10, borderColor: '#3ff0ff', color: '#3ff0ff' }} onClick={() => g.reopenCharacterCreator()}>RE-FORGE</button>
           <button className="clickable btn" style={{ padding: '4px 9px', fontSize: 10 }} onClick={() => g.openPanel(null)}>CLOSE</button>
         </div>
       </div>
@@ -2067,6 +2091,817 @@ function ArenaHud() {
   );
 }
 
+type CreatorTab = 'origin' | 'race' | 'appearance' | 'preset' | 'tags';
+const CREATOR_TABS: { id: CreatorTab; label: string; color: string }[] = [
+  { id: 'origin', label: '1. ORIGIN', color: '#ffc95c' },
+  { id: 'race', label: '2. RACE', color: '#ff8a3d' },
+  { id: 'appearance', label: '3. APPEARANCE', color: '#ff4fd8' },
+  { id: 'preset', label: '4. PRESET', color: '#4dffa0' },
+  { id: 'tags', label: '5. TAGS', color: '#3ff0ff' },
+];
+
+function CharacterCreatorIntro() {
+  const g = useGame();
+  const [tab, setTab] = useState<CreatorTab>('origin');
+  const [draft, setDraft] = useState<CharacterDraft>(() => buildInitialDraft(g.playerOriginId));
+
+  const syncPreview = (next: CharacterDraft, weaponDrawnOverride?: boolean) => {
+    const preset = CLASS_PRESETS.find((p) => p.id === next.presetId) ?? CLASS_PRESETS[0];
+    g.previewCharacterDraft({
+      playerRace: next.race,
+      playerSpecies: next.species,
+      demonHorns: next.demonHorns,
+      elfOrcMorph: next.elfOrcMorph,
+      playerHandle: formatFullFilename(next.handleBase, next.race, next.corruptedShell, next.species),
+      corruptedShell: next.corruptedShell,
+      playerTags: next.tags,
+      playerInstrument: next.instrument,
+      skinColor: next.skinColor,
+      hairKind: next.hairKind,
+      hairColor: next.hairColor,
+      pantsColor: next.pantsColor,
+      armorDye: next.armorDye,
+      trimGlow: next.trimGlow,
+      visorColor: next.visorColor,
+      helmId: next.helmId,
+      weaponId: preset.weaponId,
+      offhandId: preset.offhandId,
+      style: preset.style,
+      weaponDrawn: weaponDrawnOverride ?? (tab === 'preset'),
+    });
+  };
+
+  useEffect(() => {
+    syncPreview(draft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const updateDraft = (patch: Partial<CharacterDraft>, weaponDrawnOverride?: boolean) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    syncPreview(next, weaponDrawnOverride);
+  };
+
+  const selectSpecies = (speciesId: SpeciesId) => {
+    const sp = SPECIES_BY_ID[speciesId];
+    updateDraft({
+      species: speciesId,
+      race: sp.defaultQuarter,
+      skinColor: sp.skinSwatches[0].color,
+      hairColor: sp.defaultHairColor,
+      armorDye: g.ownedDyes.includes(sp.defaultArmorDye) ? sp.defaultArmorDye : draft.armorDye,
+      trimGlow: g.ownedTrims.includes(sp.defaultTrimGlow) ? sp.defaultTrimGlow : draft.trimGlow,
+    });
+  };
+
+  const selectOrigin = (originId: OriginId) => {
+    const next = buildInitialDraft(originId);
+    setDraft(next);
+    syncPreview(next);
+  };
+
+  const selectPreset = (presetId: PresetId) => {
+    updateDraft({ presetId, allocated: allocFromRecommended(presetId) }, true);
+  };
+
+  const randomizeAppearance = () => {
+    const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
+    const freeDyes = ARMOR_DYES.filter((d) => g.ownedDyes.includes(d.id) || d.cost === 0);
+    const freeTrims = TRIM_GLOWS.filter((t) => g.ownedTrims.includes(t.id) || t.cost === 0);
+    const spSwatches = SPECIES_BY_ID[draft.species].skinSwatches;
+    updateDraft({
+      handleBase: pick(RANDOM_HANDLES),
+      skinColor: pick(spSwatches).color,
+      hairKind: pick(HAIR_STYLES).id,
+      hairColor: pick(HAIR_SWATCHES),
+      pantsColor: pick(PANT_SWATCHES),
+      armorDye: pick(freeDyes).id,
+      trimGlow: pick(freeTrims).id,
+      visorColor: pick(VISOR_SWATCHES).hex,
+      helmId: pick(STARTER_HELMS).id,
+      demonHorns: pick(DEMON_HORN_STYLES).id,
+      elfOrcMorph: Math.round(Math.random() * 10) / 10,
+    });
+  };
+
+  const toggleTag = (tid: CharacterTagId) => {
+    if (draft.tags.includes(tid)) {
+      if (draft.tags.length > 1) updateDraft({ tags: draft.tags.filter((x) => x !== tid) });
+      return;
+    }
+    const nextTags = draft.tags.length >= 2 ? [draft.tags[1], tid] : [...draft.tags, tid];
+    updateDraft({ tags: nextTags });
+  };
+
+  const bumpStat = (key: keyof typeof draft.allocated, delta: 1 | -1) => {
+    const used = allocatedTotal(draft.allocated);
+    const cur = draft.allocated[key];
+    if (delta > 0 && used >= STARTER_STAT_POINTS) return;
+    if (delta < 0 && cur <= 0) return;
+    updateDraft({ allocated: { ...draft.allocated, [key]: cur + delta } });
+  };
+
+  const fullHandle = formatFullFilename(draft.handleBase, draft.race, draft.corruptedShell, draft.species);
+  const originDef = ORIGIN_CHARACTERS.find((o) => o.id === draft.originId) ?? ORIGIN_CHARACTERS[0];
+  const speciesDef = SPECIES_BY_ID[draft.species];
+  const raceDef = RACES[draft.race];
+  const trait = RACIAL_TRAITS[draft.race];
+  const remPts = STARTER_STAT_POINTS - allocatedTotal(draft.allocated);
+  const curTabIdx = CREATOR_TABS.findIndex((t) => t.id === tab);
+
+  return (
+    <>
+      {/* Bottom-left live 3D character turntable toolbar */}
+      <div
+        className="ps1-box clickable"
+        style={{
+          position: 'absolute', bottom: 20, left: 20, padding: '8px 12px',
+          display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', zIndex: 35,
+        }}
+      >
+        <button className="clickable btn" style={{ padding: '5px 10px', fontSize: 10 }} onClick={() => g.rotateAtelier(-0.6)}>◀ ROTATE</button>
+        <button className="clickable btn" style={{ padding: '5px 10px', fontSize: 10 }} onClick={() => g.rotateAtelier(0.6)}>ROTATE ▶</button>
+        <button
+          className="clickable btn"
+          style={{ padding: '5px 10px', fontSize: 10, borderColor: g.weaponDrawn ? '#ff8a3d' : '#4dffa0', color: g.weaponDrawn ? '#ff8a3d' : '#4dffa0' }}
+          onClick={() => g.previewCharacterDraft({ weaponDrawn: !g.weaponDrawn })}
+        >
+          {g.weaponDrawn ? 'SHEATHE' : 'DRAW WEAPON'}
+        </button>
+        <button className="clickable btn" style={{ padding: '5px 10px', fontSize: 10, borderColor: '#ff4fd8', color: '#ff4fd8' }} onClick={randomizeAppearance}>
+          RANDOMIZE LOOK
+        </button>
+      </div>
+
+      {/* Right-hand DOS2 5-Tab Character Creator Sheet */}
+      <div
+        className="ps1-box clickable"
+        style={{
+          position: 'absolute', top: 44, right: 18, bottom: 20,
+          width: 'min(560px, 54vw)', padding: '14px 16px',
+          display: 'flex', flexDirection: 'column', gap: 10, zIndex: 35,
+          overflow: 'hidden',
+        }}
+      >
+        {/* Header */}
+        <div style={{ borderBottom: '1px solid #c99b4355', paddingBottom: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div>
+              <div style={{ fontSize: 9, color: '#ffc95c', letterSpacing: '.18em' }}>DERELICT DRIVE OS // 1999</div>
+              <h2 className="ps1-heading" style={{ fontSize: 20, color: '#3ff0ff', letterSpacing: '.16em', margin: 0 }}>
+                CHARACTER CREATION
+              </h2>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: draft.corruptedShell ? '#4dffa0' : '#ffc95c', letterSpacing: '.08em' }}>
+                {fullHandle}
+              </div>
+              <div style={{ fontSize: 9, color: '#cfc6e8' }}>
+                {speciesDef.name} ({speciesDef.fileType}) · {raceDef.name} · {CLASS_PRESETS.find((p) => p.id === draft.presetId)?.name}
+              </div>
+            </div>
+          </div>
+          <div style={{ fontSize: 10, color: '#a99dc4', marginTop: 4 }}>
+            An abandoned computer where forgotten files built ROME-CACHE. Choose who you compile as — nobody suspects you are human.
+          </div>
+        </div>
+
+        {/* 5 DOS2 Tabs */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4 }}>
+          {CREATOR_TABS.map((t) => (
+            <button
+              key={t.id}
+              className="clickable btn"
+              style={{
+                padding: '7px 4px', fontSize: 9.5, letterSpacing: '.06em', width: '100%',
+                borderColor: tab === t.id ? t.color : '#4d3f66',
+                color: tab === t.id ? t.color : '#cfc6e8',
+                background: tab === t.id ? '#1c1530' : '#090713',
+              }}
+              onClick={() => {
+                setTab(t.id);
+                if (t.id === 'preset') syncPreview(draft, true);
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Scrollable Tab Body */}
+        <div style={{ flex: 1, overflowY: 'auto', display: 'grid', gap: 10, alignContent: 'start', paddingRight: 4 }}>
+          {tab === 'origin' && (
+            <div style={{ display: 'grid', gap: 9 }}>
+              <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.12em' }}>
+                ORIGIN STORY (CUSTOM OR PRE-WRITTEN FILE)
+              </div>
+              <div style={{ display: 'grid', gap: 5 }}>
+                {ORIGIN_CHARACTERS.map((o) => {
+                  const sel = draft.originId === o.id;
+                  const rColor = RACES[o.race].primary;
+                  return (
+                    <button
+                      key={o.id}
+                      className="clickable btn"
+                      style={{
+                        width: '100%', textAlign: 'left', padding: '8px 10px',
+                        borderColor: sel ? rColor : '#4d3f66',
+                        background: sel ? '#18132b' : '#0a0714',
+                        display: 'grid', gap: 2,
+                      }}
+                      onClick={() => selectOrigin(o.id)}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: sel ? rColor : '#e9e6ff' }}>
+                          {sel ? '▶ ' : ''}{o.name}
+                        </span>
+                        <span style={{ fontSize: 9, color: '#cfc6e8' }}>{o.tags.map((x) => x.toUpperCase()).join(' · ')}</span>
+                      </div>
+                      <div style={{ fontSize: 10, color: '#a99dc4' }}>{o.title}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{ padding: '9px 11px', background: '#07050e', border: `1px solid ${raceDef.primary}66`, fontSize: 10, color: '#e9e6ff', lineHeight: 1.45 }}>
+                {originDef.backstory}
+              </div>
+
+              <button
+                className="clickable btn"
+                style={{
+                  width: '100%', textAlign: 'left', padding: '8px 10px',
+                  borderColor: draft.corruptedShell ? '#4dffa0' : '#4d3f66',
+                  background: draft.corruptedShell ? '#0e241b' : '#0a0714',
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                }}
+                onClick={() => updateDraft({ corruptedShell: !draft.corruptedShell })}
+              >
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: draft.corruptedShell ? '#4dffa0' : '#cfc6e8' }}>
+                    {draft.corruptedShell ? '☑ ' : '☐ '}CORRUPTED SHELL (.COR UNDEAD MODIFIER)
+                  </div>
+                  <div style={{ fontSize: 9, color: '#a99dc4' }}>
+                    Phosphor-green damaged sector skin when unmasked. Keep a helm on in polite company or embrace the glitch!
+                  </div>
+                </div>
+                <span style={{ fontSize: 10, color: draft.corruptedShell ? '#4dffa0' : '#8e84a8' }}>
+                  {draft.corruptedShell ? 'ACTIVE' : 'OFF'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {tab === 'race' && (
+            <div style={{ display: 'grid', gap: 9 }}>
+              <div style={{ fontSize: 10, color: '#ff8a3d', letterSpacing: '.12em' }}>
+                CHOOSE YOUR SPECIES (7 PS1 FANTASY FILE LINEAGES)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                {SPECIES_LIST.map((sp) => {
+                  const sel = draft.species === sp.id;
+                  return (
+                    <button
+                      key={sp.id}
+                      className="clickable btn"
+                      style={{
+                        textAlign: 'left', padding: '7px 9px',
+                        borderColor: sel ? sp.accent : '#4d3f66',
+                        background: sel ? '#18132b' : '#0a0714',
+                        display: 'grid', gap: 2,
+                      }}
+                      onClick={() => selectSpecies(sp.id)}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: sel ? sp.accent : '#e9e6ff' }}>
+                          {sel ? '▶ ' : ''}{sp.name}
+                        </span>
+                        <span style={{ fontSize: 9.5, fontWeight: 700, color: sp.accent }}>{sp.fileType}</span>
+                      </div>
+                      <div style={{ fontSize: 9, color: '#cfc6e8', lineHeight: 1.3 }}>{sp.tagline}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Selected Species Spotlight Card */}
+              <div style={{ padding: '8px 10px', background: '#07050e', border: `1px solid ${speciesDef.accent}88`, display: 'grid', gap: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: speciesDef.accent }}>
+                    {speciesDef.name} · {speciesDef.fileType} LINEAGE
+                  </span>
+                  <span style={{ fontSize: 9, color: '#4dffa0' }}>
+                    {speciesDef.visualTraits.join(' · ')}
+                  </span>
+                </div>
+                <div style={{ fontSize: 9.5, color: '#e9e6ff', lineHeight: 1.4 }}>{speciesDef.lore}</div>
+              </div>
+
+              {/* DEMON (TIEFLING): 4 Selectable Horn Silhouettes */}
+              {draft.species === 'demon' && (
+                <div style={{ padding: '8px 10px', background: '#160b1d', border: '1px solid #ff48b0', display: 'grid', gap: 6 }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: '#ff48b0', letterSpacing: '.1em' }}>
+                    TIEFLING HORN SILHOUETTE (4 CARVED STYLES)
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                    {DEMON_HORN_STYLES.map((hs) => {
+                      const sel = draft.demonHorns === hs.id;
+                      return (
+                        <button
+                          key={hs.id}
+                          className="clickable btn"
+                          style={{
+                            textAlign: 'left', padding: '5px 8px', fontSize: 9.5,
+                            borderColor: sel ? '#ff48b0' : '#4d3f66',
+                            background: sel ? '#2a1235' : '#0b0714',
+                            color: sel ? '#ff85e2' : '#cfc6e8',
+                          }}
+                          onClick={() => updateDraft({ demonHorns: hs.id as DemonHornStyle })}
+                        >
+                          <div style={{ fontWeight: 700 }}>{sel ? '▶ ' : ''}{hs.label}</div>
+                          <div style={{ fontSize: 8.5, color: '#a99dc4' }}>{hs.desc}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* ELF <-> ORC SPECTRUM: Continuous Morph Slider + Presets */}
+              {draft.species === 'elf' && (
+                <div style={{ padding: '8px 10px', background: '#0b1810', border: '1px solid #8cf05a', display: 'grid', gap: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: '#8cf05a', letterSpacing: '.1em' }}>
+                      WOOD ELF ↔ WAR-ORC MORPH SPECTRUM
+                    </span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: '#ffc95c' }}>
+                      {Math.round(draft.elfOrcMorph * 100)}% {draft.elfOrcMorph >= 0.7 ? 'ORC' : draft.elfOrcMorph <= 0.3 ? 'WOOD ELF' : 'HYBRID'}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(draft.elfOrcMorph * 100)}
+                    onChange={(e) => {
+                      const m = Number(e.target.value) / 100;
+                      const sp = SPECIES_BY_ID.elf.skinSwatches;
+                      const skin = m >= 0.68 ? sp[3].color : m >= 0.35 ? sp[2].color : sp[0].color;
+                      updateDraft({ elfOrcMorph: m, skinColor: skin });
+                    }}
+                    style={{ width: '100%', accentColor: '#8cf05a', cursor: 'pointer' }}
+                  />
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+                    {[
+                      { label: 'WOOD ELF (0%)', m: 0, skin: SPECIES_BY_ID.elf.skinSwatches[0].color },
+                      { label: 'WILD MER (50%)', m: 0.5, skin: SPECIES_BY_ID.elf.skinSwatches[2].color },
+                      { label: 'WAR-ORC (100%)', m: 1.0, skin: SPECIES_BY_ID.elf.skinSwatches[3].color },
+                    ].map((pr) => (
+                      <button
+                        key={pr.label}
+                        className="clickable btn"
+                        style={{
+                          padding: '4px 6px', fontSize: 9,
+                          borderColor: Math.abs(draft.elfOrcMorph - pr.m) < 0.12 ? '#8cf05a' : '#4d3f66',
+                          color: Math.abs(draft.elfOrcMorph - pr.m) < 0.12 ? '#8cf05a' : '#cfc6e8',
+                        }}
+                        onClick={() => updateDraft({ elfOrcMorph: pr.m, skinColor: pr.skin })}
+                      >
+                        {pr.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Home Cache City District + Racial Trait */}
+              <div style={{ fontSize: 10, color: '#3ff0ff', letterSpacing: '.1em', marginTop: 2 }}>
+                HOME CACHE DISTRICT (+1 PASSIVE ATTRIBUTE &amp; FACTION JACKET)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                {RACE_LIST.map((r) => {
+                  const rt = RACIAL_TRAITS[r.id];
+                  const sel = draft.race === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      className="clickable btn"
+                      style={{
+                        textAlign: 'left', padding: '6px 8px',
+                        borderColor: sel ? r.primary : '#4d3f66',
+                        background: sel ? '#18132b' : '#0a0714',
+                        display: 'grid', gap: 1,
+                      }}
+                      onClick={() => updateDraft({ race: r.id })}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: sel ? r.primary : '#e9e6ff' }}>
+                          {sel ? '▶ ' : ''}{r.name}
+                        </span>
+                        <span style={{ fontSize: 9, fontWeight: 700, color: '#4dffa0' }}>+1 {rt.statKey.toUpperCase()}</span>
+                      </div>
+                      <div style={{ fontSize: 8.5, color: '#a99dc4' }}>{rt.traitName} · {r.archetype}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {tab === 'appearance' && (
+            <div style={{ display: 'grid', gap: 9 }}>
+              <div>
+                <div style={{ fontSize: 10, color: '#3ff0ff', letterSpacing: '.1em', marginBottom: 4 }}>FILENAME HANDLE</div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    type="text"
+                    value={draft.handleBase}
+                    maxLength={16}
+                    onChange={(e) => updateDraft({ handleBase: e.target.value })}
+                    style={{
+                      flex: 1, padding: '6px 9px', background: '#07050e', color: '#e9e6ff',
+                      border: '1px solid #3ff0ff', fontFamily: 'inherit', fontSize: 12,
+                    }}
+                    placeholder="ENTER HANDLE"
+                  />
+                  <button
+                    className="clickable btn"
+                    style={{ padding: '6px 10px', fontSize: 10 }}
+                    onClick={() => updateDraft({ handleBase: RANDOM_HANDLES[Math.floor(Math.random() * RANDOM_HANDLES.length)] })}
+                  >
+                    DICE
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div>
+                  <div style={{ fontSize: 9.5, color: '#ffc95c', marginBottom: 4 }}>
+                    SKIN / SCALE / FUR TONE ({speciesDef.name})
+                  </div>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    {speciesDef.skinSwatches.map((sw) => (
+                      <button
+                        key={sw.color}
+                        title={sw.name}
+                        className="clickable btn"
+                        style={{ width: 26, height: 22, padding: 0, background: sw.color, borderColor: draft.skinColor === sw.color ? '#ffffff' : '#4d3f66', borderWidth: draft.skinColor === sw.color ? 2 : 1 }}
+                        onClick={() => updateDraft({ skinColor: sw.color })}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 9.5, color: '#ffc95c', marginBottom: 4 }}>HAIR COLOR</div>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    {HAIR_SWATCHES.map((hex) => (
+                      <button
+                        key={hex}
+                        className="clickable btn"
+                        style={{ width: 26, height: 22, padding: 0, background: hex, borderColor: draft.hairColor === hex ? '#ffffff' : '#4d3f66', borderWidth: draft.hairColor === hex ? 2 : 1 }}
+                        onClick={() => updateDraft({ hairColor: hex })}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div>
+                  <div style={{ fontSize: 9.5, color: '#ff4fd8', marginBottom: 4 }}>HAIR STYLE</div>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    {HAIR_STYLES.map((hs) => (
+                      <button
+                        key={hs.id}
+                        className="clickable btn"
+                        style={{
+                          padding: '4px 7px', fontSize: 9,
+                          borderColor: draft.hairKind === hs.id ? '#ff4fd8' : '#4d3f66',
+                          color: draft.hairKind === hs.id ? '#ff4fd8' : '#cfc6e8',
+                        }}
+                        onClick={() => updateDraft({ hairKind: hs.id, helmId: 'none' })}
+                      >
+                        {hs.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 9.5, color: '#ff4fd8', marginBottom: 4 }}>HEADGEAR / MASK</div>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    {STARTER_HELMS.map((hm) => (
+                      <button
+                        key={hm.id}
+                        className="clickable btn"
+                        style={{
+                          padding: '4px 7px', fontSize: 9,
+                          borderColor: draft.helmId === hm.id ? '#3ff0ff' : '#4d3f66',
+                          color: draft.helmId === hm.id ? '#3ff0ff' : '#cfc6e8',
+                        }}
+                        onClick={() => updateDraft({ helmId: hm.id })}
+                      >
+                        {hm.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {draft.species === 'demon' && (
+                <div>
+                  <div style={{ fontSize: 9.5, color: '#ff48b0', marginBottom: 4 }}>DEMON HORN SILHOUETTE</div>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    {DEMON_HORN_STYLES.map((hs) => (
+                      <button
+                        key={hs.id}
+                        className="clickable btn"
+                        style={{
+                          padding: '4px 8px', fontSize: 9,
+                          borderColor: draft.demonHorns === hs.id ? '#ff48b0' : '#4d3f66',
+                          color: draft.demonHorns === hs.id ? '#ff85e2' : '#cfc6e8',
+                        }}
+                        onClick={() => updateDraft({ demonHorns: hs.id as DemonHornStyle })}
+                      >
+                        {hs.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {draft.species === 'elf' && (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, color: '#8cf05a', marginBottom: 3 }}>
+                    <span>ELF ↔ ORC BUILD &amp; TUSKS</span>
+                    <span>{Math.round(draft.elfOrcMorph * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(draft.elfOrcMorph * 100)}
+                    onChange={(e) => {
+                      const m = Number(e.target.value) / 100;
+                      const sp = SPECIES_BY_ID.elf.skinSwatches;
+                      const skin = m >= 0.68 ? sp[3].color : m >= 0.35 ? sp[2].color : sp[0].color;
+                      updateDraft({ elfOrcMorph: m, skinColor: skin });
+                    }}
+                    style={{ width: '100%', accentColor: '#8cf05a', cursor: 'pointer' }}
+                  />
+                </div>
+              )}
+
+              <div>
+                <div style={{ fontSize: 9.5, color: '#ffc95c', marginBottom: 4 }}>JACKET / ARMOR DYE</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                  {ARMOR_DYES.filter((d) => g.ownedDyes.includes(d.id) || d.cost === 0).map((d) => (
+                    <button
+                      key={d.id}
+                      className="clickable btn"
+                      style={{
+                        padding: '4px 7px', fontSize: 9, display: 'flex', alignItems: 'center', gap: 4,
+                        borderColor: draft.armorDye === d.id ? d.hex : '#4d3f66',
+                        color: draft.armorDye === d.id ? d.hex : '#cfc6e8',
+                      }}
+                      onClick={() => updateDraft({ armorDye: d.id })}
+                    >
+                      <span style={{ width: 9, height: 9, background: d.hex, display: 'inline-block' }} />
+                      {d.name.split(' ')[1] ?? d.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div>
+                  <div style={{ fontSize: 9.5, color: '#4dffa0', marginBottom: 4 }}>TROUSERS TINT</div>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    {PANT_SWATCHES.map((hex) => (
+                      <button
+                        key={hex}
+                        className="clickable btn"
+                        style={{ width: 24, height: 20, padding: 0, background: hex, borderColor: draft.pantsColor === hex ? '#ffffff' : '#4d3f66', borderWidth: draft.pantsColor === hex ? 2 : 1 }}
+                        onClick={() => updateDraft({ pantsColor: hex })}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 9.5, color: '#4dffa0', marginBottom: 4 }}>TRIM &amp; VISOR GLOW</div>
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    {TRIM_GLOWS.filter((t) => g.ownedTrims.includes(t.id) || t.cost === 0).map((t) => (
+                      <button
+                        key={t.id}
+                        className="clickable btn"
+                        style={{
+                          padding: '3px 6px', fontSize: 9,
+                          borderColor: draft.trimGlow === t.id ? t.hex : '#4d3f66',
+                          color: draft.trimGlow === t.id ? t.hex : '#cfc6e8',
+                        }}
+                        onClick={() => updateDraft({ trimGlow: t.id, visorColor: t.hex })}
+                      >
+                        {t.name.split(' ')[1] ?? t.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* DOS2-inspired Musical Theme Instrument */}
+              <div>
+                <div style={{ fontSize: 9.5, color: '#3ff0ff', letterSpacing: '.1em', marginBottom: 4 }}>THEME INSTRUMENT (CLICK TO AUDITION)</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                  {SYNTH_INSTRUMENTS.map((ins) => {
+                    const sel = draft.instrument === ins.id;
+                    return (
+                      <button
+                        key={ins.id}
+                        className="clickable btn"
+                        style={{
+                          padding: '5px 8px', textAlign: 'left', fontSize: 9.5,
+                          borderColor: sel ? '#3ff0ff' : '#4d3f66',
+                          color: sel ? '#3ff0ff' : '#e9e6ff',
+                          background: sel ? '#122238' : '#0a0714',
+                        }}
+                        onClick={() => {
+                          sfx.instrumentPreview(ins.id);
+                          updateDraft({ instrument: ins.id });
+                        }}
+                      >
+                        <div style={{ fontWeight: 700 }}>{sel ? '♪ ' : ''}{ins.label}</div>
+                        <div style={{ fontSize: 8.5, color: '#a99dc4' }}>{ins.note}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'preset' && (
+            <div style={{ display: 'grid', gap: 9 }}>
+              <div style={{ fontSize: 10, color: '#4dffa0', letterSpacing: '.12em' }}>
+                FIGHTING PRESET (STARTER WEAPON + MOVESET — CLASSLESS SYSTEM)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                {CLASS_PRESETS.map((pr) => {
+                  const sel = draft.presetId === pr.id;
+                  return (
+                    <button
+                      key={pr.id}
+                      className="clickable btn"
+                      style={{
+                        textAlign: 'left', padding: '7px 9px',
+                        borderColor: sel ? '#4dffa0' : '#4d3f66',
+                        background: sel ? '#11241c' : '#0a0714',
+                        display: 'grid', gap: 2,
+                      }}
+                      onClick={() => selectPreset(pr.id)}
+                    >
+                      <div style={{ fontSize: 11, fontWeight: 700, color: sel ? '#4dffa0' : '#e9e6ff' }}>
+                        {sel ? '▶ ' : ''}{pr.name}
+                      </div>
+                      <div style={{ fontSize: 9, color: '#a99dc4', lineHeight: 1.35 }}>{pr.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
+                <span style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.1em' }}>
+                  ATTRIBUTES (BASE 1 + {trait.statKey.toUpperCase()} +1 RACIAL)
+                </span>
+                <span style={{ fontSize: 10, fontWeight: 700, color: remPts > 0 ? '#4dffa0' : '#a99dc4' }}>
+                  {remPts} PTS LEFT
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gap: 5 }}>
+                {STAT_KEYS.map((k) => {
+                  const info = STAT_INFO[k];
+                  const racial = trait.statKey === k ? 1 : 0;
+                  const added = draft.allocated[k];
+                  const totalVal = 1 + racial + added;
+                  return (
+                    <div
+                      key={k}
+                      style={{
+                        display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
+                        padding: '5px 8px', background: '#07050e', border: `1px solid ${racial ? info.color : '#2f2745'}`,
+                      }}
+                    >
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: 10, color: info.color, fontWeight: 700 }}>
+                          {info.short} · {info.label} {racial > 0 ? '(+1 RACE)' : ''}
+                        </div>
+                        <div style={{ fontSize: 8.5, color: '#a99dc4' }}>{info.desc}</div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <button
+                          className="clickable btn"
+                          style={{ width: 22, height: 22, padding: 0, fontSize: 12, opacity: added > 0 ? 1 : 0.35 }}
+                          onClick={() => bumpStat(k, -1)}
+                        >
+                          -
+                        </button>
+                        <span style={{ width: 22, textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#e9e6ff' }}>{totalVal}</span>
+                        <button
+                          className="clickable btn"
+                          style={{ width: 22, height: 22, padding: 0, fontSize: 12, borderColor: info.color, color: info.color, opacity: remPts > 0 ? 1 : 0.35 }}
+                          onClick={() => bumpStat(k, 1)}
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {tab === 'tags' && (
+            <div style={{ display: 'grid', gap: 9 }}>
+              <div style={{ fontSize: 10, color: '#3ff0ff', letterSpacing: '.12em' }}>
+                CHOOSE 2 BACKGROUND TAGS ({draft.tags.length}/2) — UNLOCKS UNIQUE NPC DIALOGUE &amp; PERKS
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                {CHARACTER_TAGS.map((tg) => {
+                  const sel = draft.tags.includes(tg.id);
+                  return (
+                    <button
+                      key={tg.id}
+                      className="clickable btn"
+                      style={{
+                        textAlign: 'left', padding: '8px 9px',
+                        borderColor: sel ? tg.color : '#4d3f66',
+                        background: sel ? '#18142b' : '#0a0714',
+                        display: 'grid', gap: 2,
+                      }}
+                      onClick={() => toggleTag(tg.id)}
+                    >
+                      <div style={{ fontSize: 11, fontWeight: 700, color: sel ? tg.color : '#e9e6ff' }}>
+                        {sel ? '★ ' : ''}{tg.label}
+                      </div>
+                      <div style={{ fontSize: 9, color: '#cfc6e8', lineHeight: 1.35 }}>{tg.perk}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{ padding: '8px 10px', background: '#07050e', border: '1px solid #3ff0ff55', display: 'grid', gap: 4, fontSize: 10 }}>
+                <div style={{ color: '#ffc95c', fontWeight: 700, letterSpacing: '.1em' }}>READY FOR ROME-CACHE · QUICK CONTROLS</div>
+                <div style={{ color: '#cfc6e8' }}>
+                  <b>[WASD]</b> Run · <b>[V]</b> Summon Light-Cycle · <b>[T]</b> Greet NPCs (Use your Tags!) · <b>[C]</b> Atelier · <b>[ENTER]</b> Colosseum
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        <div style={{ borderTop: '1px solid #c99b4355', paddingTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              className="clickable btn"
+              style={{ padding: '7px 12px', fontSize: 10, opacity: curTabIdx > 0 ? 1 : 0.4 }}
+              disabled={curTabIdx <= 0}
+              onClick={() => setTab(CREATOR_TABS[Math.max(0, curTabIdx - 1)].id)}
+            >
+              ◀ BACK
+            </button>
+            <button
+              className="clickable btn"
+              style={{ padding: '7px 12px', fontSize: 10, opacity: curTabIdx < CREATOR_TABS.length - 1 ? 1 : 0.4 }}
+              disabled={curTabIdx >= CREATOR_TABS.length - 1}
+              onClick={() => {
+                const nextT = CREATOR_TABS[Math.min(CREATOR_TABS.length - 1, curTabIdx + 1)].id;
+                setTab(nextT);
+                if (nextT === 'preset') syncPreview(draft, true);
+              }}
+            >
+              NEXT ▶
+            </button>
+          </div>
+          <button
+            className="clickable btn"
+            style={{
+              padding: '9px 16px', fontSize: 11, fontWeight: 700, letterSpacing: '.1em',
+              borderColor: '#4dffa0', color: '#07140d', background: '#4dffa0',
+            }}
+            onClick={() => {
+              sfx.restoreWave();
+              g.completeCharacterCreation(draft);
+            }}
+          >
+            VENTURE FORTH ▶
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function HUD() {
   const near = useGame((s) => s.near);
   const nearEchoId = useGame((s) => s.nearEchoId);
@@ -2085,6 +2920,7 @@ export function HUD() {
   const onCycle = useGame((s) => s.onCycle);
   const weaponDrawn = useGame((s) => s.weaponDrawn);
   const nearNpc = useGame((s) => s.nearNpc);
+  const introCompleted = useGame((s) => s.introCompleted);
   const station = near && near !== 'board' ? STATIONS.find((s) => s.id === near) : null;
   const nearEcho = nearEchoId ? MEMORY_ECHOES.find((e) => e.id === nearEchoId) : null;
   const nearBoss = nearBossId ? DERELICT_BOSSES.find((b) => b.id === nearBossId) : null;
@@ -2105,16 +2941,17 @@ export function HUD() {
 
   const activeColosseumId = useGame((s) => s.activeColosseumId);
   const activeCol = COLOSSEUMS.find((c) => c.id === activeColosseumId) ?? COLOSSEUMS[0];
+  const showIntro = !introCompleted && scene === 'ludus';
   return (
     <div className="hud">
       <div className="title">BONEYARD · {scene === 'ludus' ? currentRegionName : activeCol.name}</div>
       <TopRightControls />
-      <TownStatusStrip />
-      <StreetOverlays />
-      {hint && !modalOpen && (
+      {!showIntro && <TownStatusStrip />}
+      {!showIntro && <StreetOverlays />}
+      {!showIntro && hint && !modalOpen && (
         <div className="hint" style={{ borderColor: hint.color, color: hint.color }}>{hint.text}</div>
       )}
-      {scene === 'ludus' && (
+      {scene === 'ludus' && !showIntro && (
         <div className="controls">
           {onCycle ? (
             <>
@@ -2151,6 +2988,7 @@ export function HUD() {
           )}
         </div>
       )}
+      {showIntro && <CharacterCreatorIntro />}
       <StationPanel />
       <WorldAtlasPanel />
       <MemoryEchoModal />

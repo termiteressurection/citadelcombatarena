@@ -6,6 +6,7 @@ import { Gladiator, type GladiatorHandle } from '../Gladiator';
 import { CACHE_CITY_BUILDING_BOXES, CACHE_CITY_BUILDING_CIRCLES } from './CityArchitecture';
 import { resolveBoxes, resolveCircles } from './colliders';
 import type { RaceId } from './races';
+import { speciesForSeed, type SpeciesId } from '../rpg/species';
 
 function hash(seed: number, i: number, salt = 0): number {
   let h = (Math.imul(seed, 374761393) + Math.imul(i + 1, 668265263) + Math.imul(salt + 1, 1442695041)) | 0;
@@ -125,6 +126,7 @@ interface CrowdAgent {
   scale: number;
   color: string;
   race: RaceId;
+  species: SpeciesId;
 }
 
 function CrowdWalker({
@@ -180,6 +182,7 @@ function CrowdWalker({
       civilian
       sheathed
       race={a.race}
+      species={a.species}
       seed={a.id}
       color={a.color}
       scale={a.scale}
@@ -246,6 +249,7 @@ export function CityCrowds({
         scale: 0.94 + r3 * 0.08,
         color: colors[i % colors.length],
         race: RACES_LIST[i % RACES_LIST.length],
+        species: speciesForSeed(seed * 100 + i + 7, RACES_LIST[i % RACES_LIST.length]),
       });
     }
     return out;

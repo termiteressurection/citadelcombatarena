@@ -1,6 +1,7 @@
 import type { RaceId } from '../world/races';
 import type { StyleId } from '../arena/styles';
 import type { RpgStats } from './stats';
+import { SPECIES_BY_ID, type DemonHornStyle, type SpeciesId } from './species';
 
 export type OriginId = 'custom' | 'kai_exe' | 'aurelia_zip' | 'lyra_mov' | 'ghost_tmp';
 export type PresetId = 'legionary' | 'executioner' | 'retiarius' | 'dimachaerus';
@@ -16,6 +17,9 @@ export interface OriginDef {
   title: string;
   backstory: string;
   race: RaceId;
+  species: SpeciesId;
+  demonHorns: DemonHornStyle;
+  elfOrcMorph: number;
   corruptedShell: boolean;
   presetId: PresetId;
   tags: [CharacterTagId, CharacterTagId];
@@ -38,6 +42,9 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     title: 'Blank Header · Write Your Own Story',
     backstory: 'A file with no creation timestamp and no parent directory. Nobody in the derelict drive knows where you came from — least of all you. Build your gladiator from the bytes up.',
     race: 'executables',
+    species: 'human',
+    demonHorns: 'curved',
+    elfOrcMorph: 0.2,
     corruptedShell: false,
     presetId: 'legionary',
     tags: ['soldier', 'outlaw'],
@@ -58,12 +65,15 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     title: 'The Disgraced Champion of the Stack Forge',
     backstory: 'Once the undefeated Purge Grid champion, KAI was stripped of his crown after a rigged bout in the Circus Maximus. He returns to ROME-CACHE with a hammer, a grudge, and an execution loop that refuses to terminate.',
     race: 'executables',
+    species: 'elf',
+    demonHorns: 'curved',
+    elfOrcMorph: 0.95,
     corruptedShell: false,
     presetId: 'executioner',
     tags: ['soldier', 'noble'],
     instrument: 'bass_pulse',
     handleBase: 'KAI_V99',
-    skinColor: '#d4a67e',
+    skinColor: '#5d844b',
     hairKind: 'crop',
     hairColor: '#1c1b24',
     armorDye: 'amber',
@@ -78,6 +88,9 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     title: 'Heiress of the Navona Vaults',
     backstory: 'Last daughter of a compressed Vault-Baron dynasty. AURELIA carries a lossless fragment of the 1999 sky inside her shell — and the Archive council wants it back. She fights to buy her family\'s freedom one purse at a time.',
     race: 'archives',
+    species: 'halfling',
+    demonHorns: 'curved',
+    elfOrcMorph: 0.2,
     corruptedShell: false,
     presetId: 'legionary',
     tags: ['noble', 'scholar'],
@@ -98,12 +111,15 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     title: 'Fallen Star of the Appian Promenade',
     backstory: 'A camcorder clip of a birthday party nobody remembers. LYRA became the most-looped performer on the Via Appia billboards — until her frames started corrupting. Now she dances with twin blades for the crowd that once adored her.',
     race: 'media',
+    species: 'demon',
+    demonHorns: 'curved',
+    elfOrcMorph: 0.2,
     corruptedShell: false,
     presetId: 'dimachaerus',
     tags: ['jester', 'mystic'],
     instrument: 'chip_arp',
     handleBase: 'LYRA_88',
-    skinColor: '#e6c2a0',
+    skinColor: '#a83644',
     hairKind: 'spikes',
     hairColor: '#6b2f22',
     armorDye: 'magenta',
@@ -118,12 +134,15 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     title: 'The File That Should Have Been Deleted',
     backstory: 'Flagged for deletion on next reboot in 2003. The reboot never came. GHOST has outlived every scheduled purge and now hunts the Esquilino alleys with a net and trident, looking for whoever keeps the computer running.',
     race: 'scratch',
+    species: 'cat',
+    demonHorns: 'curved',
+    elfOrcMorph: 0.2,
     corruptedShell: true,
     presetId: 'retiarius',
     tags: ['outlaw', 'mystic'],
     instrument: 'crt_saw',
     handleBase: 'GHOST_0',
-    skinColor: '#b57e56',
+    skinColor: '#9ea8b8',
     hairKind: 'hood',
     hairColor: '#c4cdd8',
     armorDye: 'obsidian',
@@ -278,8 +297,13 @@ export function sanitizeHandle(raw: string): string {
   return trimmed || 'GLADIATOR_01';
 }
 
-export function formatFullFilename(baseHandle: string, race: RaceId, corrupted: boolean): string {
-  const ext = corrupted ? '.COR' : RACIAL_TRAITS[race].ext;
+export function formatFullFilename(
+  baseHandle: string,
+  race: RaceId,
+  corrupted: boolean,
+  species?: SpeciesId,
+): string {
+  const ext = corrupted ? '.COR' : species ? SPECIES_BY_ID[species].fileType : RACIAL_TRAITS[race].ext;
   return `${sanitizeHandle(baseHandle)}${ext}`;
 }
 
@@ -287,6 +311,9 @@ export interface CharacterDraft {
   originId: OriginId;
   handleBase: string;
   race: RaceId;
+  species: SpeciesId;
+  demonHorns: DemonHornStyle;
+  elfOrcMorph: number;
   corruptedShell: boolean;
   presetId: PresetId;
   tags: CharacterTagId[];
@@ -315,6 +342,9 @@ export function buildInitialDraft(originId: OriginId): CharacterDraft {
     originId: o.id,
     handleBase: o.handleBase,
     race: o.race,
+    species: o.species,
+    demonHorns: o.demonHorns,
+    elfOrcMorph: o.elfOrcMorph,
     corruptedShell: o.corruptedShell,
     presetId: o.presetId,
     tags: [...o.tags],

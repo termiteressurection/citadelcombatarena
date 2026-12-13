@@ -1,5 +1,6 @@
 import type { RaceId } from '../world/races';
 import type { Loadout } from './items';
+import type { DemonHornStyle } from './species';
 
 export type AuraId = 'none' | 'ember_spark' | 'vault_halo' | 'prism_rings' | 'glitch_orbit' | 'sovereign_crown';
 export type TrailId = 'none' | 'forge_ember' | 'vault_gold' | 'prism_chroma' | 'scratch_glitch';
@@ -40,6 +41,8 @@ export interface CosmeticProfile {
   hairKind: 'crop' | 'ponytail' | 'hood' | 'spikes';
   hairColor: string;
   pantsColor: string;
+  demonHorns: DemonHornStyle;
+  elfOrcMorph: number;
 }
 
 export const DEFAULT_COSMETICS: CosmeticProfile = {
@@ -52,6 +55,8 @@ export const DEFAULT_COSMETICS: CosmeticProfile = {
   hairKind: 'crop',
   hairColor: '#36241d',
   pantsColor: '#6c84a8',
+  demonHorns: 'curved',
+  elfOrcMorph: 0.25,
 };
 
 export const ARMOR_DYES: SwatchDef[] = [

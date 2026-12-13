@@ -24,6 +24,9 @@ import { gearFromStyle, itemById, resolveLoadout, WEAPONS, type WeaponFamily } f
 import {
   resolveDyeHex, resolveTrailHex, resolveTrimHex, type AuraId,
 } from './rpg/cosmetics';
+import type { HairKind } from './rpg/characterCreation';
+import type { DemonHornStyle, SpeciesId } from './rpg/species';
+import type { RaceId } from './world/races';
 import { buildPlayerMods } from './rpg/stats';
 import type { FightCard } from './rpg/quests';
 import { DERELICT_BOSSES } from './world/derelictBosses';
@@ -92,6 +95,15 @@ interface ArenaWorld {
   playerTrim: string;
   playerVisor: string;
   playerAura: AuraId;
+  playerRace: RaceId;
+  playerSpecies: SpeciesId;
+  playerDemonHorns: DemonHornStyle;
+  playerElfOrcMorph: number;
+  playerSkin: string;
+  playerHairKind: HairKind;
+  playerHairColor: string;
+  playerPantsColor: string;
+  playerCorrupted: boolean;
   upgradeGlow: number;
   streakCount: number;
 }
@@ -155,7 +167,7 @@ function newWorld(
     const mods = buildPlayerMods(gs.stats, playerGear, gs.dailyBuffs, modsFor(boons));
     const player = makeFighter(0, 'player', -4.2, 0, mods, queryStyle ?? gs.style, playerGear);
     player.yaw = Math.PI / 2;
-    player.stats = { ...player.stats, color: dyeHex, name: gs.characterName || player.stats.name };
+    player.stats = { ...player.stats, color: dyeHex, name: gs.playerHandle || player.stats.name };
     if (carry > 0) player.hp = Math.min(player.maxHp, carry + Math.max(0, player.maxHp - carryMax));
     else if (gs.streakCount >= 2 && gs.streakCarryHpRatio < 1) {
       player.hp = Math.max(18, Math.min(player.maxHp, Math.round(player.maxHp * gs.streakCarryHpRatio)));
@@ -200,6 +212,15 @@ function newWorld(
     spectator, spectatorSpeed: 1, spectatorCamMode: 'side', cheerCd: 0,
     crowdFavor: 20, tauntT: 0, tauntCd: 0, specialKind, nemesisCyberLimbs: nemesisRival?.cyberLimbs,
     trailColor, playerTrim: trimHex, playerVisor: gs.cosmetics.visorColor, playerAura: gs.cosmetics.auraId,
+    playerRace: gs.playerRace,
+    playerSpecies: gs.playerSpecies,
+    playerDemonHorns: gs.cosmetics.demonHorns,
+    playerElfOrcMorph: gs.cosmetics.elfOrcMorph,
+    playerSkin: gs.cosmetics.skinColor,
+    playerHairKind: gs.cosmetics.hairKind,
+    playerHairColor: gs.cosmetics.hairColor,
+    playerPantsColor: gs.cosmetics.pantsColor,
+    playerCorrupted: gs.corruptedShell,
     upgradeGlow, streakCount: gs.streakCount,
     phys: createArenaWorld(), fighters, ragdolls: [], debris: [],
     shards: new ShardPool(), slashes: new SlashPool(), ghosts: new GhostPool(),
@@ -759,6 +780,15 @@ function FighterView({ w, index }: { w: ArenaWorld; index: number }) {
     <Gladiator
       ref={g}
       gear={fg.visuals}
+      race={isPlayer ? w.playerRace : undefined}
+      species={isPlayer ? w.playerSpecies : undefined}
+      demonHorns={isPlayer ? w.playerDemonHorns : undefined}
+      elfOrcMorph={isPlayer ? w.playerElfOrcMorph : undefined}
+      skinColor={isPlayer ? w.playerSkin : undefined}
+      hairKind={isPlayer ? w.playerHairKind : undefined}
+      hairColor={isPlayer ? w.playerHairColor : undefined}
+      pantsColor={isPlayer ? w.playerPantsColor : undefined}
+      corruptedShell={isPlayer ? w.playerCorrupted : false}
       color={f.stats.color}
       accent={isPlayer ? w.playerTrim : f.team === 'p' ? '#ffc95c' : '#e9e6ff'}
       visorColor={isPlayer ? w.playerVisor : undefined}

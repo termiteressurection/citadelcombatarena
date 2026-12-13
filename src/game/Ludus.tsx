@@ -606,11 +606,12 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
         <mesh position={[0, 0.38, -0.85]} rotation={[0, 0, Math.PI / 2]} material={bikeMats.trim}><cylinderGeometry args={[0.4, 0.4, 0.24, 8]} /></mesh>
       </group>
       <Gladiator
-        key={`${npc.id}-${npc.civilian ? 'civ' : 'arm'}-${npc.role}-${npc.race}`}
+        key={`${npc.id}-${npc.civilian ? 'civ' : 'arm'}-${npc.role}-${npc.race}-${npc.species}`}
         ref={g}
         civilian={npc.civilian}
         sheathed={!armed}
         race={npc.race}
+        species={npc.species}
         seed={npc.id}
         gear={npc.civilian ? undefined : npc.gear.visuals}
         color={npc.color}
@@ -964,6 +965,9 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
   const weaponDrawn = useGame((s) => s.weaponDrawn);
   const inJail = useGame((s) => s.inJail);
   const activeCompanionId = useGame((s) => s.activeCompanionId);
+  const playerRace = useGame((s) => s.playerRace);
+  const playerSpecies = useGame((s) => s.playerSpecies);
+  const corruptedShell = useGame((s) => s.corruptedShell);
   const activeCompanion = useMemo(() => COMPANIONS.find((c) => c.id === activeCompanionId) ?? null, [activeCompanionId]);
   const playerRef = useRef<Fighter | null>(null);
   const hostilesRef = useRef<CityNpc[]>([]);
@@ -1191,25 +1195,27 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     }
     s.wasArrestOpen = Boolean(game.arrestPrompt);
 
-    // Panel / Modal Toggles ([ESC], [C], [M], [V], [X], [B])
-    if (pressed('Escape') || (game.activeEchoId && pressed('Enter'))) {
-      if (game.activeEchoId) game.closeEchoModal();
-      else if (game.activeStoryId) game.openStoryModal(null);
-      else if (game.activeSpecialModal && game.activeSpecialModal !== 'restore_choice') game.openSpecialModal(null);
-      else if (game.activePropertyId) game.openPropertyPanel(null);
-      else if (game.atlasOpen) game.setAtlasOpen(false);
-      else if (game.panel) game.openPanel(null);
-    }
-    if (!game.arrestPrompt && !game.activeEchoId && !game.activeStoryId && !game.activeSpecialModal && pressed('KeyC')) {
-      if (game.panel === 'locker') game.openPanel(null);
-      else if (!game.panel && !game.atlasOpen && !game.activePropertyId) game.openPanel('locker');
-    }
-    if (!game.arrestPrompt && !game.activeEchoId && !game.activeStoryId && !game.activeSpecialModal && pressed('KeyM')) {
-      if (game.atlasOpen) game.setAtlasOpen(false);
-      else if (!game.panel && !game.activePropertyId) game.setAtlasOpen(true);
+    // Panel / Modal Toggles ([ESC], [C], [M], [V], [X], [B]) — suspended during Character Creation intro
+    if (game.introCompleted) {
+      if (pressed('Escape') || (game.activeEchoId && pressed('Enter'))) {
+        if (game.activeEchoId) game.closeEchoModal();
+        else if (game.activeStoryId) game.openStoryModal(null);
+        else if (game.activeSpecialModal && game.activeSpecialModal !== 'restore_choice') game.openSpecialModal(null);
+        else if (game.activePropertyId) game.openPropertyPanel(null);
+        else if (game.atlasOpen) game.setAtlasOpen(false);
+        else if (game.panel) game.openPanel(null);
+      }
+      if (!game.arrestPrompt && !game.activeEchoId && !game.activeStoryId && !game.activeSpecialModal && pressed('KeyC')) {
+        if (game.panel === 'locker') game.openPanel(null);
+        else if (!game.panel && !game.atlasOpen && !game.activePropertyId) game.openPanel('locker');
+      }
+      if (!game.arrestPrompt && !game.activeEchoId && !game.activeStoryId && !game.activeSpecialModal && pressed('KeyM')) {
+        if (game.atlasOpen) game.setAtlasOpen(false);
+        else if (!game.panel && !game.activePropertyId) game.setAtlasOpen(true);
+      }
     }
 
-    const frozen = game.panel !== null || game.arrestPrompt !== null || game.atlasOpen || game.activePropertyId !== null || game.activeEchoId !== null || game.activeStoryId !== null || game.activeSpecialModal !== null;
+    const frozen = !game.introCompleted || game.panel !== null || game.arrestPrompt !== null || game.atlasOpen || game.activePropertyId !== null || game.activeEchoId !== null || game.activeStoryId !== null || game.activeSpecialModal !== null;
     if (!frozen && pressed('KeyB')) {
       game.toggleCompanion();
     }
@@ -1386,6 +1392,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
 
     // Mouse look + 2.5D Side-Duel tracking (with stationary 3D lane rotation) / Q-E orbit / R tilt
     const showcaseOpen =
+      !curGamePre.introCompleted ||
       curGamePre.panel === 'locker' ||
       curGamePre.panel === 'smith' ||
       curGamePre.panel === 'armorer' ||
@@ -1594,7 +1601,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     // Nearest NPC discovery for RDR2 [T] Greet / [G] Antagonize
     if (!frozen && !useGame.getState().onCycle && closestNpc) {
       if (pressed('KeyT')) {
-        const out = greetNpc(closestNpc, game.fame);
+        const out = greetNpc(closestNpc, game.fame, Math.random(), game.playerTags);
         closestNpc.bark = out.bark;
         closestNpc.barkT = 5.5;
         game.setStreetToast({ speaker: closestNpc.filename, text: out.bark, color: out.turnHostile ? '#ff4f6d' : closestNpc.color });
@@ -2274,9 +2281,14 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       <StreetReticle targetRef={reticleTarget} />
       <LightCycle stateRef={cycleState} color={playerTrimHex} />
       <Gladiator
-        key={`${playerDyeHex}-${playerTrimHex}-${cosmetics.visorColor}-${cosmetics.auraId}-${cosmetics.trailId}-${loadout.weaponId}-${loadout.offhandId}-${loadout.helmId}-${loadout.bodyId}-${loadout.capeId}`}
+        key={`${playerRace}-${playerSpecies}-${cosmetics.demonHorns}-${Math.round(cosmetics.elfOrcMorph * 20)}-${corruptedShell ? 1 : 0}-${cosmetics.skinColor}-${cosmetics.hairKind}-${cosmetics.hairColor}-${cosmetics.pantsColor}-${playerDyeHex}-${playerTrimHex}-${cosmetics.visorColor}-${cosmetics.auraId}-${cosmetics.trailId}-${loadout.weaponId}-${loadout.offhandId}-${loadout.helmId}-${loadout.bodyId}-${loadout.capeId}`}
         ref={g}
         sheathed={!weaponDrawn || inJail}
+        race={playerRace}
+        species={playerSpecies}
+        demonHorns={cosmetics.demonHorns}
+        elfOrcMorph={cosmetics.elfOrcMorph}
+        corruptedShell={corruptedShell}
         gear={playerGear.visuals}
         color={playerDyeHex}
         accent={playerTrimHex}

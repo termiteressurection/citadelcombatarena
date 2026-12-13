@@ -25,6 +25,8 @@ export function installInput(): () => void {
     Boolean((e.target as HTMLElement | null)?.closest?.('.clickable'));
 
   const down = (e: KeyboardEvent) => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'Tab') e.preventDefault();
     if (!e.repeat) fresh.add(e.code);
     keys.add(e.code);

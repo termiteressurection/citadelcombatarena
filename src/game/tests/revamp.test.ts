@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { getPs1CharGeos } from '../art/ps1Character';
+import { RACE_BODY_PROPORTIONS } from '../Gladiator';
 import { MAX_GEAR_TIER, gearUpgradeCost, resolveLoadout } from '../rpg/items';
+import { buildInitialDraft } from '../rpg/characterCreation';
+import { resolveSpeciesScale, SPECIES_LIST } from '../rpg/species';
 import { generateFightCards } from '../rpg/quests';
-import { streakMultiplierFor, useGame } from '../store';
+import { loadSave, streakMultiplierFor, useGame } from '../store';
 import {
   CACHE_CITY_BUILDING_BOXES, CACHE_CITY_BUILDING_CIRCLES, CACHE_CITY_DENSE_BUILDINGS,
   CACHE_CITY_WILDS_MIN_R, CITY_NPC_PER_BUILDING,
 } from '../world/CityArchitecture';
 import { isFree, isFreeOfBoxes, resolveBoxes } from '../world/colliders';
-import { createCityPopulation } from '../world/citizens';
+import { createCityPopulation, greetNpc } from '../world/citizens';
 import { DERELICT_BOSSES } from '../world/derelictBosses';
 import { BOUNDS, PLAYER_START, STATIONS } from '../world/layout';
 import { RACES, quarterAt, raceForFilename } from '../world/races';
@@ -210,5 +213,55 @@ describe('BONEYARD Elite Cache City, 4 Races, Gear Upgrades, Cosmetics & Streaks
     expect(AURELIAN_WALL_SEGMENTS.length).toBeGreaterThanOrEqual(36);
     const seg = AURELIAN_WALL_SEGMENTS[0];
     expect(isFree(seg.x, seg.z, 0.55, CACHE_CITY_BUILDING_CIRCLES, WORLD_BOUNDS)).toBe(false);
+  });
+
+  it('boots fresh saves into DOS2 Character Creation, commits Origin/Race/Stats/Tags, and unlocks tag dialogue', () => {
+    expect(loadSave().introCompleted).toBe(false);
+
+    const draft = buildInitialDraft('aurelia_zip');
+    draft.corruptedShell = true;
+    draft.allocated = { vit: 1, str: 0, agi: 1, end: 1, tec: 0 };
+
+    useGame.getState().completeCharacterCreation(draft);
+    const st = useGame.getState();
+    expect(st.introCompleted).toBe(true);
+    expect(st.playerOriginId).toBe('aurelia_zip');
+    expect(st.playerHandle).toBe('AURELIA.COR');
+    expect(st.playerRace).toBe('archives');
+    expect(st.corruptedShell).toBe(true);
+    expect(st.playerTags).toEqual(['noble', 'scholar']);
+    expect(st.playerInstrument).toBe('glass_chime');
+    expect(st.stats.vit).toBe(3); // base 1 + Archives racial +1 + allocated 1
+    expect(st.loadout.weaponId).toBe('iron_gladius');
+    expect(st.loadout.offhandId).toBe('wooden_buckler');
+
+    const pop = createCityPopulation();
+    const archiveNpc = pop.find((n) => n.role === 'citizen' && n.race === 'archives')!;
+    archiveNpc.greeted = false;
+    archiveNpc.mood = 'calm';
+    const tagOut = greetNpc(archiveNpc, 0, 0.5, ['noble']);
+    expect(tagOut.bark).toContain('[NOBLE]');
+    expect(tagOut.cyclesDelta).toBeGreaterThan(0);
+
+    st.reopenCharacterCreator();
+    expect(useGame.getState().introCompleted).toBe(false);
+  });
+
+  it('defines distinct 3D body silhouettes across all 4 File-Type Races', () => {
+    expect(RACE_BODY_PROPORTIONS.archives.y).toBeLessThan(RACE_BODY_PROPORTIONS.scratch.y);
+    expect(RACE_BODY_PROPORTIONS.scratch.y).toBeLessThan(RACE_BODY_PROPORTIONS.executables.y);
+    expect(RACE_BODY_PROPORTIONS.executables.y).toBeLessThan(RACE_BODY_PROPORTIONS.media.y);
+    expect(RACE_BODY_PROPORTIONS.executables.x).toBeGreaterThan(RACE_BODY_PROPORTIONS.media.x);
+  });
+
+  it('populates ROME-CACHE with all 7 fantasy species and distinct scale proportions', () => {
+    expect(SPECIES_LIST).toHaveLength(7);
+    expect(resolveSpeciesScale('halfling').y).toBeLessThan(resolveSpeciesScale('human').y);
+    expect(resolveSpeciesScale('human').y).toBeLessThan(resolveSpeciesScale('giant').y);
+    expect(resolveSpeciesScale('halfling').headScale).toBeGreaterThan(resolveSpeciesScale('human').headScale);
+
+    const pop = createCityPopulation();
+    const speciesSeen = new Set(pop.map((n) => n.species));
+    expect(speciesSeen.size).toBe(7);
   });
 });

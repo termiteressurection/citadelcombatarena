@@ -1,10 +1,12 @@
 import { defaultMods, makeFighter, type Fighter, type Kind } from '../arena/combat';
 import { type StyleId } from '../arena/styles';
 import { gearFromStyle, type ResolvedGear } from '../rpg/items';
+import type { CharacterTagId } from '../rpg/characterCreation';
 import { isFree, isFreeOfBoxes } from './colliders';
 import { CACHE_CITY_BUILDING_BOXES, CACHE_CITY_BUILDING_CIRCLES } from './CityArchitecture';
 import { BOUNDS, SOLIDS } from './layout';
 import { RACES, raceForFilename, type RaceId } from './races';
+import { speciesForSeed, type SpeciesId } from '../rpg/species';
 import { collidersNear, isSanctuaryPosition, WORLD_BOUNDS, type Settlement } from './universe';
 
 export type NpcRole = 'citizen' | 'hustler' | 'gladiator' | 'corrupted' | 'enforcer';
@@ -16,6 +18,7 @@ export interface CityNpc {
   id: number;
   filename: string;
   race: RaceId;
+  species: SpeciesId;
   raceName: string;
   role: NpcRole;
   temperament: NpcTemperament;
@@ -280,6 +283,7 @@ export function createCityPopulation(): CityNpc[] {
       id,
       filename: spec.filename,
       race: spec.race,
+      species: speciesForSeed(id, spec.race),
       raceName: RACES[spec.race].name,
       role: 'citizen',
       temperament: spec.temp,
@@ -314,6 +318,7 @@ export function createCityPopulation(): CityNpc[] {
       id,
       filename: spec.filename,
       race: spec.race,
+      species: speciesForSeed(id, spec.race),
       raceName: RACES[spec.race].name,
       role: 'hustler',
       temperament: 'opportunist',
@@ -348,6 +353,7 @@ export function createCityPopulation(): CityNpc[] {
       id,
       filename: spec.filename,
       race: spec.race,
+      species: speciesForSeed(id, spec.race),
       raceName: RACES[spec.race].name,
       role: 'gladiator',
       temperament: 'proud',
@@ -382,6 +388,7 @@ export function createCityPopulation(): CityNpc[] {
       id,
       filename: spec.filename,
       race: spec.race,
+      species: speciesForSeed(id, spec.race),
       raceName: RACES[spec.race].name,
       role: 'corrupted',
       temperament: 'volatile',
@@ -416,6 +423,7 @@ export function createCityPopulation(): CityNpc[] {
       id,
       filename: spec.filename,
       race: spec.race,
+      species: speciesForSeed(id, spec.race),
       raceName: RACES[spec.race].name,
       role: 'enforcer',
       temperament: 'proud',
@@ -444,7 +452,12 @@ export function createCityPopulation(): CityNpc[] {
   return list;
 }
 
-export function greetNpc(npc: CityNpc, playerSignal: number, roll = Math.random()): GreetOutcome {
+export function greetNpc(
+  npc: CityNpc,
+  playerSignal: number,
+  roll = Math.random(),
+  playerTags: readonly CharacterTagId[] = [],
+): GreetOutcome {
   if (npc.mood === 'hostile' || npc.role === 'corrupted') {
     return {
       bark: 'CORRUPTED SIGNAL — NO HANDSHAKE POSSIBLE!',
@@ -453,6 +466,13 @@ export function greetNpc(npc: CityNpc, playerSignal: number, roll = Math.random(
     };
   }
   if (npc.role === 'enforcer') {
+    if (!npc.greeted && playerTags.includes('soldier')) {
+      npc.greeted = true;
+      return {
+        bark: '[SOLDIER] Clean stance, Legionnaire. SysWatch respects disciplined runtime.',
+        cyclesDelta: 0, signalDelta: 5, xpDelta: 10, healPct: 0, turnHostile: false, alertEnforcer: false,
+      };
+    }
     const line = playerSignal >= 150
       ? 'High-Signal process verified. Keep your hard-light edge off the plaza.'
       : 'Move along, orphaned file. SysWatch indexes every collision.';
@@ -467,6 +487,46 @@ export function greetNpc(npc: CityNpc, playerSignal: number, roll = Math.random(
     };
   }
   npc.greeted = true;
+
+  // DOS2-style Background Tag-reactive greeting perks
+  if (playerTags.length > 0) {
+    if (playerTags.includes('soldier') && npc.race === 'executables') {
+      return {
+        bark: '[SOLDIER] Recognized that Stack Forge drill immediately. Keep your blade sharp, comrade!',
+        cyclesDelta: 4, signalDelta: 6, xpDelta: 12, healPct: 0, turnHostile: false, alertEnforcer: false,
+      };
+    }
+    if (playerTags.includes('noble') && npc.race === 'archives') {
+      return {
+        bark: '[NOBLE] Ah, a high-checksum peer! Take this modest Navona stipend for the Arena.',
+        cyclesDelta: 12, signalDelta: 4, xpDelta: 10, healPct: 0, turnHostile: false, alertEnforcer: false,
+      };
+    }
+    if (playerTags.includes('outlaw') && (npc.race === 'scratch' || npc.role === 'hustler')) {
+      return {
+        bark: '[OUTLAW] Word in Esquilino says you dodge purges like a ghost. Here—split my cache cut.',
+        cyclesDelta: 10, signalDelta: 3, xpDelta: 12, healPct: 0, turnHostile: false, alertEnforcer: false,
+      };
+    }
+    if (playerTags.includes('jester') && npc.race === 'media') {
+      return {
+        bark: '[JESTER] Ha! The Via Appia crowds STILL quote your last arena roast—take these Cycles!',
+        cyclesDelta: 10, signalDelta: 5, xpDelta: 10, healPct: 0, turnHostile: false, alertEnforcer: false,
+      };
+    }
+    if (playerTags.includes('mystic') && npc.race === 'media') {
+      return {
+        bark: '[MYSTIC] Wait... your header hums like the 1999 CRT screen itself. The Promenade remembers.',
+        cyclesDelta: 0, signalDelta: 8, xpDelta: 16, healPct: 0, turnHostile: false, alertEnforcer: false,
+      };
+    }
+    if (playerTags.includes('scholar') && npc.role === 'citizen') {
+      return {
+        bark: '[SCHOLAR] You actually read old BIOS sectors?! Here are my notes on the Derelict Drive.',
+        cyclesDelta: 4, signalDelta: 4, xpDelta: 18, healPct: 0, turnHostile: false, alertEnforcer: false,
+      };
+    }
+  }
 
   if (npc.temperament === 'helpful') {
     const giftCycles = 8 + Math.floor(roll * 10);
@@ -778,6 +838,7 @@ export function createRegionNpcs(s: Settlement): CityNpc[] {
       id,
       filename,
       race: rId,
+      species: speciesForSeed(id, rId),
       raceName: RACES[rId].name,
       role,
       temperament: role === 'corrupted' ? 'volatile' : role === 'hustler' ? 'opportunist' : role === 'citizen' ? 'helpful' : 'proud',
