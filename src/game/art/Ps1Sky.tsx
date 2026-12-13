@@ -82,6 +82,27 @@ export function Ps1Sky({
     return items;
   }, []);
 
+  const mountainRim = useMemo(() => {
+    const items: { x: number; z: number; ry: number; h: number; w: number; d: number; col: string; spire: boolean }[] = [];
+    const N = 36;
+    const R = 370;
+    const cols = ['#3ff0ff', '#ff4fd8', '#ffc95c', '#a78bfa'];
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      items.push({
+        x: Math.cos(a) * R,
+        z: Math.sin(a) * R,
+        ry: -a + Math.PI / 2 + ((i % 3) - 1) * 0.22,
+        h: 36 + ((i * 23) % 72),
+        w: 28 + ((i * 11) % 24),
+        d: 18 + ((i * 7) % 14),
+        col: cols[i % cols.length],
+        spire: i % 2 === 0,
+      });
+    }
+    return items;
+  }, []);
+
   return (
     <group ref={skyGroup}>
       <mesh geometry={skyGeo} frustumCulled={false}>
@@ -103,6 +124,34 @@ export function Ps1Sky({
           <meshBasicMaterial color={rimColor} transparent opacity={0.22} side={THREE.DoubleSide} fog={false} />
         </mesh>
       </group>
+
+      {/* 360° Distant Cyber-Mountain & Derelict Motherboard Horizon Rim (openWorld) */}
+      {openWorld && (
+        <group>
+          {mountainRim.map((m, i) => (
+            <group key={`mt-${i}`} position={[m.x, -42, m.z]} rotation={[0, m.ry, 0]}>
+              <mesh position={[0, m.h * 0.42, 0]} frustumCulled={false}>
+                <coneGeometry args={[m.w * 0.78, m.h, 5]} />
+                <meshBasicMaterial color={silColor} fog={false} />
+              </mesh>
+              <mesh position={[m.w * 0.28, m.h * 0.28, 4]} frustumCulled={false}>
+                <boxGeometry args={[m.w * 0.46, m.h * 0.62, m.d * 0.55]} />
+                <meshBasicMaterial color={silColor} fog={false} />
+              </mesh>
+              <mesh position={[0, m.h * 0.88, 0]} frustumCulled={false}>
+                <octahedronGeometry args={[m.spire ? 2.4 : 1.5, 0]} />
+                <meshBasicMaterial color={m.col} transparent opacity={0.72} fog={false} />
+              </mesh>
+              {m.spire && (
+                <mesh position={[m.w * 0.28, m.h * 0.61, 4]} frustumCulled={false}>
+                  <boxGeometry args={[m.w * 0.42, 0.75, m.d * 0.52]} />
+                  <meshBasicMaterial color={m.col} transparent opacity={0.68} fog={false} />
+                </mesh>
+              )}
+            </group>
+          ))}
+        </group>
+      )}
 
       {/* Distant Night City Megatower Skyline Ring (arena / close backdrop only) */}
       {!openWorld && (

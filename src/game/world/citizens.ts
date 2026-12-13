@@ -435,6 +435,8 @@ const CITIZEN_GREETS = [
   'My creator emptied the Recycle Bin three years ago... still clinging to these blocks.',
   'Heard a Vector Spear champion cleared three processes under the Conduit last dusk.',
   'Watch your back around the Subura Vaults. Corrupted shaders hunt strays there.',
+  'Just hauled two crates of unindexed .MP3 stems up from The Drift Bazaars!',
+  'Even the ancient motherboard arches outside town are blooming with glowing mushrooms tonight.',
 ];
 
 export function greetNpc(npc: CityNpc, playerSignal: number, roll = Math.random()): GreetOutcome {
@@ -465,7 +467,9 @@ export function greetNpc(npc: CityNpc, playerSignal: number, roll = Math.random(
     const giftCycles = 8 + Math.floor(roll * 10);
     npc.mood = 'grateful';
     return {
-      bark: `Found loose cache bytes near the Aqueduct—take ${giftCycles} Cycles and a quick patch!`,
+      bark: playerSignal >= 120
+        ? `No way—the Purge Grid star! Take ${giftCycles} spare Cycles on the house!`
+        : `Found loose cache bytes near the Aqueduct—take ${giftCycles} Cycles and a quick patch!`,
       cyclesDelta: giftCycles,
       signalDelta: 3,
       xpDelta: 10,
@@ -483,11 +487,17 @@ export function greetNpc(npc: CityNpc, playerSignal: number, roll = Math.random(
       };
     }
     return {
-      bark: 'Want easy Cycles? Look under the Conduit arches—plenty of strays asking for a fade.',
+      bark: 'A .ZIP caravan just paid double Cycles on the East Highway—city stalls are loaded tonight.',
       cyclesDelta: 0, signalDelta: 0, xpDelta: 6, healPct: 0, turnHostile: false, alertEnforcer: false,
     };
   }
   if (npc.role === 'gladiator') {
+    if (playerSignal >= 120) {
+      return {
+        bark: 'Everyone on the boulevard knows your tag now! What kind of .EXE compiled YOU?!',
+        cyclesDelta: 0, signalDelta: 6, xpDelta: 14, healPct: 0, turnHostile: false, alertEnforcer: false,
+      };
+    }
     if (playerSignal < 60 && roll < 0.3) {
       return {
         bark: 'Orphaned bit walking tall? Step onto the Purge Grid and prove your lines compile.',
@@ -578,11 +588,12 @@ export function antagonizeNpc(npc: CityNpc, playerArmed: boolean, roll = Math.ra
 }
 
 const SANCTUARY_CHATTER = [
-  'Heard a pack of .ZIP merchants and .WAV bards are crowding the Purge Grid stands tonight!',
+  'Heard a pack of .ZIP merchants from The Drift Bazaars and .WAV bards are flooding the stands tonight!',
+  'A courier .PDF caravan just rolled in from Cold Vaults—said the giant crystal arches out west are humming louder.',
   'See that giant pillar of light over the horizon curve? Guides every gladiator straight to a Colosseum.',
   'Rumors say you compiled clean in an old C:\\GAMES partition—doesn’t matter here, just swing fast!',
-  'Take a Light-Cycle past the glowing mushrooms outside town if you want wild spores and sky-mantas.',
-  'Everyone in /DEV/NULL thinks the whole old rig rebooted itself just to crown one last Arena Legend.',
+  'Take a Light-Cycle past the giant spotted mushrooms outside town if you want wild data-rabbits and sky-mantas.',
+  'Two .EXE champions just started trading taunts by the fountain—half the market stalls stopped to watch!',
 ];
 
 export function triggerStreetEvent(

@@ -661,13 +661,13 @@ export function settlementBuildings(s: Settlement): BuildingSpec[] {
   if (cached) return cached;
 
   const list: BuildingSpec[] = [];
-  const count = s.kind === 'capital' ? 14 : 8;
-  const minR = s.kind === 'capital' ? 32 : 20;
-  const maxR = s.kind === 'capital' ? 66 : 42;
+  const count = s.kind === 'capital' ? 24 : 14;
+  const minR = s.kind === 'capital' ? 30 : 20;
+  const maxR = s.kind === 'capital' ? 76 : 46;
   const props = PROPERTY_SLOTS.filter((p) => p.settlementId === s.id);
   const terms = settlementTerminals(s);
 
-  for (let i = 0; i < count * 2 && list.length < count; i++) {
+  for (let i = 0; i < count * 4 && list.length < count; i++) {
     const a = (i / (count * 2)) * Math.PI * 2 + seeded(s.seed, i * 3) * 0.45;
     const dist = minR + seeded(s.seed, i * 3 + 1) * (maxR - minR);
     const x = Math.round(s.x + Math.cos(a) * dist);
@@ -679,7 +679,7 @@ export function settlementBuildings(s: Settlement): BuildingSpec[] {
     if (s.colosseum && Math.hypot(x - s.colosseum.x, z - s.colosseum.z) < 15) continue;
     if (terms.some((t) => Math.hypot(x - t.x, z - t.z) < 9)) continue;
     if (props.some((p) => Math.hypot(x - p.x, z - p.z) < 11 || Math.hypot(x - p.signX, z - p.signZ) < 8)) continue;
-    if (list.some((b) => Math.hypot(x - b.x, z - b.z) < 13)) continue;
+    if (list.some((b) => Math.hypot(x - b.x, z - b.z) < 11)) continue;
 
     const rSize = seeded(s.seed, i * 3 + 2);
     const w = s.kind === 'capital' ? 8 + Math.round(rSize * 6) : 5 + Math.round(rSize * 4);

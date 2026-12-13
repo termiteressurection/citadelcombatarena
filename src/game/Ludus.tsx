@@ -40,6 +40,7 @@ import {
   advanceNpcSchedule, antagonizeNpc, createCityPopulation, createRegionNpcs, greetNpc, pickCityPoint,
   stepNpcTrafficYield, triggerStreetEvent, type CityNpc,
 } from './world/citizens';
+import { CityCrowds, CitySkyTraffic } from './world/CityCrowds';
 import { consumeMouseLook, keys, pressed } from './input';
 import { useGame } from './store';
 
@@ -230,7 +231,49 @@ function NightCityArchitecture() {
     { x: 37, z: -25, y: 14.5, w: 26 },
     { x: -37, z: -50, y: 16.0, w: 26 },
     { x: 37, z: 46, y: 13.0, w: 26 },
+    { x: -37, z: -4, y: 24.5, w: 26 },
+    { x: 37, z: 18, y: 27.0, w: 26 },
+    { x: -62, z: 12, y: 22.0, w: 26 },
+    { x: 62, z: -24, y: 26.0, w: 26 },
+    { x: 0, z: -76, y: 23.0, w: 46 },
+    { x: 0, z: 58, y: 20.5, w: 38 },
   ];
+
+  const outerMegatowers = useMemo(() => {
+    const out: { x: number; z: number; w: number; d: number; h: number; accent: string; spire: boolean }[] = [];
+    const cols = ['#3ff0ff', '#ff4fd8', '#ffc95c', '#4dffa0', '#a78bfa'];
+    for (let i = 0; i < 38 && out.length < 34; i++) {
+      const a = (i / 38) * Math.PI * 2 + 0.11;
+      const rad = 104 + ((i * 23) % 58);
+      const x = Math.round(Math.cos(a) * rad);
+      const z = Math.round(Math.sin(a) * rad);
+      // Leave wide North/South/East/West highway exits unobstructed
+      if (Math.abs(x) < 18 || Math.abs(z) < 18) continue;
+      out.push({
+        x,
+        z,
+        w: 14 + (i % 4) * 2.5,
+        d: 14 + ((i + 2) % 4) * 2.5,
+        h: 48 + ((i * 19) % 68),
+        accent: cols[i % cols.length],
+        spire: i % 2 === 0,
+      });
+    }
+    return out;
+  }, []);
+
+  const marketStalls: { x: number; z: number; rot: number; col: string }[] = [
+    { x: -15.5, z: 22, rot: 0, col: '#3ff0ff' },
+    { x: 15.5, z: 22, rot: Math.PI, col: '#ff4fd8' },
+    { x: -15.5, z: 2, rot: 0, col: '#ffc95c' },
+    { x: 15.5, z: 2, rot: Math.PI, col: '#4dffa0' },
+    { x: -15.5, z: -20, rot: 0, col: '#a78bfa' },
+    { x: 15.5, z: -20, rot: Math.PI, col: '#3ff0ff' },
+    { x: -32, z: 20, rot: Math.PI / 2, col: '#ff4fd8' },
+    { x: 32, z: 20, rot: -Math.PI / 2, col: '#ffc95c' },
+  ];
+
+  const garlands = [26, 8, -18, -38];
 
   const heapMonoliths: [number, number][] = [
     [-82, 74], [82, 74], [-86, -74], [86, -74], [-64, 80], [64, 80], [0, 76], [0, -92],
@@ -245,6 +288,9 @@ function NightCityArchitecture() {
           <group key={`tower-${i}`} position={[t.x, 0, t.z]}>
             <mesh position={[0, 2.2, 0]} material={mats.podium}><boxGeometry args={[t.w + 1.4, 4.4, t.d + 1.4]} /></mesh>
             <mesh position={[0, t.h / 2, 0]} material={mats.tower}><boxGeometry args={[t.w, t.h, t.d]} /></mesh>
+            {/* Mid-tower glowing floor bands */}
+            <mesh position={[0, t.h * 0.45, 0]} material={edgeMat}><boxGeometry args={[t.w + 0.3, 0.35, t.d + 0.3]} /></mesh>
+            <mesh position={[0, t.h * 0.72, 0]} material={edgeMat}><boxGeometry args={[t.w + 0.3, 0.35, t.d + 0.3]} /></mesh>
             {/* Glowing vertical PS1 neon corner ribs */}
             {([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sz], ci) => (
               <mesh key={ci} position={[sx * (t.w / 2 + 0.06), stripH / 2, sz * (t.d / 2 + 0.06)]} material={edgeMat}>
@@ -267,6 +313,52 @@ function NightCityArchitecture() {
           </group>
         );
       })}
+
+      {/* Outer Megacity Skyline Ring (34 monumental highrises framing Cache City) */}
+      {outerMegatowers.map((t, i) => {
+        const edgeMat = accentMat(t.accent);
+        return (
+          <group key={`mega-${i}`} position={[t.x, 0, t.z]}>
+            <mesh position={[0, t.h / 2, 0]} material={mats.podium}><boxGeometry args={[t.w, t.h, t.d]} /></mesh>
+            <mesh position={[0, t.h * 0.38, 0]} material={edgeMat}><boxGeometry args={[t.w + 0.35, 0.55, t.d + 0.35]} /></mesh>
+            <mesh position={[0, t.h * 0.76, 0]} material={edgeMat}><boxGeometry args={[t.w + 0.35, 0.55, t.d + 0.35]} /></mesh>
+            <mesh position={[0, t.h + 0.45, 0]} material={edgeMat}><boxGeometry args={[t.w * 0.74, 0.6, t.d * 0.74]} /></mesh>
+            {t.spire && (
+              <mesh position={[0, t.h + 7.5, 0]} material={edgeMat}><cylinderGeometry args={[0.16, 0.55, 14, 4]} /></mesh>
+            )}
+          </group>
+        );
+      })}
+
+      {/* 8 Street-Level Neon Night-Market Pavilions & Lantern Stalls */}
+      {marketStalls.map((st, i) => {
+        const cMat = accentMat(st.col);
+        return (
+          <group key={`stall-${i}`} position={[st.x, 0, st.z]} rotation={[0, st.rot, 0]}>
+            <mesh position={[0, 0.55, 0]} material={mats.podium}><boxGeometry args={[3.4, 1.1, 1.8]} /></mesh>
+            <mesh position={[-1.4, 1.6, -0.7]} material={mats.tower}><boxGeometry args={[0.2, 3.2, 0.2]} /></mesh>
+            <mesh position={[1.4, 1.6, -0.7]} material={mats.tower}><boxGeometry args={[0.2, 3.2, 0.2]} /></mesh>
+            <mesh position={[-1.4, 1.6, 0.7]} material={mats.tower}><boxGeometry args={[0.2, 2.8, 0.2]} /></mesh>
+            <mesh position={[1.4, 1.6, 0.7]} material={mats.tower}><boxGeometry args={[0.2, 2.8, 0.2]} /></mesh>
+            <mesh position={[0, 3.05, 0]} rotation={[0.18, 0, 0]} material={cMat}><boxGeometry args={[3.9, 0.16, 2.5]} /></mesh>
+            <mesh position={[0, 2.55, 0.9]} material={cMat}><octahedronGeometry args={[0.24, 0]} /></mesh>
+            <mesh position={[-0.9, 1.32, 0]} material={mats.holo}><boxGeometry args={[0.7, 0.45, 0.7]} /></mesh>
+            <mesh position={[0.9, 1.38, -0.1]} material={cMat}><boxGeometry args={[0.55, 0.55, 0.55]} /></mesh>
+          </group>
+        );
+      })}
+
+      {/* Overhead Purge Boulevard Neon Lantern Garlands */}
+      {garlands.map((gz, gi) => (
+        <group key={`gar-${gi}`} position={[0, 7.8, gz]}>
+          <mesh material={gi % 2 === 0 ? mats.cyan : mats.magenta}><boxGeometry args={[24, 0.14, 0.14, 10, 1, 1]} /></mesh>
+          {([-9, -4.5, 0, 4.5, 9] as const).map((lx, li) => (
+            <mesh key={li} position={[lx, -0.55, 0]} material={(li + gi) % 2 === 0 ? mats.gold : mats.cyan}>
+              <octahedronGeometry args={[0.32, 0]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
 
       {/* Overhead Neon Skybridges linking megablocks */}
       {skybridges.map((sb, i) => (
@@ -357,7 +449,7 @@ function syncGladiatorView(h: GladiatorHandle, f: Fighter, stanceTarget: number,
   h.setMoving(f.state === 'dodge' ? 1 : Math.min(1, sp / (Math.max(1, f.stats.speed * fgSpeedMul))));
 }
 
-function NpcActor({ npc }: { npc: CityNpc }) {
+function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
   const g = useRef<GladiatorHandle>(null!);
   const npcBikeRef = useRef<THREE.Group>(null!);
   const parkedBikeRef = useRef<THREE.Group>(null!);
@@ -429,12 +521,17 @@ function NpcActor({ npc }: { npc: CityNpc }) {
     }
 
     if (labelGroup.current) labelGroup.current.position.set(npc.x, riding ? 0.42 : 0, npc.z);
-    const desiredVis = npc.barkT > 0 || armed || npc.role === 'enforcer' || npc.role === 'gladiator' || riding;
+    const pdx = npc.x - playerPos.current.x;
+    const pdz = npc.z - playerPos.current.z;
+    const nearPlayer = pdx * pdx + pdz * pdz < 24 * 24;
+    const desiredVis = npc.barkT > 0 || armed || npc.role === 'enforcer' || npc.role === 'gladiator' || riding || nearPlayer;
     const text = npc.barkT > 0
       ? `${npc.filename}\n"${npc.bark}"`
       : armed
         ? `${npc.filename} [!]`
-        : `${npc.filename}\n[${riding ? 'CYCLE · ' : ''}${npc.activityLabel}]`;
+        : riding || npc.role === 'gladiator' || npc.role === 'enforcer'
+          ? `${npc.filename}\n[${riding ? 'CYCLE · ' : ''}${npc.activityLabel}]`
+          : npc.filename;
     const col = armed ? '#ff4f6d' : npc.color;
     if (desiredVis !== labelInfo.visible || (desiredVis && (text !== labelInfo.text || col !== labelInfo.color))) {
       setLabelInfo({ visible: desiredVis, text, color: col });
@@ -1923,7 +2020,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     if (!frozen && !curGame.inJail) {
       s.eventTimer -= rawDt;
       if (s.eventTimer <= 0) {
-        s.eventTimer = 24 + Math.random() * 12;
+        s.eventTimer = 14 + Math.random() * 10;
         const ev = triggerStreetEvent(activeNpcs, p.x, p.z);
         if (ev) game.setStreetToast({ speaker: `${ev.title} · ${ev.speaker}`, text: ev.bark, color: ev.color });
       }
@@ -2125,9 +2222,9 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
   return (
     <group>
       <group ref={cacheNpcGroup}>
-        {cacheNpcs.map((n) => <NpcActor key={n.id} npc={n} />)}
+        {cacheNpcs.map((n) => <NpcActor key={n.id} npc={n} playerPos={playerPos} />)}
       </group>
-      {regionNpcs.list.map((n) => <NpcActor key={`${regionNpcs.settlementId}-${n.id}`} npc={n} />)}
+      {regionNpcs.list.map((n) => <NpcActor key={`${regionNpcs.settlementId}-${n.id}`} npc={n} playerPos={playerPos} />)}
       {activeCompanion && <WingmanActor comp={activeCompanion} playerRef={playerRef} hostilesRef={hostilesRef} fx={fx} />}
       <StreetReticle targetRef={reticleTarget} />
       <LightCycle stateRef={cycleState} color={lookColor(look)} />
@@ -2156,7 +2253,7 @@ function CacheCityDistrict({ playerPos }: { playerPos: PosRef }) {
   const grp = useRef<THREE.Group>(null!);
   useFrame(() => {
     if (grp.current) {
-      grp.current.visible = Math.hypot(playerPos.current.x, playerPos.current.z) < 250;
+      grp.current.visible = Math.hypot(playerPos.current.x, playerPos.current.z) < 350;
     }
   });
   return (
@@ -2168,6 +2265,23 @@ function CacheCityDistrict({ playerPos }: { playerPos: PosRef }) {
         <Colonnade playerPos={playerPos} />
         <NightCityArchitecture />
       </StaticBatch>
+      <CityCrowds
+        centerX={0}
+        centerZ={0}
+        radius={62}
+        count={140}
+        colors={['#3ff0ff', '#ff4fd8', '#ffc95c', '#4dffa0', '#a78bfa']}
+        seed={101}
+        mode="cache"
+      />
+      <CitySkyTraffic
+        centerX={0}
+        centerZ={0}
+        radius={135}
+        count={48}
+        colors={['#3ff0ff', '#ff4fd8', '#ffc95c', '#4dffa0']}
+        seed={101}
+      />
       <Brazier position={[-16, 0, -2]} scale={0.95} color="#3ff0ff" light />
       <Brazier position={[16, 0, -2]} scale={0.95} color="#ff4fd8" />
       <Brazier position={[-16, 0, -20]} scale={0.95} color="#ffc95c" />
@@ -2197,7 +2311,7 @@ export function Ludus() {
   return (
     <>
       <color attach="background" args={[morning ? '#0e1530' : '#1c0a2b']} />
-      <fog attach="fog" args={[fogHex, morning ? 68 : 54, morning ? 240 : 215]} />
+      <fog attach="fog" args={[fogHex, morning ? 96 : 82, morning ? 345 : 305]} />
       <hemisphereLight args={morning ? ['#6ee2ff', '#28204a', 1.38] : ['#ff7ac6', '#261240', 1.22]} />
       <directionalLight
         position={morning ? [28, 42, 22] : [-26, 22, -24]}
