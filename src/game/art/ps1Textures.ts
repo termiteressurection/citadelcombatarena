@@ -1,0 +1,519 @@
+import * as THREE from 'three';
+import { patchCurvedMaterial } from './curvature';
+
+export type Ps1TexKind =
+  | 'sand'
+  | 'stone'
+  | 'flagstone'
+  | 'bronze'
+  | 'tunic'
+  | 'banner'
+  | 'wood'
+  | 'water'
+  | 'rune'
+  | 'roof'
+  | 'plaster'
+  | 'cobble'
+  | 'grid'
+  | 'circuit'
+  | 'conduit'
+  | 'holo'
+  | 'ps1_face'
+  | 'ps1_face_scar'
+  | 'ps1_face_paint'
+  | 'ps1_face_circuit'
+  | 'ps1_face_freckles'
+  | 'ps1_face_stern'
+  | 'ps1_jeans'
+  | 'ps1_outfit_exec'
+  | 'ps1_outfit_arch'
+  | 'ps1_outfit_media'
+  | 'ps1_outfit_scratch';
+
+const BAYER4 = [
+  0, 8, 2, 10,
+  12, 4, 14, 6,
+  3, 11, 1, 9,
+  15, 7, 13, 5,
+];
+
+const cache = new Map<Ps1TexKind, THREE.CanvasTexture | null>();
+
+function hash2(x: number, y: number, seed = 1337): number {
+  let h = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+  h = (h ^ (h >> 13)) * 1274126177;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+}
+
+function bayerPick(x: number, y: number, t: number): number {
+  const b = BAYER4[(y & 3) * 4 + (x & 3)] / 16;
+  return t > b ? 1 : 0;
+}
+
+function clamp255(n: number): number {
+  return n < 0 ? 0 : n > 255 ? 255 : n | 0;
+}
+
+function buildCanvas(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+  draw(ctx, w, h);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function fillDither(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  pixelFn: (x: number, y: number) => [number, number, number],
+) {
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const [r, g, b] = pixelFn(x, y);
+      const i = (y * w + x) * 4;
+      // Slight PS1 15-bit color quantization feel
+      d[i] = clamp255(r) & 0xf8;
+      d[i + 1] = clamp255(g) & 0xf8;
+      d[i + 2] = clamp255(b) & 0xf8;
+      d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function buildFaceCanvas(variant: 'classic' | 'scarred' | 'warpaint' | 'circuit' | 'freckled' | 'stern') {
+  return buildCanvas(32, 32, (ctx, w, h) => {
+    fillDither(ctx, w, h, (x, y) => {
+      const isBackHair = y < 5 || x < 8 || x > 23;
+      const sideburn = (x === 8 || x === 23) && y >= 5 && y <= 19;
+      if (isBackHair || sideburn) {
+        const hShade = bayerPick(x, y, 0.4 + (y / h) * 0.25 + hash2(x, y, 13) * 0.25);
+        return hShade ? [68, 52, 46] : [38, 28, 26];
+      }
+      const browY = variant === 'stern' ? 11 : 10;
+      const browArch = (y === browY || (variant === 'stern' && y === 10)) && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
+      const eyeSocket = y >= 11 && y <= 14 && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
+      const sclera = y === 13 && ((x === 11 || x === 14) || (x === 17 || x === 20));
+      const iris = y === 13 && (x === 12 || x === 13 || x === 18 || x === 19);
+      const noseBridge = (x === 15 || x === 16) && y >= 12 && y <= 18;
+      const noseShadow = y === 19 && (x === 15 || x === 16);
+      const mouthLine = y === 23 && x >= 14 && x <= 17;
+      const lipShadow = y === 24 && (x === 15 || x === 16);
+      const cheekShadow = (x === 9 || x === 10 || x === 21 || x === 22) && y >= 15 && y <= 26;
+      const chinShade = y >= 27;
+
+      // Per-preset facial markings
+      if (variant === 'scarred' && y >= 10 && y <= 21 && Math.abs((x - 18) - Math.round((y - 10) * 0.35)) === 0) {
+        return y === 13 ? [210, 88, 92] : [168, 72, 74];
+      }
+      if (variant === 'warpaint' && y >= 16 && y <= 18 && ((x >= 10 && x <= 13) || (x >= 18 && x <= 21))) {
+        return y === 17 ? [232, 78, 178] : [168, 42, 128];
+      }
+      if (variant === 'circuit' && ((y === 16 && (x === 11 || x === 12 || x === 19 || x === 20)) || (x === 10 && y >= 17 && y <= 21) || (x === 21 && y >= 17 && y <= 21))) {
+        return [84, 240, 255];
+      }
+      if (variant === 'freckled' && y >= 15 && y <= 19 && x >= 11 && x <= 20 && hash2(x, y, 709) > 0.72) {
+        return [168, 110, 82];
+      }
+
+      if (browArch) return variant === 'stern' ? [28, 20, 22] : [42, 30, 26];
+      if (iris) return variant === 'circuit' ? [48, 224, 255] : [28, 26, 36];
+      if (sclera) return [228, 224, 218];
+      if (eyeSocket) return variant === 'stern' ? [126, 92, 76] : [156, 118, 96];
+      if (noseShadow || lipShadow) return [154, 112, 92];
+      if (mouthLine) return [132, 86, 74];
+      if (noseBridge) return bayerPick(x, y, 0.78) ? [242, 210, 178] : [224, 184, 150];
+      if (chinShade || cheekShadow) {
+        const darkMul = variant === 'stern' ? 0.85 : 1.0;
+        return bayerPick(x, y, 0.48)
+          ? [Math.round(196 * darkMul), Math.round(152 * darkMul), Math.round(120 * darkMul)]
+          : [Math.round(168 * darkMul), Math.round(126 * darkMul), Math.round(98 * darkMul)];
+      }
+      const skinPick = bayerPick(x, y, 0.56 + hash2(x, y, 31) * 0.18);
+      return skinPick ? [234, 196, 162] : [214, 172, 138];
+    });
+  });
+}
+
+function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
+  switch (kind) {
+    case 'sand':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const n = hash2(x, y, 17);
+          const rake = Math.sin((y + Math.sin(x * 0.25) * 1.5) * 0.48) * 0.5 + 0.5;
+          const pebble = hash2(x >> 1, y >> 1, 91) > 0.94 ? 1 : 0;
+          const dark = bayerPick(x, y, 0.35 + rake * 0.25 + n * 0.25);
+          if (pebble) return [124, 100, 74];
+          return dark ? [102, 78, 56] : [76, 56, 42];
+        });
+      });
+
+    case 'stone':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const row = Math.floor(y / 16);
+          const offset = (row % 2) * 16;
+          const bx = (x + offset) % 32;
+          const by = y % 16;
+          if (by === 0 || bx === 0) return [34, 28, 46]; // deep mortar
+          if (by === 1 || bx === 1) return [118, 108, 134]; // bevel highlight
+          if (by === 15 || bx === 31) return [46, 38, 62]; // bottom/right shadow
+          const blockNoise = hash2(row, Math.floor((x + offset) / 32), 55);
+          const grit = hash2(x, y, 203);
+          const hi = bayerPick(x, y, 0.35 + blockNoise * 0.25 + grit * 0.3);
+          return hi ? [98, 88, 114] : [74, 66, 90];
+        });
+      });
+
+    case 'flagstone':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const tileX = x % 32, tileY = y % 32;
+          const seam = tileX === 0 || tileY === 0;
+          const goldTrim = (x % 64 === 1 && y % 4 !== 0) || (y % 64 === 1 && x % 4 !== 0);
+          if (seam) return [22, 16, 36];
+          if (goldTrim) return [142, 108, 44];
+          const tint = hash2(Math.floor(x / 32), Math.floor(y / 32), 77);
+          const speck = hash2(x, y, 409);
+          const pick = bayerPick(x, y, 0.3 + tint * 0.35 + speck * 0.25);
+          return pick ? [64, 54, 86] : [46, 38, 66];
+        });
+      });
+
+    case 'bronze':
+      return buildCanvas(32, 32, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const rivet = (x === 3 || x === 28) && (y === 3 || y === 28);
+          if (rivet) return [248, 214, 128];
+          if (x === 0 || y === 0) return [196, 148, 64];
+          if (x === w - 1 || y === h - 1) return [56, 40, 20];
+          const gleam = Math.sin((x + y * 0.5) * 0.28) * 0.5 + 0.5;
+          const dither = bayerPick(x, y, 0.25 + gleam * 0.6);
+          return dither ? [184, 138, 58] : [116, 82, 34];
+        });
+      });
+
+    case 'tunic':
+      return buildCanvas(32, 32, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const strap = Math.abs(x - y) <= 1 || y === 24 || y === 25;
+          if (strap) return [98, 74, 48];
+          const weave = ((x + y) & 1) === 0 ? 0.65 : 0.35;
+          const n = hash2(x, y, 811);
+          const pick = bayerPick(x, y, weave * 0.6 + n * 0.35);
+          return pick ? [198, 192, 214] : [148, 142, 168];
+        });
+      });
+
+    case 'banner':
+      return buildCanvas(32, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          if (x <= 2 || x >= w - 3 || y === 2 || y === h - 4) return [214, 164, 62];
+          if (Math.abs(x - 16) + Math.abs(y - 26) < 7 && (Math.abs(x - 16) + Math.abs(y - 26)) >= 4) {
+            return [224, 178, 72];
+          }
+          const fold = Math.sin(x * 0.6) * 0.5 + 0.5;
+          const pick = bayerPick(x, y, 0.3 + fold * 0.5);
+          return pick ? [154, 24, 46] : [104, 16, 34];
+        });
+      });
+
+    case 'wood':
+      return buildCanvas(32, 32, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const ring = Math.sin(x * 0.7 + Math.sin(y * 0.25) * 1.4) * 0.5 + 0.5;
+          const grit = hash2(x, y >> 2, 307);
+          const pick = bayerPick(x, y, 0.25 + ring * 0.5 + grit * 0.2);
+          return pick ? [108, 70, 42] : [68, 42, 24];
+        });
+      });
+
+    case 'water':
+      return buildCanvas(32, 32, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const wave = Math.sin((x + y * 0.7) * 0.45) * 0.5 + 0.5;
+          const sparkle = hash2(x, y, 919) > 0.92 ? 1 : 0;
+          if (sparkle) return [156, 248, 255];
+          const pick = bayerPick(x, y, 0.2 + wave * 0.65);
+          return pick ? [52, 168, 198] : [26, 84, 128];
+        });
+      });
+
+    case 'rune':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const border = x < 3 || x >= w - 3 || y < 3 || y >= h - 3;
+          if (border) return [124, 112, 148];
+          const rowBand = y > 10 && y < h - 10 && y % 6 === 0 && x > 8 && x < w - 8;
+          if (rowBand && hash2(Math.floor(x / 3), y, 613) > 0.35) return [88, 210, 232];
+          const crack = Math.abs(x - 22 - Math.floor(Math.sin(y * 0.22) * 3)) === 0 && y > 16;
+          if (crack) return [24, 18, 34];
+          const pick = bayerPick(x, y, 0.35 + hash2(x, y, 501) * 0.45);
+          return pick ? [74, 66, 92] : [52, 46, 68];
+        });
+      });
+
+    case 'roof':
+      return buildCanvas(32, 32, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const ridge = x % 8;
+          const overlap = y % 8 === 0;
+          if (overlap || ridge === 0) return [84, 32, 22];
+          if (ridge === 1) return [178, 86, 52];
+          const n = hash2(x, y, 711);
+          return bayerPick(x, y, 0.35 + (ridge / 8) * 0.35 + n * 0.25) ? [154, 66, 38] : [122, 48, 28];
+        });
+      });
+
+    case 'plaster':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const timber = x < 4 || x >= w - 4 || y < 5 || y >= h - 5;
+          if (timber) return [72, 46, 28];
+          const speck = hash2(x, y, 277);
+          const pick = bayerPick(x, y, 0.4 + speck * 0.35);
+          return pick ? [196, 174, 146] : [164, 142, 118];
+        });
+      });
+
+    case 'cobble':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const row = Math.floor(y / 12);
+          const ox = (row % 2) * 8;
+          const bx = (x + ox) % 16;
+          const by = y % 12;
+          if (bx === 0 || by === 0) return [32, 24, 38];
+          if (bx === 1 || by === 1) return [124, 108, 122];
+          const shade = hash2(row, Math.floor((x + ox) / 16), 901);
+          return bayerPick(x, y, 0.3 + shade * 0.4 + hash2(x, y, 19) * 0.2) ? [98, 84, 96] : [76, 64, 78];
+        });
+      });
+
+    case 'grid':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const major = x < 2 || y < 2;
+          if (major) return [54, 226, 248];
+          const sub = x % 32 === 0 || y % 32 === 0;
+          if (sub) return [28, 104, 152];
+          const pulse = (x === 16 && y % 8 < 3) || (y === 16 && x % 8 < 3);
+          if (pulse && hash2(x >> 2, y >> 2, 709) > 0.45) return [42, 138, 178];
+          const grit = hash2(x, y, 313);
+          return bayerPick(x, y, 0.25 + grit * 0.35) ? [14, 14, 30] : [8, 8, 20];
+        });
+      });
+
+    case 'circuit':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const traceX = x % 16;
+          const traceY = y % 16;
+          const slotSeed = hash2(Math.floor(x / 8), Math.floor(y / 6), 443);
+          const litWin = traceY >= 2 && traceY <= 4 && traceX >= 3 && traceX <= 6 && slotSeed > 0.56;
+          if (litWin) {
+            if (slotSeed > 0.86) return [248, 82, 212];
+            if (slotSeed > 0.72) return [250, 198, 84];
+            return [62, 234, 248];
+          }
+          const busLine = traceX === 0 || (traceY === 0 && hash2(Math.floor(x / 16), Math.floor(y / 16), 211) > 0.5);
+          if (busLine) return [28, 78, 118];
+          return bayerPick(x, y, 0.3 + hash2(x, y, 97) * 0.3) ? [18, 18, 36] : [10, 10, 24];
+        });
+      });
+
+    case 'conduit':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          if (y === 6 || y === 7 || y === h - 7 || y === h - 8) return [56, 232, 248];
+          if (x % 32 === 0 && y > 8 && y < h - 8) return [40, 168, 204];
+          const seam = y % 16 === 0 || (x + (Math.floor(y / 16) % 2) * 16) % 32 === 0;
+          if (seam) return [12, 16, 32];
+          return bayerPick(x, y, 0.35 + hash2(x, y, 509) * 0.35) ? [30, 34, 56] : [20, 22, 40];
+        });
+      });
+
+    case 'holo':
+      return buildCanvas(64, 32, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const border = x < 2 || x >= w - 2 || y < 2 || y >= h - 2;
+          if (border) return [64, 238, 250];
+          const scan = y % 2 === 0;
+          const bar = y >= 7 && y <= 23 && x >= 6 && x <= w - 7;
+          if (bar) {
+            const cell = hash2(Math.floor(x / 4), Math.floor(y / 4), 881);
+            if (cell > 0.52) return scan ? [248, 78, 212] : [250, 200, 92];
+          }
+          return scan ? [22, 14, 42] : [14, 10, 28];
+        });
+      });
+
+    case 'ps1_face':
+      return buildFaceCanvas('classic');
+
+    case 'ps1_face_scar':
+      return buildFaceCanvas('scarred');
+
+    case 'ps1_face_paint':
+      return buildFaceCanvas('warpaint');
+
+    case 'ps1_face_circuit':
+      return buildFaceCanvas('circuit');
+
+    case 'ps1_face_freckles':
+      return buildFaceCanvas('freckled');
+
+    case 'ps1_face_stern':
+      return buildFaceCanvas('stern');
+
+    case 'ps1_jeans':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const outseam = x === 15 || x === 48;
+          const crease = Math.abs(Math.sin(y * 0.25 + x * 0.15)) > 0.9;
+          const cuff = y <= 4 || y >= h - 4;
+          const pocket = (y >= 44 && y <= 55) && (x === 22 || x === 41);
+          if (cuff) return [124, 132, 148];
+          if (outseam || pocket) return [106, 112, 130];
+          const knee = y >= 22 && y <= 38 ? 0.16 : 0;
+          const weave = bayerPick(x, y, 0.44 + knee + (crease ? 0.12 : 0) + hash2(x, y, 311) * 0.2);
+          return weave ? [208, 214, 228] : [164, 172, 190];
+        });
+      });
+
+    case 'ps1_outfit_exec':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        // Leon Kennedy / RPD tactical open jacket over dark ribbed vest & pale undershirt collar
+        fillDither(ctx, w, h, (x, y) => {
+          const distC = Math.abs(x - 32);
+          const shirtV = y >= 48 && distC <= Math.max(2, Math.floor((y - 46) * 0.35));
+          const innerVest = distC <= 8;
+          const lapel = distC >= 9 && distC <= 11;
+          const pocket = (y >= 26 && y <= 36) && ((x >= 13 && x <= 19) || (x >= 44 && x <= 50));
+          const harness = y === 38 || y === 39 || Math.abs(x - 16) <= 1 || Math.abs(x - 48) <= 1;
+          if (shirtV) return [224, 226, 232];
+          if (lapel) return [236, 170, 96];
+          if (harness) return [72, 64, 62];
+          if (innerVest) return bayerPick(x, y, (y % 4 === 0 ? 0.65 : 0.32)) ? [66, 72, 86] : [42, 46, 58];
+          if (pocket) return [114, 108, 118];
+          const jShade = bayerPick(x, y, 0.45 + Math.sin(y * 0.22) * 0.12 + hash2(x, y, 71) * 0.2);
+          return jShade ? [196, 198, 208] : [152, 156, 168];
+        });
+      });
+
+    case 'ps1_outfit_arch':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        // Harry Mason open detective coat over dark buttoned vest & pale collared shirt
+        fillDither(ctx, w, h, (x, y) => {
+          const distC = Math.abs(x - 32);
+          const collar = y >= 50 && distC <= Math.max(2, Math.floor((y - 48) * 0.4));
+          const innerVest = distC <= 8;
+          const brassBtn = distC <= 1 && (y === 24 || y === 34 || y === 44);
+          const lapelEdge = distC === 9 || distC === 10;
+          const hemTrim = y <= 5;
+          if (collar) return [232, 228, 218];
+          if (brassBtn || hemTrim) return [238, 196, 102];
+          if (lapelEdge) return [124, 98, 72];
+          if (innerVest) return bayerPick(x, y, 0.4 + hash2(x, y, 47) * 0.2) ? [78, 74, 88] : [48, 46, 58];
+          const fabric = bayerPick(x, y, 0.45 + Math.sin(x * 0.3) * 0.1 + hash2(x, y, 89) * 0.22);
+          return fabric ? [214, 206, 194] : [172, 162, 150];
+        });
+      });
+
+    case 'ps1_outfit_media':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        // Claire Redfield / Lara Croft fitted open vest & top with strap & trim
+        fillDither(ctx, w, h, (x, y) => {
+          const distC = Math.abs(x - 32);
+          const innerTank = distC <= 7 || y >= 52;
+          const strap = Math.abs(x - y * 0.65 - 12) <= 1.5;
+          const seam = distC === 8 || y === 42;
+          if (strap) return [84, 64, 52];
+          if (seam) return [228, 114, 198];
+          if (innerTank) return bayerPick(x, y, 0.55 + hash2(x, y, 59) * 0.15) ? [226, 224, 232] : [192, 192, 204];
+          const vest = bayerPick(x, y, 0.46 + Math.sin((x + y) * 0.18) * 0.12 + hash2(x, y, 97) * 0.2);
+          return vest ? [196, 192, 208] : [152, 148, 166];
+        });
+      });
+
+    case 'ps1_outfit_scratch':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        // Silent Hill weathered survival parka over zippered front & pale tee
+        fillDither(ctx, w, h, (x, y) => {
+          const distC = Math.abs(x - 32);
+          const zipper = distC <= 1 && y < 48;
+          const tee = y >= 48 && distC <= Math.max(2, Math.floor((y - 46) * 0.38));
+          const strap = y === 36 || y === 37 || (y >= 16 && y <= 24 && (distC === 12 || distC === 13));
+          const seam = x % 24 === 0 || y === 12;
+          if (tee) return [220, 226, 224];
+          if (zipper) return [208, 212, 218];
+          if (strap) return [92, 214, 156];
+          if (seam) return [86, 94, 96];
+          const weave = bayerPick(x, y, 0.44 + hash2(x >> 2, y >> 2, 113) * 0.24 + hash2(x, y, 223) * 0.2);
+          return weave ? [192, 202, 198] : [148, 158, 154];
+        });
+      });
+  }
+}
+
+export function getPs1Texture(kind: Ps1TexKind): THREE.CanvasTexture | null {
+  if (!cache.has(kind)) cache.set(kind, createTexture(kind));
+  return cache.get(kind) ?? null;
+}
+
+export function cloneTex(tex: THREE.CanvasTexture | null, rx: number, ry: number): THREE.CanvasTexture | null {
+  if (!tex) return null;
+  const c = tex.clone();
+  c.repeat.set(rx, ry);
+  c.magFilter = THREE.NearestFilter;
+  c.minFilter = THREE.NearestFilter;
+  c.generateMipmaps = false;
+  c.colorSpace = THREE.SRGBColorSpace;
+  c.wrapS = THREE.RepeatWrapping;
+  c.wrapT = THREE.RepeatWrapping;
+  c.needsUpdate = true;
+  return c;
+}
+
+export function makePs1Material(opts: {
+  color: THREE.ColorRepresentation;
+  map?: THREE.Texture | null;
+  emissive?: THREE.ColorRepresentation;
+  emissiveIntensity?: number;
+  side?: THREE.Side;
+  transparent?: boolean;
+  opacity?: number;
+  curved?: boolean;
+  ps1Snap?: boolean;
+  flatShading?: boolean;
+}): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({
+    color: opts.color,
+    map: opts.map ?? null,
+    emissive: opts.emissive ?? 0x000000,
+    emissiveIntensity: opts.emissiveIntensity ?? 0,
+    side: opts.side ?? THREE.FrontSide,
+    transparent: opts.transparent ?? false,
+    opacity: opts.opacity ?? 1,
+    flatShading: opts.flatShading ?? true,
+    dithering: true,
+  });
+  if (opts.curved !== false) patchCurvedMaterial(mat, Boolean(opts.ps1Snap));
+  return mat;
+}
