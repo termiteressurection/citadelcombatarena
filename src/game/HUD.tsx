@@ -1390,15 +1390,21 @@ function WorldAtlasPanel() {
             viewBox="0 0 360 360"
             style={{ width: '100%', maxWidth: 360, background: '#05040d', border: '2px solid #c99b4388', justifySelf: 'center' }}
           >
-            {/* Cache City Ring & Buffer Zone */}
-            <circle cx={180} cy={180} r={42} fill="#0c1229" stroke="#3ff0ff" strokeWidth={1.6} />
+            {/* Rome-Cache Aurelian Wall & Pomerium Buffer Zone */}
+            <circle cx={180} cy={180} r={42} fill="#0c1229" stroke="#ffc95c" strokeWidth={1.8} strokeDasharray="5 2" />
             <circle cx={180} cy={180} r={52} fill="none" stroke="#ffd86666" strokeWidth={1.2} strokeDasharray="4 3" />
 
+            {/* West Bank Tiber Data-Canal, NW Piazza Navona, SW Circus Maximus & SE Via Appia */}
+            <path d="M 155 142 C 164 162, 152 178, 166 196 C 170 206, 156 215, 160 220" fill="none" stroke="#3ff0ff" strokeWidth={2.4} opacity={0.75} />
+            <ellipse cx={159} cy={159} rx={5.5} ry={9.5} fill="none" stroke="#ffc95c" strokeWidth={1.1} />
+            <ellipse cx={170} cy={205} rx={3.5} ry={8} fill="none" stroke="#ff8a3d" strokeWidth={1.1} />
+            <line x1={184} y1={184} x2={212} y2={212} stroke="#ff4fd8" strokeWidth={1.8} opacity={0.75} />
+
             {/* 4 Racial Quarter Wedges inside Cache City */}
-            <text x="150" y="204" fill="#ff8a3d" fontSize="8" textAnchor="middle" fontWeight="bold">FORGE (.EXE)</text>
-            <text x="150" y="160" fill="#ffc95c" fontSize="8" textAnchor="middle" fontWeight="bold">VAULT (.ZIP)</text>
-            <text x="210" y="204" fill="#ff4fd8" fontSize="8" textAnchor="middle" fontWeight="bold">PRISM (.PNG)</text>
-            <text x="210" y="160" fill="#4dffa0" fontSize="8" textAnchor="middle" fontWeight="bold">SWAP (.TMP)</text>
+            <text x="148" y="206" fill="#ff8a3d" fontSize="7.5" textAnchor="middle" fontWeight="bold">FORGE (.EXE)</text>
+            <text x="148" y="156" fill="#ffc95c" fontSize="7.5" textAnchor="middle" fontWeight="bold">NAVONA (.ZIP)</text>
+            <text x="212" y="206" fill="#ff4fd8" fontSize="7.5" textAnchor="middle" fontWeight="bold">APPIA (.PNG)</text>
+            <text x="212" y="156" fill="#4dffa0" fontSize="7.5" textAnchor="middle" fontWeight="bold">ESQUILINO (.TMP)</text>
 
             {/* Purge Grid Colosseum Center Mark */}
             <polygon points="180,162 185,168 180,174 175,168" fill="#ff4fd8" stroke="#ffffff" strokeWidth={0.8} />

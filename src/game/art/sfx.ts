@@ -162,6 +162,21 @@ export const sfx = {
     tone('triangle', 392.0, 783.99, 0.52, 0.28, 0.16);
   },
 
+  /** Character-creation theme instrument preview: 4-note signature arpeggio. */
+  instrumentPreview(id: 'crt_saw' | 'glass_chime' | 'bass_pulse' | 'chip_arp'): void {
+    const notes = [261.63, 329.63, 392.0, 523.25];
+    if (id === 'crt_saw') {
+      notes.forEach((f, i) => tone('sawtooth', f, f * 0.995, 0.22, 0.16, i * 0.14));
+    } else if (id === 'glass_chime') {
+      notes.forEach((f, i) => tone('sine', f * 2, f * 2, 0.55, 0.22, i * 0.16));
+    } else if (id === 'bass_pulse') {
+      notes.forEach((f, i) => tone('triangle', f * 0.5, f * 0.25, 0.28, 0.36, i * 0.15));
+      tone('sine', 110, 40, 0.3, 0.3, 0.6);
+    } else {
+      [...notes, notes[2], notes[3] * 1.5].forEach((f, i) => tone('square', f * 2, f * 2, 0.08, 0.1, i * 0.07));
+    }
+  },
+
   isMusicEnabled(): boolean {
     return musicEnabled;
   },

@@ -2,7 +2,9 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CURVE_UNIFORMS, makeCurvedBasicMaterial, patchCurvedMaterial } from '../art/curvature';
+import type { BoxCollider, Circle } from './colliders';
 import { CITY_TOWERS, STATIONS } from './layout';
+import { isInsideRomanOpenSpace, ROMAN_LANDMARK_CIRCLES } from './RomanLandmarks';
 
 export const CITY_NPC_PER_BUILDING = 0.20;
 export const WILD_ANIMAL_PER_FLORA = 0.10;
@@ -227,7 +229,7 @@ function getArchGeos(): ArchGeoBundle {
   return cachedArchGeos;
 }
 
-interface PlacedBuilding {
+export interface PlacedBuilding {
   kind: 0 | 1 | 2;
   x: number;
   z: number;
@@ -238,11 +240,195 @@ interface PlacedBuilding {
   trimCol: string;
 }
 
+export const CACHE_CITY_QUARTER_OBELISKS: readonly { x: number; z: number; r: number }[] = [
+  { x: -42, z: 40, r: 1.45 },
+  { x: -42, z: -40, r: 1.45 },
+  { x: 42, z: 40, r: 1.45 },
+  { x: 42, z: -40, r: 1.45 },
+];
+
+const CACHE_CLEAR_LOTS: readonly { x: number; z: number }[] = [
+  { x: -29, z: 42 },
+  { x: 29, z: 40 },
+  { x: 30, z: 2 },
+  { x: -28, z: -44 },
+];
+
 const BIOME_WALL_TINT: Record<'cache' | 'capital' | 'satellite', string> = {
   cache: '#dce8ff',
   capital: '#e8ecff',
   satellite: '#d6deff',
 };
+
+export function computeDenseCityBuildings({
+  centerX,
+  centerZ,
+  count,
+  minR,
+  maxR,
+  clearCorridorHalfW,
+  accent,
+  secondary,
+  seed,
+  style,
+}: {
+  centerX: number;
+  centerZ: number;
+  count: number;
+  minR: number;
+  maxR: number;
+  clearCorridorHalfW: number;
+  accent: string;
+  secondary: string;
+  seed: number;
+  style: 'cache' | 'capital' | 'satellite';
+}): PlacedBuilding[] {
+  const out: PlacedBuilding[] = [];
+  const palette = [accent, secondary, '#ffc95c', '#4dffa0'];
+  const minSpacing = style === 'satellite' ? 5.8 : 9.2;
+  const maxAttempts = style === 'cache' ? count * 48 : count * 32;
+  const effMaxR = style === 'cache' ? Math.min(maxR, 174) : maxR;
+
+  for (let i = 0; i < maxAttempts && out.length < count; i++) {
+    const r1 = hash(seed, i, 1);
+    const r2 = hash(seed, i, 2);
+    const r3 = hash(seed, i, 3);
+    const r4 = hash(seed, i, 4);
+    const bandT = out.length / Math.max(1, count);
+    // Fill inner tenement canyon first, then concentric skyscraper rings outward
+    const rad = minR + (bandT * 0.65 + r1 * 0.35) * (effMaxR - minR);
+    const ang = r2 * Math.PI * 2;
+    const dx = Math.round(Math.cos(ang) * rad);
+    const dz = Math.round(Math.sin(ang) * rad);
+
+    // Keep N/S & E/W highway avenues clear
+    if (Math.abs(dx) < clearCorridorHalfW || Math.abs(dz) < clearCorridorHalfW) continue;
+
+    const x = centerX + dx;
+    const z = centerZ + dz;
+
+    if (style === 'cache') {
+      if (Math.hypot(x, z) < 58) continue;
+      if (isInsideRomanOpenSpace(x, z)) continue;
+      if (CITY_TOWERS.some((t) => Math.hypot(x - t.x, z - t.z) < 13.5)) continue;
+      if (STATIONS.some((s) => Math.hypot(x - s.pos[0], z - s.pos[1]) < 12.0)) continue;
+      if (CACHE_CITY_QUARTER_OBELISKS.some((q) => Math.hypot(x - q.x, z - q.z) < 12.0)) continue;
+      if (CACHE_CLEAR_LOTS.some((lot) => Math.hypot(x - lot.x, z - lot.z) < 14.5)) continue;
+    }
+
+    if (out.some((b) => Math.hypot(x - b.x, z - b.z) < minSpacing)) continue;
+
+    const radialFrac = THREE.MathUtils.clamp((rad - minR) / Math.max(1, maxR - minR), 0, 1);
+    const kind: 0 | 1 | 2 =
+      style === 'satellite'
+        ? i % 5 === 0
+          ? 2
+          : 1
+        : i % 4 === 0
+          ? 2
+          : radialFrac < 0.3
+            ? 1
+            : 0;
+
+    const w =
+      style === 'satellite'
+        ? 5.2 + r3 * 3.2
+        : kind === 1
+          ? 10.5 + r3 * 4.5
+          : 11.5 + r3 * 6.5;
+    const d = style === 'satellite' ? 5.0 + r4 * 3.0 : 10.5 + r4 * 5.8;
+    const h =
+      style === 'satellite'
+        ? kind === 2
+          ? 14 + r3 * 12
+          : 6 + r3 * 7
+        : style === 'capital'
+          ? 18 + radialFrac * 38 + r3 * 36
+          : 22 + radialFrac * 44 + r3 * 42;
+
+    const quarterCol =
+      style === 'cache'
+        ? dx < 0 && dz >= 0
+          ? i % 2 === 0 ? '#ff8a3d' : '#ff4f6d' // SW: Stack Forge (Executables)
+          : dx < 0 && dz < 0
+            ? i % 2 === 0 ? '#ffc95c' : '#a78bfa' // NW: Vault Bazaar (Archives)
+            : dx >= 0 && dz >= 0
+              ? i % 2 === 0 ? '#ff4fd8' : '#3ff0ff' // SE: Neon Promenade (Media-Born)
+              : i % 2 === 0 ? '#4dffa0' : '#2ee6c5' // NE: Swap-Alleys (Scratch-Kin)
+        : palette[i % palette.length];
+
+    out.push({
+      kind,
+      x,
+      z,
+      w,
+      h,
+      d,
+      yaw: Math.floor(r4 * 4) * (Math.PI / 2),
+      trimCol: quarterCol,
+    });
+  }
+  return out;
+}
+
+export const CACHE_CITY_DENSE_BUILDINGS: PlacedBuilding[] = computeDenseCityBuildings({
+  centerX: 0,
+  centerZ: 0,
+  count: 196,
+  minR: 56,
+  maxR: CACHE_CITY_OUTER_R,
+  clearCorridorHalfW: 16,
+  accent: '#3ff0ff',
+  secondary: '#ff4fd8',
+  seed: 101,
+  style: 'cache',
+});
+
+export const CACHE_CITY_PYLONS: { x: number; z: number }[] = (() => {
+  const out: { x: number; z: number }[] = [];
+  const ringOuter = CACHE_CITY_OUTER_R + 13;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + 0.19;
+    const dx = Math.cos(a) * ringOuter;
+    const dz = Math.sin(a) * ringOuter;
+    if (Math.abs(dx) < 16 || Math.abs(dz) < 16) continue;
+    out.push({ x: dx, z: dz });
+  }
+  return out;
+})();
+
+/** Solid axis-aligned footprints for all 24 Cache City skyline towers + every rectangular arcology/tenement block. */
+export const CACHE_CITY_BUILDING_BOXES: BoxCollider[] = [
+  ...CITY_TOWERS.map((t) => ({
+    minX: t.x - t.w / 2,
+    maxX: t.x + t.w / 2,
+    minZ: t.z - t.d / 2,
+    maxZ: t.z + t.d / 2,
+  })),
+  ...CACHE_CITY_DENSE_BUILDINGS.filter((b) => b.kind !== 2).map((b) => {
+    const rot90 = Math.round(b.yaw / (Math.PI / 2)) % 2 !== 0;
+    const halfW = b.kind === 0 ? (rot90 ? b.d : b.w) * 0.68 : rot90 ? b.d * 0.55 : b.w * 0.66;
+    const halfD = b.kind === 0 ? (rot90 ? b.w : b.d) * 0.68 : rot90 ? b.w * 0.66 : b.d * 0.55;
+    return {
+      minX: b.x - halfW,
+      maxX: b.x + halfW,
+      minZ: b.z - halfD,
+      maxZ: b.z + halfD,
+    };
+  }),
+];
+
+/** Solid cylindrical/hexagonal footprints for Cache City cathedral spires, perimeter pylons, quarter obelisks & Roman monuments. */
+export const CACHE_CITY_BUILDING_CIRCLES: Circle[] = [
+  ...CACHE_CITY_DENSE_BUILDINGS.filter((b) => b.kind === 2).map((b) => ({
+    x: b.x,
+    z: b.z,
+    r: Math.max(b.w, b.d) * 0.56,
+  })),
+  ...CACHE_CITY_PYLONS.map((p) => ({ x: p.x, z: p.z, r: 0.85 })),
+  ...CACHE_CITY_QUARTER_OBELISKS.map((q) => ({ x: q.x, z: q.z, r: q.r })),
+  ...ROMAN_LANDMARK_CIRCLES,
+];
 
 export function DenseCityDistrict({
   centerX,
@@ -298,8 +484,8 @@ export function DenseCityDistrict({
     [secondary],
   );
 
-  const ringInner = maxR + 3;
-  const ringOuter = maxR + (style === 'satellite' ? 8 : 10);
+  const ringInner = style === 'cache' ? maxR + 5 : maxR + 3;
+  const ringOuter = style === 'cache' ? maxR + 13 : maxR + (style === 'satellite' ? 8 : 10);
 
   const boundaryPylons = useMemo(() => {
     const out: { x: number; z: number }[] = [];
@@ -313,90 +499,22 @@ export function DenseCityDistrict({
     return out;
   }, [centerX, centerZ, ringOuter, clearCorridorHalfW]);
 
-  const placements = useMemo(() => {
-    const out: PlacedBuilding[] = [];
-    const palette = [accent, secondary, '#ffc95c', '#4dffa0'];
-    const minSpacing = style === 'satellite' ? 5.8 : 9.2;
-    const maxAttempts = count * 24;
-
-    for (let i = 0; i < maxAttempts && out.length < count; i++) {
-      const r1 = hash(seed, i, 1);
-      const r2 = hash(seed, i, 2);
-      const r3 = hash(seed, i, 3);
-      const r4 = hash(seed, i, 4);
-      const bandT = out.length / Math.max(1, count);
-      // Fill inner tenement canyon first, then concentric skyscraper rings outward
-      const rad = minR + (bandT * 0.65 + r1 * 0.35) * (maxR - minR);
-      const ang = r2 * Math.PI * 2;
-      const dx = Math.round(Math.cos(ang) * rad);
-      const dz = Math.round(Math.sin(ang) * rad);
-
-      // Keep N/S & E/W highway avenues clear
-      if (Math.abs(dx) < clearCorridorHalfW || Math.abs(dz) < clearCorridorHalfW) continue;
-
-      const x = centerX + dx;
-      const z = centerZ + dz;
-
-      if (style === 'cache') {
-        if (Math.hypot(x, z) < 52) continue;
-        if (CITY_TOWERS.some((t) => Math.hypot(x - t.x, z - t.z) < 11.5)) continue;
-        if (STATIONS.some((s) => Math.hypot(x - s.pos[0], z - s.pos[1]) < 10.5)) continue;
-      }
-
-      if (out.some((b) => Math.hypot(x - b.x, z - b.z) < minSpacing)) continue;
-
-      const radialFrac = THREE.MathUtils.clamp((rad - minR) / Math.max(1, maxR - minR), 0, 1);
-      const kind: 0 | 1 | 2 =
-        style === 'satellite'
-          ? i % 5 === 0
-            ? 2
-            : 1
-          : i % 4 === 0
-            ? 2
-            : radialFrac < 0.3
-              ? 1
-              : 0;
-
-      const w =
-        style === 'satellite'
-          ? 5.2 + r3 * 3.2
-          : kind === 1
-            ? 10.5 + r3 * 4.5
-            : 11.5 + r3 * 6.5;
-      const d = style === 'satellite' ? 5.0 + r4 * 3.0 : 10.5 + r4 * 5.8;
-      const h =
-        style === 'satellite'
-          ? kind === 2
-            ? 14 + r3 * 12
-            : 6 + r3 * 7
-          : style === 'capital'
-            ? 18 + radialFrac * 38 + r3 * 36
-            : 22 + radialFrac * 44 + r3 * 42;
-
-      const quarterCol =
-        style === 'cache'
-          ? dx < 0 && dz >= 0
-            ? i % 2 === 0 ? '#ff8a3d' : '#ff4f6d' // SW: Stack Forge (Executables)
-            : dx < 0 && dz < 0
-              ? i % 2 === 0 ? '#ffc95c' : '#a78bfa' // NW: Vault Bazaar (Archives)
-              : dx >= 0 && dz >= 0
-                ? i % 2 === 0 ? '#ff4fd8' : '#3ff0ff' // SE: Neon Promenade (Media-Born)
-                : i % 2 === 0 ? '#4dffa0' : '#2ee6c5' // NE: Swap-Alleys (Scratch-Kin)
-          : palette[i % palette.length];
-
-      out.push({
-        kind,
-        x,
-        z,
-        w,
-        h,
-        d,
-        yaw: Math.floor(r4 * 4) * (Math.PI / 2),
-        trimCol: quarterCol,
-      });
-    }
-    return out;
-  }, [centerX, centerZ, count, minR, maxR, clearCorridorHalfW, accent, secondary, seed, style]);
+  const placements = useMemo(
+    () =>
+      computeDenseCityBuildings({
+        centerX,
+        centerZ,
+        count,
+        minR,
+        maxR,
+        clearCorridorHalfW,
+        accent,
+        secondary,
+        seed,
+        style,
+      }),
+    [centerX, centerZ, count, minR, maxR, clearCorridorHalfW, accent, secondary, seed, style],
+  );
 
   const byKind = useMemo(() => {
     const a: PlacedBuilding[] = [];

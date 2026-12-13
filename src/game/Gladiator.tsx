@@ -75,6 +75,12 @@ export interface Pose {
   wireframeBoss?: boolean;
   /** Active [T] Crowd Favor taunt timer */
   taunting?: number;
+  /** Seated Akira / Tron Light-Cycle riding pose state */
+  ridingCycle?: boolean;
+  cycleLean?: number;
+  cycleSpeed01?: number;
+  cycleTurbo?: boolean;
+  cycleDrift?: boolean;
 }
 
 export interface GladiatorHandle { group: THREE.Group; pose: Pose; setMoving: (speed01: number) => void }
@@ -82,9 +88,20 @@ export interface GladiatorHandle { group: THREE.Group; pose: Pose; setMoving: (s
 const smooth = (cur: number, target: number, rate: number, dt: number) =>
   THREE.MathUtils.lerp(cur, target, 1 - Math.exp(-rate * dt));
 
-const CIVILIAN_VISUALS: GearVisuals = { weapon: 'gladius', offhand: 'none', helm: 'none', body: 'tunic', cape: 'scarf' };
+const CIVILIAN_VISUALS: GearVisuals = { weapon: 'gladius', offhand: 'none', helm: 'none', body: 'tunic', cape: 'none' };
 
-/** Articulated 1998 PlayStation 1 sculpted low-poly TRON deleted-file fighter & citizen. */
+const SKIN_TONES = ['#f0d4b8', '#e6c2a0', '#d4a67e', '#b57e56'] as const;
+const HAIR_TONES = ['#36241d', '#1c1b24', '#6b2f22', '#b59460', '#c4cdd8'] as const;
+const PANT_TONES = ['#6c84a8', '#8c94a8', '#a39274', '#667564', '#7e738c'] as const;
+const BOOT_TONES = ['#382822', '#26242c', '#453124', '#2e2b33'] as const;
+const JACKET_BY_RACE: Record<RaceId, readonly string[]> = {
+  executables: ['#996242', '#4c628a', '#7c533c', '#5e6b78'],
+  archives: ['#a88d64', '#6c5385', '#7c6b5a', '#4f627d'],
+  media: ['#3d9499', '#a6445b', '#7d5299', '#4a85a8'],
+  scratch: ['#5f7860', '#7c7056', '#4c6f75', '#6b756e'],
+};
+
+/** Articulated 1998 PlayStation 1 (Silent Hill / RE2 / Tomb Raider) low-poly character. */
 export const Gladiator = forwardRef<GladiatorHandle, {
   color: string;
   accent?: string;
@@ -93,6 +110,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
   trailColor?: string;
   upgradeGlow?: number;
   race?: RaceId;
+  seed?: number;
   scale?: number;
   style?: StyleId;
   gear?: GearVisuals;
@@ -107,6 +125,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
     trailColor,
     upgradeGlow = 0,
     race,
+    seed = 0,
     scale = 1,
     style = 'murmillo',
     gear,
@@ -153,9 +172,31 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       localVx: 0, localVz: 0, dodgeLocalX: 0, dodgeLocalZ: 0,
     });
 
+    const charStyle = useMemo(() => {
+      const idx = Math.abs(seed | 0);
+      const racePool = race ? JACKET_BY_RACE[race] : JACKET_BY_RACE.executables;
+      const skinHex = civilian ? SKIN_TONES[idx % SKIN_TONES.length] : '#ecd0b4';
+      const hairHex = HAIR_TONES[(idx * 3 + 1) % HAIR_TONES.length];
+      const jacketHex = civilian ? racePool[idx % racePool.length] : color;
+      const pantsHex = civilian
+        ? PANT_TONES[(idx * 2 + 1) % PANT_TONES.length]
+        : new THREE.Color(color).lerp(new THREE.Color('#394466'), 0.65).getStyle();
+      const bootHex = BOOT_TONES[idx % BOOT_TONES.length];
+      const hairKind: 'crop' | 'ponytail' | 'hood' | 'spikes' =
+        race === 'scratch'
+          ? (idx % 2 === 0 ? 'hood' : 'crop')
+          : race === 'media'
+            ? (idx % 2 === 0 ? 'ponytail' : 'spikes')
+            : race === 'archives'
+              ? (idx % 3 === 0 ? 'ponytail' : 'crop')
+              : 'crop';
+      return { skinHex, hairHex, jacketHex, pantsHex, bootHex, hairKind };
+    }, [seed, race, civilian, color]);
+
     const colors = useMemo(() => ({
-      faceBase: new THREE.Color(color).lerp(new THREE.Color('#eef4ff'), 0.78),
-      base: new THREE.Color(color).lerp(new THREE.Color('#cfd8f8'), 0.56),
+      faceBase: new THREE.Color(charStyle.skinHex),
+      base: new THREE.Color(charStyle.jacketHex),
+      pantsBase: new THREE.Color(charStyle.pantsHex),
       gear: new THREE.Color(trailColor ?? color),
       trim: new THREE.Color(accent),
       eye: new THREE.Color(visorColor ?? color),
@@ -167,16 +208,17 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       proto: new THREE.Color('#4dffa0'),
       white: new THREE.Color('#ffffff'),
       black: new THREE.Color('#000000'),
-    }), [color, accent, visorColor, trailColor]);
+    }), [charStyle, color, accent, visorColor, trailColor]);
 
     const mats = useMemo(() => {
       const faceTex = getPs1Texture('ps1_face');
+      const jeansTex = getPs1Texture('ps1_jeans');
       const outfitKind: Ps1TexKind =
         race === 'executables' ? 'ps1_outfit_exec'
         : race === 'archives' ? 'ps1_outfit_arch'
         : race === 'media' ? 'ps1_outfit_media'
         : race === 'scratch' ? 'ps1_outfit_scratch'
-        : 'ps1_outfit_media';
+        : 'ps1_outfit_exec';
       const outfitTex = getPs1Texture(outfitKind);
       const bronzeTex = getPs1Texture('bronze');
       const woodTex = getPs1Texture('wood');
@@ -189,20 +231,23 @@ export const Gladiator = forwardRef<GladiatorHandle, {
         : auraId === 'sovereign_crown' ? '#ffd866'
         : accent;
       return {
-        head: makePs1Material({ color: colors.faceBase, map: faceTex, emissive: '#1d1c33', emissiveIntensity: 0.34, ps1Snap: true }),
-        torso: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#14152a', emissiveIntensity: 0.3, ps1Snap: true }),
-        armL: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#14152a', emissiveIntensity: 0.28, ps1Snap: true }),
-        armR: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#14152a', emissiveIntensity: 0.28, ps1Snap: true }),
-        legL: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#121324', emissiveIntensity: 0.24, ps1Snap: true }),
-        legR: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#121324', emissiveIntensity: 0.24, ps1Snap: true }),
-        outfit: makePs1Material({ color: colors.base, map: outfitTex, side: THREE.DoubleSide, emissive: '#14152a', emissiveIntensity: 0.28, ps1Snap: true }),
-        leather: makePs1Material({ color: '#2b2442', map: woodTex, ps1Snap: true }),
+        head: makePs1Material({ color: colors.faceBase, map: faceTex, emissive: '#382a22', emissiveIntensity: 0.34, ps1Snap: true, flatShading: false }),
+        skin: makePs1Material({ color: colors.faceBase, emissive: '#33261e', emissiveIntensity: 0.28, ps1Snap: true, flatShading: false }),
+        hair: makePs1Material({ color: charStyle.hairHex, emissive: '#140f12', emissiveIntensity: 0.2, ps1Snap: true, flatShading: false }),
+        torso: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#1d1c28', emissiveIntensity: 0.28, ps1Snap: true, flatShading: false }),
+        armL: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#1b1a26', emissiveIntensity: 0.26, ps1Snap: true, flatShading: false }),
+        armR: makePs1Material({ color: colors.base, map: outfitTex, emissive: '#1b1a26', emissiveIntensity: 0.26, ps1Snap: true, flatShading: false }),
+        legL: makePs1Material({ color: colors.pantsBase, map: jeansTex, emissive: '#1a202e', emissiveIntensity: 0.28, ps1Snap: true, flatShading: false }),
+        legR: makePs1Material({ color: colors.pantsBase, map: jeansTex, emissive: '#1a202e', emissiveIntensity: 0.28, ps1Snap: true, flatShading: false }),
+        boot: makePs1Material({ color: charStyle.bootHex, map: woodTex, emissive: '#161112', emissiveIntensity: 0.24, ps1Snap: true, flatShading: false }),
+        outfit: makePs1Material({ color: colors.base, map: outfitTex, side: THREE.DoubleSide, emissive: '#1d1c28', emissiveIntensity: 0.28, ps1Snap: true, flatShading: false }),
+        leather: makePs1Material({ color: '#2b2430', map: woodTex, emissive: '#121016', emissiveIntensity: 0.18, ps1Snap: true }),
         bronze: makePs1Material({ color: '#ffd06b', map: bronzeTex, emissive: '#7a5218', emissiveIntensity: 0.22 + upgradeGlow * 0.2, ps1Snap: true }),
         iron: makePs1Material({ color: colors.metal, map: bronzeTex, emissive: '#1d2238', emissiveIntensity: 0.2 + upgradeGlow * 0.15, ps1Snap: true }),
         wood: makePs1Material({ color: '#383254', map: woodTex, ps1Snap: true }),
         blade: makePs1Material({ color: '#e8fbff', map: bronzeTex, emissive: colors.gear, emissiveIntensity: 0.55 + upgradeGlow * 0.7, ps1Snap: true }),
         gearPaint: makePs1Material({ color: colors.gear, map: bronzeTex, emissive: colors.gear, emissiveIntensity: 0.28 + upgradeGlow * 0.4, ps1Snap: true }),
-        trim: makePs1Material({ color: colors.trim, map: bronzeTex, emissive: colors.trim, emissiveIntensity: 0.3 + upgradeGlow * 0.3, side: THREE.DoubleSide, ps1Snap: true }),
+        trim: makePs1Material({ color: colors.trim, map: bronzeTex, emissive: colors.trim, emissiveIntensity: 0.28 + upgradeGlow * 0.3, side: THREE.DoubleSide, ps1Snap: true }),
         cape: makePs1Material({ color: '#ffffff', map: bannerTex, side: THREE.DoubleSide, emissive: colors.trim, emissiveIntensity: 0.2, ps1Snap: true }),
         eye: makeCurvedBasicMaterial({ color: colors.eye }),
         aura: makeCurvedBasicMaterial({ color: auraCol, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
@@ -214,7 +259,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
         shadow: makeCurvedBasicMaterial({ color: '#04020a', transparent: true, opacity: 0.62 }),
         ring: makeCurvedBasicMaterial({ color: colors.trim, transparent: true, opacity: 0.68 }),
       };
-    }, [colors, auraId, accent, upgradeGlow, race]);
+    }, [colors, charStyle, auraId, accent, upgradeGlow, race]);
 
     useImperativeHandle(ref, () => ({ group: group.current, pose: pose.current, setMoving: (s) => { speed.current = s; } }), []);
 
@@ -293,14 +338,15 @@ export const Gladiator = forwardRef<GladiatorHandle, {
 
       const strideAmp = (0.58 + spr * 0.36) * moveMag;
 
-      // Athletic ready stance (never stiff-legged in idle) + double-peak gait bounce + landing squash
+      // Athletic 7.5-head ready stance (boots grounded cleanly on y = 0)
       let pelvisY =
-        0.90
+        1.015
         - 0.11 * st
         - spr * 0.08 * moveMag
         - squash * 0.24
         + Math.abs(cosL) * 0.055 * moveMag * (1 - squash)
-        + (1 - moveMag) * (breath * 0.014 - 0.015);
+        + (1 - moveMag) * (breath * 0.012 - 0.012);
+      let rootZ = 0;
       let rootPitch = (0.07 + spr * 0.16) * lvz;
       let rootYaw = -sw * (0.11 + spr * 0.08) + turn * 0.14 * (0.4 + 0.6 * moveMag);
       let rootRoll = -lvx * 0.14 - turn * 0.24 * (0.35 + 0.65 * moveMag) + sw * 0.045;
@@ -309,6 +355,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       let upperY = -0.28 * st - rootYaw * 0.85;
       let upperZ = turn * 0.08 * moveMag;
       let headX = -upperX * 0.48;
+      let headY: number | undefined;
 
       // Left leg (+X), Right leg (-X): articulated hips, 2-peak knees & heel/toe ankles
       let hipLX = (-0.22 * st - 0.06 * (1 - st)) * (1 - moveMag * 0.35) - sw * strideAmp - squash * 0.52;
@@ -728,11 +775,57 @@ export const Gladiator = forwardRef<GladiatorHandle, {
         shRX = -2.45 * tk; shRZ = -0.58; elRX = -0.25;
       }
 
-      // Heel-strike footstep dust/spark puffs
+      // Authentic Akira / Tron Hard-Light Cycle seated sportbike pose
+      if (p.ridingCycle) {
+        const spd01 = THREE.MathUtils.clamp(p.cycleSpeed01 ?? 0, 0, 1);
+        const lean = THREE.MathUtils.clamp(p.cycleLean ?? 0, -0.6, 0.6);
+        const turbo = Boolean(p.cycleTurbo);
+        const drift = Boolean(p.cycleDrift);
+        const vib = Math.sin(clock.elapsedTime * (22 + spd01 * 20)) * (0.004 + spd01 * 0.006);
+
+        pelvisY = 0.74 - spd01 * 0.04 - (turbo ? 0.04 : 0) + vib;
+        rootZ = -0.24 - (turbo ? 0.03 : 0);
+        rootRoll = lean * 1.12;
+        rootPitch = turbo ? 0.06 : -0.02 + spd01 * 0.04;
+        rootYaw = -lean * 0.14;
+
+        upperX = 0.56 + spd01 * 0.28 + (turbo ? 0.18 : 0);
+        upperY = -lean * 0.22;
+        upperZ = lean * 0.16;
+        headX = -upperX * 0.78;
+        headY = -lean * 0.52;
+
+        // Straddle chassis onto rearset footpegs, dropping left boot down when stopped
+        const stopBlend = spd01 < 0.08 ? 1 - spd01 / 0.08 : 0;
+        const leftHang = drift && lean < -0.18 ? 1 : 0;
+        const rightHang = drift && lean > 0.18 ? 1 : 0;
+        hipLX = THREE.MathUtils.lerp(-1.18 - leftHang * 0.14, -0.54, stopBlend);
+        hipRX = -1.18 - rightHang * 0.14;
+        hipLZ = THREE.MathUtils.lerp(0.36 + leftHang * 0.22, 0.54, stopBlend);
+        hipRZ = -0.36 - rightHang * 0.22;
+        kneeLX = THREE.MathUtils.lerp(2.15, 0.78, stopBlend);
+        kneeRX = 2.15;
+        footLX = THREE.MathUtils.lerp(0.28, -0.08, stopBlend);
+        footRX = 0.28;
+
+        // Arms reach forward onto clip-on handlebars with counter-steering flex
+        const steer = THREE.MathUtils.clamp(-lean * 1.4, -0.6, 0.6);
+        shLX = -1.16 - spd01 * 0.12 - (turbo ? 0.10 : 0) + steer * 0.16;
+        shRX = -1.16 - spd01 * 0.12 - (turbo ? 0.10 : 0) - steer * 0.16;
+        shLY = -0.14;
+        shRY = 0.14;
+        shLZ = 0.24 + (turbo ? 0.08 : 0);
+        shRZ = -0.24 - (turbo ? 0.08 : 0);
+        elLX = -0.68 - (turbo ? 0.26 : 0) - steer * 0.12;
+        elRX = -0.68 - (turbo ? 0.26 : 0) + steer * 0.12;
+        blend = 18;
+      }
+
+      // Heel-strike footstep dust/spark puffs (suppressed while seated on Light-Cycle)
       const crossedPos = prevSinL.current <= 0 && sinL > 0;
       const crossedNeg = prevSinL.current >= 0 && sinL < 0;
       prevSinL.current = sinL;
-      if ((moveMag > 0.22 && (crossedPos || crossedNeg) && (p.airY ?? 0) < 0.08) || squash > 0.72) {
+      if (!p.ridingCycle && ((moveMag > 0.22 && (crossedPos || crossedNeg) && (p.airY ?? 0) < 0.08) || squash > 0.72)) {
         const slot = dustState.current[dustIdx.current % 4];
         dustIdx.current++;
         slot.life = 0.26;
@@ -771,6 +864,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       const impactJitter = p.hurt > 0.25 ? Math.sin(clock.elapsedTime * 68) * 0.04 * p.hurt : 0;
       upper.current.position.x = impactJitter;
       root.current.position.y = smooth(root.current.position.y, pelvisY + (p.airY ?? 0), blend, dt);
+      root.current.position.z = smooth(root.current.position.z, rootZ, blend, dt);
       root.current.rotation.x = smooth(root.current.rotation.x, rootPitch, blend, dt);
       root.current.rotation.y = smooth(root.current.rotation.y, rootYaw, blend, dt);
       root.current.rotation.z = smooth(root.current.rotation.z, rootRoll, blend, dt);
@@ -779,7 +873,9 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       upper.current.rotation.y = smooth(upper.current.rotation.y, upperY, blend, dt);
       upper.current.rotation.z = smooth(upper.current.rotation.z, upperZ, blend, dt);
 
-      head.current.rotation.y = -(upper.current.rotation.y + root.current.rotation.y * 0.45);
+      head.current.rotation.y = headY !== undefined
+        ? smooth(head.current.rotation.y, headY, blend, dt)
+        : -(upper.current.rotation.y + root.current.rotation.y * 0.45);
       head.current.rotation.x = smooth(head.current.rotation.x, headX, blend, dt);
 
       hipL.current.rotation.x = smooth(hipL.current.rotation.x, hipLX, blend, dt);
@@ -801,14 +897,23 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       shR.current.rotation.z = smooth(shR.current.rotation.z, shRZ, blend, dt);
       elR.current.rotation.x = smooth(elR.current.rotation.x, elRX, blend, dt);
 
-      // Flowing Hoplomachus cape flutter
+      // Flowing Hoplomachus cape flutter + high-speed Light-Cycle slipstream trail
       if (cape0.current && cape1.current && cape2.current) {
-        const flow = 0.22 + Math.max(0, lvz) * 0.55 + (p.state === 'dodge' ? 0.6 : 0);
-        const flutter = Math.sin(clock.elapsedTime * 7 + moveMag * 4) * (0.08 + moveMag * 0.16);
+        const flow = p.ridingCycle
+          ? 0.92 + (p.cycleSpeed01 ?? 0) * 0.58 + (p.cycleTurbo ? 0.26 : 0)
+          : 0.22 + Math.max(0, lvz) * 0.55 + (p.state === 'dodge' ? 0.6 : 0);
+        const flutter = p.ridingCycle
+          ? Math.sin(clock.elapsedTime * (16 + (p.cycleSpeed01 ?? 0) * 14)) * (0.1 + (p.cycleSpeed01 ?? 0) * 0.12)
+          : Math.sin(clock.elapsedTime * 7 + moveMag * 4) * (0.08 + moveMag * 0.16);
         cape0.current.rotation.x = smooth(cape0.current.rotation.x, flow + flutter, 10, dt);
         cape1.current.rotation.x = smooth(cape1.current.rotation.x, flow * 0.45 - flutter * 0.8, 10, dt);
         cape2.current.rotation.x = smooth(cape2.current.rotation.x, flow * 0.25 + flutter * 1.1, 10, dt);
-        cape0.current.rotation.z = smooth(cape0.current.rotation.z, -lvx * 0.25 - upper.current.rotation.y * 0.3, 10, dt);
+        cape0.current.rotation.z = smooth(
+          cape0.current.rotation.z,
+          p.ridingCycle ? -(p.cycleLean ?? 0) * 0.45 : -lvx * 0.25 - upper.current.rotation.y * 0.3,
+          p.ridingCycle ? 12 : 10,
+          dt,
+        );
       }
 
       // Per-limb colors & emissive damage hints + cyber-limb prosthetics + Version 0.1 wireframe boss override
@@ -850,11 +955,11 @@ export const Gladiator = forwardRef<GladiatorHandle, {
         }
       };
       tint(mats.head, limbs?.head.ratio ?? 1, p.cyberLimbs?.head, colors.faceBase);
-      tint(mats.torso, limbs?.torso.ratio ?? 1, p.cyberLimbs?.torso);
-      tint(mats.armL, limbs?.armL.ratio ?? 1, p.cyberLimbs?.armL);
-      tint(mats.armR, limbs?.armR.ratio ?? 1, p.cyberLimbs?.armR);
-      tint(mats.legL, limbs?.legL.ratio ?? 1, p.cyberLimbs?.legL);
-      tint(mats.legR, limbs?.legR.ratio ?? 1, p.cyberLimbs?.legR);
+      tint(mats.torso, limbs?.torso.ratio ?? 1, p.cyberLimbs?.torso, colors.base);
+      tint(mats.armL, limbs?.armL.ratio ?? 1, p.cyberLimbs?.armL, colors.base);
+      tint(mats.armR, limbs?.armR.ratio ?? 1, p.cyberLimbs?.armR, colors.base);
+      tint(mats.legL, limbs?.legL.ratio ?? 1, p.cyberLimbs?.legL, colors.pantsBase);
+      tint(mats.legR, limbs?.legR.ratio ?? 1, p.cyberLimbs?.legR, colors.pantsBase);
       mats.bronze.wireframe = isWire;
       mats.iron.wireframe = isWire;
       mats.gearPaint.wireframe = isWire;
@@ -892,48 +997,53 @@ export const Gladiator = forwardRef<GladiatorHandle, {
           </mesh>
         ))}
 
-        <group ref={root} position={[0, 0.92, 0]} scale={[race === 'executables' ? 1.07 : race === 'media' ? 0.94 : 1, race === 'media' ? 1.03 : 1, 1]}>
-          {/* Sculpted PS1 pelvis + metallic waist clasp */}
-          <mesh geometry={charGeos.pelvis} position={[0, -0.02, 0]} material={mats.leather} />
-          <mesh position={[0, 0.03, 0]} scale={[1.03, 1, 0.72]} material={mats.bronze}>
-            <cylinderGeometry args={[0.168, 0.172, 0.055, 8]} />
+        <group ref={root} position={[0, 1.015, 0]} scale={[race === 'executables' ? 1.04 : race === 'media' ? 0.96 : 1, 1, 1]}>
+          {/* 7.5-Head Waist, Belt & Brass Buckle */}
+          <mesh geometry={charGeos.pelvis} position={[0, -0.02, 0]} material={mats.legL} />
+          <mesh position={[0, 0.04, 0]} scale={[1.02, 1, 0.72]} material={mats.leather}>
+            <cylinderGeometry args={[0.156, 0.160, 0.052, 8]} />
+          </mesh>
+          <mesh position={[0, 0.04, 0.112]} material={mats.bronze}>
+            <boxGeometry args={[0.048, 0.044, 0.022]} />
           </mesh>
 
-          {/* Left leg (+X): Sculpted tapered thigh -> calf + cuffed PS1 boot & toe */}
-          <group ref={hipL} position={[0.105, 0, 0]}>
+          {/* Left leg (+X): Long PS1 trouser thigh -> flared trouser calf -> dark leather boot */}
+          <group ref={hipL} position={[0.095, 0, 0]}>
             <mesh geometry={charGeos.thigh} material={mats.legL} />
-            <group ref={kneeL} position={[0, -0.44, 0]}>
-              <mesh geometry={charGeos.shinBoot} material={mats.legL} />
+            <group ref={kneeL} position={[0, -0.48, 0]}>
+              <mesh geometry={charGeos.shinTrouser} material={mats.legL} />
+              <mesh geometry={charGeos.boot} material={mats.boot} />
               {!civilian && (
                 <>
-                  <mesh position={[0, 0.01, 0.05]} material={mats.bronze}>
-                    <boxGeometry args={[0.088, 0.075, 0.04]} />
+                  <mesh position={[0, 0.01, 0.052]} material={mats.bronze}>
+                    <boxGeometry args={[0.082, 0.072, 0.036]} />
                   </mesh>
-                  <mesh position={[0, -0.17, 0.052]} material={mats.gearPaint}>
-                    <boxGeometry args={[0.052, 0.22, 0.028]} />
+                  <mesh position={[0, -0.18, 0.054]} material={mats.gearPaint}>
+                    <boxGeometry args={[0.048, 0.22, 0.024]} />
                   </mesh>
                 </>
               )}
-              <group ref={footL} position={[0, -0.42, 0]} />
+              <group ref={footL} position={[0, -0.50, 0]} />
             </group>
           </group>
 
-          {/* Right leg (-X): Sculpted tapered thigh -> calf + cuffed PS1 boot & toe */}
-          <group ref={hipR} position={[-0.105, 0, 0]}>
+          {/* Right leg (-X): Long PS1 trouser thigh -> flared trouser calf -> dark leather boot */}
+          <group ref={hipR} position={[-0.095, 0, 0]}>
             <mesh geometry={charGeos.thigh} material={mats.legR} />
-            <group ref={kneeR} position={[0, -0.44, 0]}>
-              <mesh geometry={charGeos.shinBoot} material={mats.legR} />
+            <group ref={kneeR} position={[0, -0.48, 0]}>
+              <mesh geometry={charGeos.shinTrouser} material={mats.legR} />
+              <mesh geometry={charGeos.boot} material={mats.boot} />
               {!civilian && (
                 <>
-                  <mesh position={[0, 0.01, 0.05]} material={mats.bronze}>
-                    <boxGeometry args={[0.088, 0.075, 0.04]} />
+                  <mesh position={[0, 0.01, 0.052]} material={mats.bronze}>
+                    <boxGeometry args={[0.082, 0.072, 0.036]} />
                   </mesh>
-                  <mesh position={[0, -0.17, 0.052]} material={mats.gearPaint}>
-                    <boxGeometry args={[0.052, 0.22, 0.028]} />
+                  <mesh position={[0, -0.18, 0.054]} material={mats.gearPaint}>
+                    <boxGeometry args={[0.048, 0.22, 0.024]} />
                   </mesh>
                 </>
               )}
-              <group ref={footR} position={[0, -0.42, 0]} />
+              <group ref={footR} position={[0, -0.50, 0]} />
             </group>
           </group>
 
@@ -942,50 +1052,52 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             <cylinderGeometry args={[0.52, 0.62, 1.85, 8, 3, true]} />
           </mesh>
 
-          {/* Upper torso + sculpted PS1 anatomy + armor & racial silhouettes */}
-          <group ref={upper} position={[0, 0.05, 0]}>
-            {/* Flared open-hem PS1 tunic / coat-skirt */}
-            <mesh geometry={charGeos.coatSkirt} position={[0, 0.02, 0]} scale={[1, civilian ? 1.12 : 0.84, 1]} material={mats.outfit} />
-            {/* V-tapered sculpted torso */}
-            <mesh geometry={charGeos.torso} position={[0, 0.02, 0]} material={mats.torso} />
-            {race === 'executables' && (
+          {/* Upper torso: Silent Hill / RE2 Layered Open Jacket + Collar + Sculpted Head & Hair */}
+          <group ref={upper} position={[0, 0.04, 0]}>
+            {/* Tailored open jacket lower hem */}
+            <mesh geometry={charGeos.coatSkirt} position={[0, 0.02, 0]} scale={[1, race === 'archives' ? 1.25 : 0.96, 1]} material={mats.outfit} />
+            {/* Layered open jacket torso (Gouraud shaded with inner shirt/vest) */}
+            <mesh geometry={charGeos.torso} position={[0, 0.01, 0]} material={mats.torso} />
+            <mesh geometry={charGeos.highCollar} position={[0, 0.50, 0]} material={mats.outfit} />
+            {race === 'executables' && !civilian && (
               <mesh geometry={charGeos.shoulderMantle} material={mats.gearPaint} />
-            )}
-            {race === 'archives' && (
-              <mesh geometry={charGeos.highCollar} position={[0, 0.54, 0]} material={mats.trim} />
             )}
             {!civilian && (
               <>
-                <mesh position={[0, 0.36, 0.12]} rotation={[0.08, Math.PI / 4, 0]} material={mats.gearPaint}>
-                  <cylinderGeometry args={[0.12, 0.075, 0.34, 4]} />
+                <mesh position={[0, 0.34, 0.115]} rotation={[0.08, Math.PI / 4, 0]} material={mats.gearPaint}>
+                  <cylinderGeometry args={[0.11, 0.07, 0.32, 4]} />
                 </mesh>
-                <mesh position={[0, 0.56, 0.01]} scale={[1.08, 1, 0.74]} material={mats.bronze}>
-                  <cylinderGeometry args={[0.15, 0.19, 0.065, 6]} />
+                <mesh position={[0, 0.52, 0.01]} scale={[1.05, 1, 0.72]} material={mats.bronze}>
+                  <cylinderGeometry args={[0.14, 0.18, 0.06, 6]} />
                 </mesh>
-                <mesh position={[0, 0.34, 0.01]} rotation={[0, 0, 0.56]} material={mats.bronze}>
-                  <boxGeometry args={[0.048, 0.50, 0.22]} />
+                <mesh position={[0, 0.32, 0.01]} rotation={[0, 0, 0.56]} material={mats.bronze}>
+                  <boxGeometry args={[0.045, 0.48, 0.21]} />
                 </mesh>
               </>
             )}
 
-            {/* Layer 2: Sculpted 1998 PS1 Head + Painted Face Texture + Racial Headgear/Helms */}
-            <group ref={head} position={[0, 0.59, 0]}>
+            {/* Head: 1998 Painted PS1 Human Face + Hair (Harry Crop / Lara Ponytail / Hood) */}
+            <group ref={head} position={[0, 0.54, 0]}>
               <mesh geometry={charGeos.head} material={mats.head} />
-              {/* Recessed razor-thin cyber-optic eye highlights flush under brow */}
-              <mesh position={[0.033, 0.172, 0.104]} material={mats.eye}><boxGeometry args={[0.024, 0.011, 0.01]} /></mesh>
-              <mesh position={[-0.033, 0.172, 0.104]} material={mats.eye}><boxGeometry args={[0.024, 0.011, 0.01]} /></mesh>
+              {/* Only show cyber-optic visor glow on armed fighters / custom player visors — real painted eyes on civilians! */}
+              {!civilian && (
+                <>
+                  <mesh position={[0.028, 0.165, 0.086]} material={mats.eye}><boxGeometry args={[0.022, 0.009, 0.01]} /></mesh>
+                  <mesh position={[-0.028, 0.165, 0.086]} material={mats.eye}><boxGeometry args={[0.022, 0.009, 0.01]} /></mesh>
+                </>
+              )}
 
-              {/* Racial silhouette headgear when unhelmeted */}
-              {v.helm === 'none' && race === 'scratch' && (
+              {v.helm === 'none' && charStyle.hairKind === 'hood' && (
                 <mesh geometry={charGeos.hood} material={mats.outfit} />
               )}
-              {v.helm === 'none' && race === 'media' && (
-                <mesh geometry={charGeos.hairSpikes} material={mats.gearPaint} />
+              {v.helm === 'none' && charStyle.hairKind === 'ponytail' && (
+                <mesh geometry={charGeos.hairPonytail} material={mats.hair} />
               )}
-              {v.helm === 'none' && race !== 'scratch' && (
-                <mesh position={[0, 0.235, 0.005]} scale={[1.05, 1, 1.06]} material={mats.trim}>
-                  <cylinderGeometry args={[0.106, 0.108, 0.032, 8]} />
-                </mesh>
+              {v.helm === 'none' && charStyle.hairKind === 'spikes' && (
+                <mesh geometry={charGeos.hairSpikes} material={mats.hair} />
+              )}
+              {v.helm === 'none' && charStyle.hairKind === 'crop' && (
+                <mesh geometry={charGeos.hairCrop} material={mats.hair} />
               )}
 
               <group ref={helmGroup}>
@@ -1081,14 +1193,15 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               </group>
             )}
 
-            {/* Left arm (+X): Sculpted PS1 upper arm + bracer forearm & mitre fist */}
-            <group ref={shL} position={[0.225, 0.52, 0]} rotation={[0, 0, 0.18]}>
+            {/* Left arm (+X): Jacket upper sleeve -> forearm sleeve + exposed skin PS1 hand */}
+            <group ref={shL} position={[0.215, 0.49, 0]} rotation={[0, 0, 0.16]}>
               <mesh geometry={charGeos.upperArm} material={mats.armL} />
-              <group ref={elL} position={[0, -0.34, 0]}>
-                <mesh geometry={charGeos.forearmHand} material={mats.armL} />
+              <group ref={elL} position={[0, -0.31, 0]}>
+                <mesh geometry={charGeos.forearmSleeve} material={mats.armL} />
+                <mesh geometry={charGeos.hand} material={mats.skin} />
                 {!civilian && (
-                  <mesh position={[0, -0.18, 0.015]} material={mats.gearPaint}>
-                    <cylinderGeometry args={[0.068, 0.056, 0.14, 6]} />
+                  <mesh position={[0, -0.17, 0.015]} material={mats.gearPaint}>
+                    <cylinderGeometry args={[0.062, 0.052, 0.13, 6]} />
                   </mesh>
                 )}
                 {armed && v.offhand === 'scutum' && (
@@ -1122,14 +1235,15 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               </group>
             </group>
 
-            {/* Right arm (-X): Sculpted PS1 upper arm + bracer forearm & mitre fist */}
-            <group ref={shR} position={[-0.225, 0.52, 0]} rotation={[0, 0, -0.18]}>
+            {/* Right arm (-X): Jacket upper sleeve -> forearm sleeve + exposed skin PS1 hand */}
+            <group ref={shR} position={[-0.215, 0.49, 0]} rotation={[0, 0, -0.16]}>
               <mesh geometry={charGeos.upperArm} material={mats.armR} />
-              <group ref={elR} position={[0, -0.34, 0]}>
-                <mesh geometry={charGeos.forearmHand} material={mats.armR} />
+              <group ref={elR} position={[0, -0.31, 0]}>
+                <mesh geometry={charGeos.forearmSleeve} material={mats.armR} />
+                <mesh geometry={charGeos.hand} material={mats.skin} />
                 {!civilian && (
-                  <mesh position={[0, -0.18, 0.015]} material={mats.gearPaint}>
-                    <cylinderGeometry args={[0.068, 0.056, 0.14, 6]} />
+                  <mesh position={[0, -0.17, 0.015]} material={mats.gearPaint}>
+                    <cylinderGeometry args={[0.062, 0.052, 0.13, 6]} />
                   </mesh>
                 )}
                 <group ref={weaponGroupR}>

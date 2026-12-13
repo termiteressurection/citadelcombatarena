@@ -19,6 +19,7 @@ export type Ps1TexKind =
   | 'conduit'
   | 'holo'
   | 'ps1_face'
+  | 'ps1_jeans'
   | 'ps1_outfit_exec'
   | 'ps1_outfit_arch'
   | 'ps1_outfit_media'
@@ -306,82 +307,124 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
 
     case 'ps1_face':
       return buildCanvas(32, 32, (ctx, w, h) => {
-        // Cylindrical front-centered UV (u=0.5 / x=16 is front center of face!)
+        // Silent Hill / RE2 1998 painted human face texture (front center u=0.5 / x=16, v=1 crown / y=0 top)
         fillDither(ctx, w, h, (x, y) => {
-          const frontBand = x >= 9 && x <= 22 && y >= 5 && y <= 29;
-          const backHair = x < 8 || x > 23 || y < 5;
-          if (backHair) {
-            const hairShade = bayerPick(x, y, 0.35 + (y / h) * 0.25 + hash2(x, y, 13) * 0.25);
-            return hairShade ? [38, 32, 62] : [20, 18, 38];
+          const isBackHair = y < 5 || x < 8 || x > 23;
+          const sideburn = (x === 8 || x === 23) && y >= 5 && y <= 19;
+          if (isBackHair || sideburn) {
+            const hShade = bayerPick(x, y, 0.4 + (y / h) * 0.25 + hash2(x, y, 13) * 0.25);
+            return hShade ? [68, 52, 46] : [38, 28, 26];
           }
-          if (!frontBand) return [110, 114, 148];
-          // Classic 1998 MGS/Vagrant Story shaded angular skin + deep brow & cheekbone shadows
-          const browShadow = y >= 9 && y <= 12 && x >= 11 && x <= 20;
-          const eyeSocket = y >= 13 && y <= 14 && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
-          const pupil = y === 13 && (x === 13 || x === 18);
-          const noseBridge = x === 15 || x === 16 ? (y >= 13 && y <= 19) : false;
+          // Warm human skin base (#e4ba96) with MGS/Silent Hill chiaroscuro brow, cheek & jaw shading
+          const browArch = y === 10 && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
+          const eyeSocket = y >= 11 && y <= 14 && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
+          const sclera = y === 13 && ((x === 11 || x === 14) || (x === 17 || x === 20));
+          const iris = y === 13 && (x === 12 || x === 13 || x === 18 || x === 19);
+          const noseBridge = (x === 15 || x === 16) && y >= 12 && y <= 18;
+          const noseShadow = y === 19 && (x === 15 || x === 16);
           const mouthLine = y === 23 && x >= 14 && x <= 17;
-          const jawShadow = y >= 25 || x === 9 || x === 22;
-          if (pupil) return [16, 18, 30];
-          if (eyeSocket || browShadow) return [72, 76, 114];
-          if (mouthLine) return [92, 86, 122];
-          if (noseBridge) return bayerPick(x, y, 0.72) ? [220, 224, 244] : [188, 194, 220];
-          if (jawShadow) return bayerPick(x, y, 0.45) ? [126, 130, 168] : [96, 100, 138];
-          const midShade = bayerPick(x, y, 0.55 + hash2(x, y, 31) * 0.2);
-          return midShade ? [196, 200, 226] : [156, 162, 194];
+          const lipShadow = y === 24 && (x === 15 || x === 16);
+          const cheekShadow = (x === 9 || x === 10 || x === 21 || x === 22) && y >= 15 && y <= 26;
+          const chinShade = y >= 27;
+
+          if (browArch) return [42, 30, 26];
+          if (iris) return [28, 26, 36];
+          if (sclera) return [228, 224, 218];
+          if (eyeSocket) return [156, 118, 96];
+          if (noseShadow || lipShadow) return [154, 112, 92];
+          if (mouthLine) return [132, 86, 74];
+          if (noseBridge) return bayerPick(x, y, 0.78) ? [242, 210, 178] : [224, 184, 150];
+          if (chinShade || cheekShadow) return bayerPick(x, y, 0.48) ? [196, 152, 120] : [168, 126, 98];
+          const skinPick = bayerPick(x, y, 0.56 + hash2(x, y, 31) * 0.18);
+          return skinPick ? [234, 196, 162] : [214, 172, 138];
+        });
+      });
+
+    case 'ps1_jeans':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const outseam = x === 15 || x === 48;
+          const crease = Math.abs(Math.sin(y * 0.25 + x * 0.15)) > 0.9;
+          const cuff = y <= 4 || y >= h - 4;
+          const pocket = (y >= 44 && y <= 55) && (x === 22 || x === 41);
+          if (cuff) return [124, 132, 148];
+          if (outseam || pocket) return [106, 112, 130];
+          const knee = y >= 22 && y <= 38 ? 0.16 : 0;
+          const weave = bayerPick(x, y, 0.44 + knee + (crease ? 0.12 : 0) + hash2(x, y, 311) * 0.2);
+          return weave ? [208, 214, 228] : [164, 172, 190];
         });
       });
 
     case 'ps1_outfit_exec':
       return buildCanvas(64, 64, (ctx, w, h) => {
+        // Leon Kennedy / RPD tactical open jacket over dark ribbed vest & pale undershirt collar
         fillDither(ctx, w, h, (x, y) => {
-          const centerLine = Math.abs(x - 32) <= 1;
-          const harness = Math.abs(x - y) <= 2 || Math.abs(x + y - 63) <= 2;
-          const rivet = (x % 16 === 3 && y % 16 === 3);
-          const neonSeam = y === 12 || y === 46 || centerLine;
-          if (rivet) return [242, 178, 86];
-          if (neonSeam) return [248, 134, 60];
-          if (harness) return bayerPick(x, y, 0.6) ? [94, 66, 52] : [58, 40, 32];
-          const plate = bayerPick(x, y, 0.35 + ((y % 16) / 16) * 0.3 + hash2(x, y, 71) * 0.2);
-          return plate ? [62, 54, 80] : [36, 30, 52];
+          const distC = Math.abs(x - 32);
+          const shirtV = y >= 48 && distC <= Math.max(2, Math.floor((y - 46) * 0.35));
+          const innerVest = distC <= 8;
+          const lapel = distC >= 9 && distC <= 11;
+          const pocket = (y >= 26 && y <= 36) && ((x >= 13 && x <= 19) || (x >= 44 && x <= 50));
+          const harness = y === 38 || y === 39 || Math.abs(x - 16) <= 1 || Math.abs(x - 48) <= 1;
+          if (shirtV) return [224, 226, 232];
+          if (lapel) return [236, 170, 96];
+          if (harness) return [72, 64, 62];
+          if (innerVest) return bayerPick(x, y, (y % 4 === 0 ? 0.65 : 0.32)) ? [66, 72, 86] : [42, 46, 58];
+          if (pocket) return [114, 108, 118];
+          const jShade = bayerPick(x, y, 0.45 + Math.sin(y * 0.22) * 0.12 + hash2(x, y, 71) * 0.2);
+          return jShade ? [196, 198, 208] : [152, 156, 168];
         });
       });
 
     case 'ps1_outfit_arch':
       return buildCanvas(64, 64, (ctx, w, h) => {
+        // Harry Mason open detective coat over dark buttoned vest & pale collared shirt
         fillDither(ctx, w, h, (x, y) => {
-          const pleat = x % 8 === 0;
-          const brocade = Math.abs(x - 32) === 3 || Math.abs(x - 32) === 4 || y === 48 || y === 49;
-          const buckle = y >= 42 && y <= 46 && x >= 28 && x <= 36;
-          if (buckle || brocade) return bayerPick(x, y, 0.65) ? [250, 202, 94] : [176, 130, 48];
-          if (pleat) return [24, 18, 44];
-          const vel = bayerPick(x, y, 0.4 + Math.sin(x * 0.4) * 0.15 + hash2(x, y, 89) * 0.2);
-          return vel ? [74, 58, 118] : [46, 36, 82];
+          const distC = Math.abs(x - 32);
+          const collar = y >= 50 && distC <= Math.max(2, Math.floor((y - 48) * 0.4));
+          const innerVest = distC <= 8;
+          const brassBtn = distC <= 1 && (y === 24 || y === 34 || y === 44);
+          const lapelEdge = distC === 9 || distC === 10;
+          const hemTrim = y <= 5;
+          if (collar) return [232, 228, 218];
+          if (brassBtn || hemTrim) return [238, 196, 102];
+          if (lapelEdge) return [124, 98, 72];
+          if (innerVest) return bayerPick(x, y, 0.4 + hash2(x, y, 47) * 0.2) ? [78, 74, 88] : [48, 46, 58];
+          const fabric = bayerPick(x, y, 0.45 + Math.sin(x * 0.3) * 0.1 + hash2(x, y, 89) * 0.22);
+          return fabric ? [214, 206, 194] : [172, 162, 150];
         });
       });
 
     case 'ps1_outfit_media':
       return buildCanvas(64, 64, (ctx, w, h) => {
+        // Claire Redfield / Lara Croft fitted open vest & top with strap & trim
         fillDither(ctx, w, h, (x, y) => {
-          const diagLapel = Math.abs((x - 32) + (y - 16) * 0.45) <= 2;
-          const piping = y === 10 || y === 44 || diagLapel;
-          if (piping) return (x + y) % 6 < 3 ? [248, 82, 214] : [64, 240, 250];
-          const belt = y >= 41 && y <= 43;
-          if (belt) return [24, 20, 42];
-          const silk = bayerPick(x, y, 0.4 + ((x + y) % 16) * 0.025 + hash2(x, y, 97) * 0.2);
-          return silk ? [58, 66, 112] : [34, 38, 72];
+          const distC = Math.abs(x - 32);
+          const innerTank = distC <= 7 || y >= 52;
+          const strap = Math.abs(x - y * 0.65 - 12) <= 1.5;
+          const seam = distC === 8 || y === 42;
+          if (strap) return [84, 64, 52];
+          if (seam) return [228, 114, 198];
+          if (innerTank) return bayerPick(x, y, 0.55 + hash2(x, y, 59) * 0.15) ? [226, 224, 232] : [192, 192, 204];
+          const vest = bayerPick(x, y, 0.46 + Math.sin((x + y) * 0.18) * 0.12 + hash2(x, y, 97) * 0.2);
+          return vest ? [196, 192, 208] : [152, 148, 166];
         });
       });
 
     case 'ps1_outfit_scratch':
       return buildCanvas(64, 64, (ctx, w, h) => {
+        // Silent Hill weathered survival parka over zippered front & pale tee
         fillDither(ctx, w, h, (x, y) => {
-          const patchSeam = x % 20 === 0 || y % 18 === 0;
-          const strap = y === 38 || y === 39 || (x >= 18 && x <= 20 && y < 40);
-          if (strap) return [74, 248, 160];
-          if (patchSeam) return [18, 22, 32];
-          const weave = bayerPick(x, y, 0.38 + hash2(x >> 2, y >> 2, 113) * 0.28 + hash2(x, y, 223) * 0.22);
-          return weave ? [44, 64, 72] : [26, 38, 46];
+          const distC = Math.abs(x - 32);
+          const zipper = distC <= 1 && y < 48;
+          const tee = y >= 48 && distC <= Math.max(2, Math.floor((y - 46) * 0.38));
+          const strap = y === 36 || y === 37 || (y >= 16 && y <= 24 && (distC === 12 || distC === 13));
+          const seam = x % 24 === 0 || y === 12;
+          if (tee) return [220, 226, 224];
+          if (zipper) return [208, 212, 218];
+          if (strap) return [92, 214, 156];
+          if (seam) return [86, 94, 96];
+          const weave = bayerPick(x, y, 0.44 + hash2(x >> 2, y >> 2, 113) * 0.24 + hash2(x, y, 223) * 0.2);
+          return weave ? [192, 202, 198] : [148, 158, 154];
         });
       });
   }
@@ -416,6 +459,7 @@ export function makePs1Material(opts: {
   opacity?: number;
   curved?: boolean;
   ps1Snap?: boolean;
+  flatShading?: boolean;
 }): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({
     color: opts.color,
@@ -425,7 +469,7 @@ export function makePs1Material(opts: {
     side: opts.side ?? THREE.FrontSide,
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1,
-    flatShading: true,
+    flatShading: opts.flatShading ?? true,
     dithering: true,
   });
   if (opts.curved !== false) patchCurvedMaterial(mat, Boolean(opts.ps1Snap));

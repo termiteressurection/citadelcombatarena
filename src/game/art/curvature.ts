@@ -5,7 +5,7 @@ export const CITY_CURVE_RADIUS = 200.0;
 export const CURVE_UNIFORMS = {
   uCurveOrigin: { value: new THREE.Vector3(0, 0, 0) },
   uCurveRadius: { value: 0.0 },
-  uPs1Snap: { value: 220.0 },
+  uPs1Snap: { value: 260.0 },
 };
 
 /** Continuous parabolic horizon drop: d^2 / (2R) matching the vertex shader. */

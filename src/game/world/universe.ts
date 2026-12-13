@@ -1,4 +1,5 @@
-import type { Bounds, Circle } from './colliders';
+import type { Bounds, BoxCollider, Circle } from './colliders';
+import { CACHE_CITY_BUILDING_BOXES, CACHE_CITY_BUILDING_CIRCLES } from './CityArchitecture';
 import { SOLIDS, type StationId } from './layout';
 import { memoryTreeCollidersNear } from './MemoryWoods';
 
@@ -907,10 +908,15 @@ export function nearestHighwayPoint(x: number, z: number): { seg: HighwaySegment
 const GHOST_VILLAGE_IDS = new Set<string>(['wreck_v01', 'ash_gate', 'dead_sector_9', 'iron_heap']);
 export const isGhostVillage = (settlementId: string): boolean => GHOST_VILLAGE_IDS.has(settlementId);
 
-/** Combines Cache City SOLIDS (near origin), local settlement buildings, Colosseum gate pillars, service terminals, and walk-inside property alcoves. */
+/** Combines Cache City SOLIDS & spires/pylons (near origin), local settlement buildings, Colosseum gate pillars, service terminals, and walk-inside property alcoves. */
 export function collidersNear(x: number, z: number): Circle[] {
   const out: Circle[] = [];
-  if (Math.hypot(x, z) < 170) out.push(...SOLIDS);
+  if (Math.hypot(x, z) < 250) {
+    out.push(...SOLIDS);
+    for (const c of CACHE_CITY_BUILDING_CIRCLES) {
+      if (Math.abs(c.x - x) < 55 && Math.abs(c.z - z) < 55) out.push(c);
+    }
+  }
 
   for (const s of SETTLEMENTS) {
     if (Math.hypot(x - s.x, z - s.z) > 180) continue;
@@ -936,5 +942,19 @@ export function collidersNear(x: number, z: number): Circle[] {
     }
   }
   out.push(...memoryTreeCollidersNear(x, z));
+  return out;
+}
+
+/** Returns nearby Cache City rectangular building AABB colliders (CITY_TOWERS + arcologies + tenements). */
+export function boxCollidersNear(x: number, z: number, range = 55): BoxCollider[] {
+  if (Math.hypot(x, z) >= 250) return [];
+  const out: BoxCollider[] = [];
+  for (const b of CACHE_CITY_BUILDING_BOXES) {
+    const cx = (b.minX + b.maxX) * 0.5;
+    const cz = (b.minZ + b.maxZ) * 0.5;
+    if (Math.abs(cx - x) <= range && Math.abs(cz - z) <= range) {
+      out.push(b);
+    }
+  }
   return out;
 }

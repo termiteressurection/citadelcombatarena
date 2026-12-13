@@ -25,13 +25,13 @@ import { buildPlayerMods } from './rpg/stats';
 import { gearFromStyle, resolveLoadout } from './rpg/items';
 import { resolveDyeHex, resolveTrailHex, resolveTrimHex } from './rpg/cosmetics';
 import { COMPANIONS, type CompanionDef } from './rpg/stories';
-import { clampBounds, resolveCircles } from './world/colliders';
+import { clampBounds, resolveBoxes, resolveCircles } from './world/colliders';
 import {
   AQUEDUCT_PIERS, AQUEDUCT_YAW, BASIN, CITY_TOWERS, COLUMNS, JAIL_CELL,
   nearestStation,
 } from './world/layout';
 import {
-  biomeAt, collidersNear, isSanctuaryPosition, nearestColosseum,
+  biomeAt, boxCollidersNear, collidersNear, isSanctuaryPosition, nearestColosseum,
   nearestWorldColosseumGate, WORLD_BOUNDS,
 } from './world/universe';
 import { nearestDerelictBoss } from './world/derelictBosses';
@@ -44,6 +44,7 @@ import {
 } from './world/citizens';
 import { CityCrowds, CitySkyTraffic } from './world/CityCrowds';
 import { CACHE_CITY_OUTER_R, CitySearchlights, DenseCityDistrict } from './world/CityArchitecture';
+import { RomanCacheLandmarks } from './world/RomanLandmarks';
 import { consumeMouseLook, keys, pressed } from './input';
 import { useGame } from './store';
 
@@ -525,14 +526,19 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
     const armed = npc.mood === 'hostile' || npc.role === 'corrupted';
     const riding = npc.onVehicle && npc.mood === 'calm';
     syncGladiatorView(h, npc.fighter, armed ? 1 : riding ? 0.65 : 0, npc.gear.speedMul);
-    if (riding) h.group.position.y = 0.42;
+    const npcSpd = Math.hypot(npc.fighter.vx, npc.fighter.vz);
+    h.pose.ridingCycle = riding;
+    h.pose.cycleLean = riding ? npc.vehicleLean : 0;
+    h.pose.cycleSpeed01 = riding ? THREE.MathUtils.clamp(npcSpd / 14, 0, 1) : 0;
+    h.pose.cycleTurbo = false;
+    h.pose.cycleDrift = false;
 
     if (npcBikeRef.current) {
       npcBikeRef.current.visible = riding;
       if (riding) {
         npcBikeRef.current.position.set(npc.x, 0, npc.z);
         npcBikeRef.current.rotation.set(0, npc.yaw, npc.vehicleLean);
-        const wSpin = Math.hypot(npc.fighter.vx, npc.fighter.vz) * dt * 1.45;
+        const wSpin = npcSpd * dt * 1.45;
         if (wheelFRef.current) wheelFRef.current.rotation.x += wSpin;
         if (wheelRRef.current) wheelRRef.current.rotation.x += wSpin;
       }
@@ -546,7 +552,7 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
       }
     }
 
-    if (labelGroup.current) labelGroup.current.position.set(npc.x, riding ? 0.42 : 0, npc.z);
+    if (labelGroup.current) labelGroup.current.position.set(npc.x, 0, npc.z);
     const pdx = npc.x - playerPos.current.x;
     const pdz = npc.z - playerPos.current.z;
     const nearPlayer = pdx * pdx + pdz * pdz < 18 * 18;
@@ -565,6 +571,18 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
         <mesh position={[0, 0.44, 0]} material={bikeMats.hull}><boxGeometry args={[0.52, 0.34, 2.2]} /></mesh>
         <mesh position={[0, 0.66, 0.42]} rotation={[0.24, 0, 0]} material={bikeMats.hull}><boxGeometry args={[0.48, 0.24, 1.05]} /></mesh>
         <mesh position={[0, 0.78, 0.55]} rotation={[0.42, 0, 0]} material={bikeMats.trim}><boxGeometry args={[0.38, 0.12, 0.68]} /></mesh>
+        {/* Steering clip-on handlebars + twin footpegs for seated NPC PS1 riders */}
+        <mesh position={[0, 0.84, 0.46]} material={bikeMats.hull}><boxGeometry args={[0.56, 0.04, 0.05]} /></mesh>
+        {([-0.30, 0.30] as const).map((gx) => (
+          <mesh key={`nb-grip-${gx}`} position={[gx, 0.82, 0.42]} rotation={[0.1, gx > 0 ? -0.22 : 0.22, Math.PI / 2]} material={bikeMats.trim}>
+            <cylinderGeometry args={[0.024, 0.024, 0.14, 6]} />
+          </mesh>
+        ))}
+        {([-0.30, 0.30] as const).map((px) => (
+          <mesh key={`nb-peg-${px}`} position={[px, 0.30, -0.20]} rotation={[0, 0, Math.PI / 2]} material={bikeMats.core}>
+            <cylinderGeometry args={[0.02, 0.02, 0.13, 6]} />
+          </mesh>
+        ))}
         {([-0.22, 0.22] as const).map((lx) => (
           <mesh key={lx} position={[lx, 0.48, 0]} material={bikeMats.trim}><boxGeometry args={[0.08, 0.09, 2.05]} /></mesh>
         ))}
@@ -593,6 +611,7 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
         civilian={npc.civilian}
         sheathed={!armed}
         race={npc.race}
+        seed={npc.id}
         gear={npc.civilian ? undefined : npc.gear.visuals}
         color={npc.color}
         accent="#e9e6ff"
@@ -1389,6 +1408,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
               const c = Math.cos(ang), sn = Math.sin(ang);
               const cand = { x: duelNpc.x + relX * c - relZ * sn, z: duelNpc.z + relX * sn + relZ * c };
               resolveCircles(cand, PLAYER_R, collidersNear(cand.x, cand.z));
+              resolveBoxes(cand, PLAYER_R, boxCollidersNear(cand.x, cand.z, 35));
               p.x = cand.x;
               p.z = cand.z;
               pivotLocalVx = THREE.MathUtils.clamp(laneRotate * 0.7, -1, 1);
@@ -1794,11 +1814,24 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       p.localVx = 0;
     }
 
-    // Enforce world bounds (-2000..2000) & dynamic nearby colliders
+    // Enforce world bounds (-2000..2000) & dynamic nearby circle + AABB building colliders (2 passes for crisp corners)
     const nearbySolids = collidersNear(p.x, p.z);
+    const nearbyBoxes = boxCollidersNear(p.x, p.z, 65);
+    const colR = curGame.onCycle ? 0.92 : PLAYER_R;
+    const prePx = p.x;
+    const prePz = p.z;
     const posTmp = { x: p.x, z: p.z };
-    resolveCircles(posTmp, PLAYER_R, nearbySolids);
-    clampBounds(posTmp, PLAYER_R, WORLD_BOUNDS);
+    for (let pass = 0; pass < 2; pass++) {
+      resolveCircles(posTmp, colR, nearbySolids);
+      resolveBoxes(posTmp, colR, nearbyBoxes);
+    }
+    clampBounds(posTmp, colR, WORLD_BOUNDS);
+    if (curGame.onCycle && Math.hypot(posTmp.x - prePx, posTmp.z - prePz) > 0.05) {
+      s.cycleSpeed *= 0.72;
+      if (Math.random() < 0.7) {
+        fx.shards.burst(posTmp.x, 0.6, posTmp.z, 6, 5.2, '#ffc95c');
+      }
+    }
     if (curGame.inJail) {
       posTmp.x = THREE.MathUtils.clamp(posTmp.x, JAIL_CELL.x - 2.3, JAIL_CELL.x + 2.3);
       posTmp.z = THREE.MathUtils.clamp(posTmp.z, JAIL_CELL.z - 2.3, JAIL_CELL.z + 2.3);
@@ -2012,7 +2045,11 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
 
       const np = { x: f.x, z: f.z };
       const preX = np.x, preZ = np.z;
-      resolveCircles(np, 0.55, nearbySolids);
+      const npcBoxes = boxCollidersNear(f.x, f.z, 45);
+      for (let pass = 0; pass < 2; pass++) {
+        resolveCircles(np, 0.55, nearbySolids);
+        resolveBoxes(np, 0.55, npcBoxes);
+      }
       if (f.state === 'stagger' && f.wallSplat <= 0 && Math.hypot(f.kx, f.kz) > 4.2 && Math.hypot(np.x - preX, np.z - preZ) > 0.04) {
         f.wallSplat = 1.6;
         f.dazed = 2.8;
@@ -2081,12 +2118,15 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       armorPose.current.shield = !p.armor.shield.broken;
       g.current.pose.armor = armorPose.current;
       syncGladiatorView(g.current, p, curGame.weaponDrawn ? 1 : curGame.onCycle ? 0.65 : showcaseOpen ? 0.85 : 0, playerGear.speedMul);
+      const ridingCycleNow = curGame.onCycle && !curGame.inJail;
       g.current.pose.sprint = curGame.weaponDrawn || curGame.onCycle ? 0 : s.sprintBlend;
       g.current.pose.turnRate = curGame.weaponDrawn || curGame.onCycle ? 0 : s.turnRate;
       g.current.pose.landSquash = s.landSquash;
-      if (curGame.onCycle && !curGame.inJail) {
-        g.current.group.position.y = 0.42;
-      }
+      g.current.pose.ridingCycle = ridingCycleNow;
+      g.current.pose.cycleLean = ridingCycleNow ? cycleState.current.lean : 0;
+      g.current.pose.cycleSpeed01 = ridingCycleNow ? THREE.MathUtils.clamp(s.cycleSpeed / CYCLE_TURBO_SPEED, 0, 1) : 0;
+      g.current.pose.cycleTurbo = ridingCycleNow && (turbo || s.cycleBoostT > 0);
+      g.current.pose.cycleDrift = ridingCycleNow && holdingDrift && s.cycleSpeed > 16;
     }
 
     // Camera rig: Showcase drawer (360° rotatable) / 2.5D Side-Duel / Light-Cycle / 3D follow cam
@@ -2330,6 +2370,7 @@ function CacheCityDistrict({ playerPos }: { playerPos: PosRef }) {
         seed={101}
         style="cache"
       />
+      <RomanCacheLandmarks />
       <CitySearchlights centerX={0} centerZ={0} radius={76} color="#3ff0ff" secondary="#ff4fd8" count={6} />
       <CityCrowds
         centerX={0}

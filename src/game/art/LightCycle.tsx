@@ -33,6 +33,9 @@ export function LightCycle({
 }) {
   const bikeGroup = useRef<THREE.Group>(null!);
   const bodyTilt = useRef<THREE.Group>(null!);
+  const handlebarRef = useRef<THREE.Group>(null!);
+  const flameLRef = useRef<THREE.Mesh>(null!);
+  const flameRRef = useRef<THREE.Mesh>(null!);
   const wheelF = useRef<THREE.Mesh>(null!);
   const wheelR = useRef<THREE.Mesh>(null!);
   const trailMesh = useRef<THREE.InstancedMesh>(null!);
@@ -57,7 +60,7 @@ export function LightCycle({
     };
   }, []);
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
     const st = stateRef.current;
 
@@ -69,7 +72,31 @@ export function LightCycle({
       }
     }
     if (bodyTilt.current && st.active) {
+      const spd01 = THREE.MathUtils.clamp(st.speed / 56, 0, 1);
+      const bob = Math.sin(clock.elapsedTime * (16 + spd01 * 22)) * (0.008 + spd01 * 0.014);
+      const targetPitch = st.turbo ? -0.055 : st.speed > 4 ? -spd01 * 0.025 : 0.01;
+      bodyTilt.current.position.y = bob;
+      bodyTilt.current.rotation.x = THREE.MathUtils.lerp(bodyTilt.current.rotation.x, targetPitch, 1 - Math.exp(-10 * dt));
       bodyTilt.current.rotation.z = st.lean;
+    }
+    if (handlebarRef.current && st.active) {
+      handlebarRef.current.rotation.y = THREE.MathUtils.lerp(
+        handlebarRef.current.rotation.y,
+        -st.lean * 0.45,
+        1 - Math.exp(-14 * dt),
+      );
+    }
+    for (const fRef of [flameLRef, flameRRef]) {
+      if (!fRef.current || !st.active) continue;
+      const spd01 = THREE.MathUtils.clamp(st.speed / 50, 0, 1);
+      const showFlame = st.speed > 3 || st.turbo;
+      fRef.current.visible = showFlame;
+      if (showFlame) {
+        const flicker = 0.85 + Math.sin(clock.elapsedTime * 48) * 0.22;
+        const lenScale = (st.turbo ? 1.85 : 0.45 + spd01 * 0.9) * flicker;
+        const radScale = st.turbo ? 1.25 : 0.72 + spd01 * 0.35;
+        fRef.current.scale.set(radScale, lenScale, radScale);
+      }
     }
     const spin = st.speed * dt * 1.45;
     if (wheelF.current && st.active) wheelF.current.rotation.x += spin;
@@ -143,10 +170,27 @@ export function LightCycle({
           <mesh position={[0, 0.82, 0.55]} rotation={[0.42, 0, 0]} material={mats.trim}>
             <boxGeometry args={[0.42, 0.14, 0.72]} />
           </mesh>
+          {/* Steering clip-on handlebar assembly + twin illuminated grips */}
+          <group ref={handlebarRef} position={[0, 0.84, 0.46]}>
+            <mesh material={mats.hull}>
+              <boxGeometry args={[0.58, 0.045, 0.06]} />
+            </mesh>
+            {([-0.31, 0.31] as const).map((gx) => (
+              <mesh key={`grip-${gx}`} position={[gx, -0.02, -0.04]} rotation={[0.1, gx > 0 ? -0.22 : 0.22, Math.PI / 2]} material={mats.trim}>
+                <cylinderGeometry args={[0.026, 0.026, 0.16, 6]} />
+              </mesh>
+            ))}
+          </group>
           {/* Rear cowling stabilizer & dual booster pods */}
           <mesh position={[0, 0.78, -0.78]} rotation={[-0.25, 0, 0]} material={mats.hull}>
             <boxGeometry args={[0.58, 0.32, 0.75]} />
           </mesh>
+          {/* Twin rearset footpegs for planted riding stance */}
+          {([-0.31, 0.31] as const).map((px) => (
+            <mesh key={`peg-${px}`} position={[px, 0.30, -0.20]} rotation={[0, 0, Math.PI / 2]} material={mats.core}>
+              <cylinderGeometry args={[0.022, 0.022, 0.14, 6]} />
+            </mesh>
+          ))}
           {([-0.24, 0.24] as const).map((lx) => (
             <group key={lx}>
               <mesh position={[lx, 0.48, 0]} material={mats.trim}>
@@ -157,6 +201,13 @@ export function LightCycle({
               </mesh>
             </group>
           ))}
+          {/* Dynamic turbo thruster flame cones */}
+          <mesh ref={flameLRef} position={[-0.24, 0.62, -1.32]} rotation={[-Math.PI / 2, 0, 0]} visible={false} material={mats.trim}>
+            <coneGeometry args={[0.09, 0.56, 6]} />
+          </mesh>
+          <mesh ref={flameRRef} position={[0.24, 0.62, -1.32]} rotation={[-Math.PI / 2, 0, 0]} visible={false} material={mats.trim}>
+            <coneGeometry args={[0.09, 0.56, 6]} />
+          </mesh>
           {/* Twin Octagonal Hard-Light Wheels */}
           <mesh ref={wheelF} position={[0, 0.42, 1.05]} rotation={[0, 0, Math.PI / 2]} material={mats.trim}>
             <cylinderGeometry args={[0.42, 0.42, 0.24, 8]} />

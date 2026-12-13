@@ -3,10 +3,19 @@ import { getPs1CharGeos } from '../art/ps1Character';
 import { MAX_GEAR_TIER, gearUpgradeCost, resolveLoadout } from '../rpg/items';
 import { generateFightCards } from '../rpg/quests';
 import { streakMultiplierFor, useGame } from '../store';
-import { CACHE_CITY_WILDS_MIN_R, CITY_NPC_PER_BUILDING } from '../world/CityArchitecture';
+import {
+  CACHE_CITY_BUILDING_BOXES, CACHE_CITY_BUILDING_CIRCLES, CACHE_CITY_DENSE_BUILDINGS,
+  CACHE_CITY_WILDS_MIN_R, CITY_NPC_PER_BUILDING,
+} from '../world/CityArchitecture';
+import { isFree, isFreeOfBoxes, resolveBoxes } from '../world/colliders';
 import { createCityPopulation } from '../world/citizens';
 import { DERELICT_BOSSES } from '../world/derelictBosses';
+import { BOUNDS, PLAYER_START, STATIONS } from '../world/layout';
 import { RACES, quarterAt, raceForFilename } from '../world/races';
+import {
+  AURELIAN_WALL_SEGMENTS, CIRCUS_MAXIMUS, PIAZZA_NAVONA, PORTA_GATES, isInsideRomanOpenSpace, tiberXAt,
+} from '../world/RomanLandmarks';
+import { PROPERTY_SLOTS, WORLD_BOUNDS } from '../world/universe';
 
 const baseline = useGame.getState();
 afterEach(() => {
@@ -131,8 +140,10 @@ describe('BONEYARD Elite Cache City, 4 Races, Gear Upgrades, Cosmetics & Streaks
     const geos = getPs1CharGeos();
     const parts = [
       geos.head, geos.torso, geos.pelvis, geos.coatSkirt,
-      geos.thigh, geos.shinBoot, geos.upperArm, geos.forearmHand,
-      geos.hood, geos.hairSpikes, geos.highCollar, geos.shoulderMantle,
+      geos.thigh, geos.shinTrouser, geos.boot, geos.shinBoot,
+      geos.upperArm, geos.forearmSleeve, geos.hand, geos.forearmHand,
+      geos.hairCrop, geos.hairPonytail, geos.hood, geos.hairSpikes,
+      geos.highCollar, geos.shoulderMantle,
       geos.capeSeg, geos.crowdWalker, geos.crowdTrim,
     ];
     for (const g of parts) {
@@ -146,5 +157,58 @@ describe('BONEYARD Elite Cache City, 4 Races, Gear Upgrades, Cosmetics & Streaks
         expect(Number.isFinite(pos.getZ(i))).toBe(true);
       }
     }
+  });
+
+  it('generates solid AABB & circle colliders for all 220 Cache City buildings while keeping stations and gates clear', () => {
+    expect(CACHE_CITY_DENSE_BUILDINGS).toHaveLength(196);
+    expect(CACHE_CITY_BUILDING_BOXES.length + CACHE_CITY_BUILDING_CIRCLES.length).toBeGreaterThanOrEqual(220);
+
+    const wallBox = [{ minX: -5, maxX: 5, minZ: -5, maxZ: 5 }];
+    const edgePt = { x: 5.2, z: 0 };
+    expect(resolveBoxes(edgePt, 0.55, wallBox)).toBe(true);
+    expect(edgePt.x).toBeCloseTo(5.55);
+
+    const insidePt = { x: 3.8, z: 0 };
+    expect(resolveBoxes(insidePt, 0.55, wallBox)).toBe(true);
+    expect(insidePt.x).toBeCloseTo(5.55);
+
+    expect(isFreeOfBoxes(PLAYER_START.x, PLAYER_START.z, 0.55, CACHE_CITY_BUILDING_BOXES)).toBe(true);
+    expect(isFree(PLAYER_START.x, PLAYER_START.z, 0.55, CACHE_CITY_BUILDING_CIRCLES, BOUNDS)).toBe(true);
+    expect(isFreeOfBoxes(0, -54, 0.55, CACHE_CITY_BUILDING_BOXES)).toBe(true);
+    expect(isFree(0, -54, 0.55, CACHE_CITY_BUILDING_CIRCLES, BOUNDS)).toBe(true);
+
+    for (const s of STATIONS) {
+      expect(isFreeOfBoxes(s.pos[0], s.pos[1], 0.55, CACHE_CITY_BUILDING_BOXES)).toBe(true);
+      expect(isFree(s.pos[0], s.pos[1], 0.55, CACHE_CITY_BUILDING_CIRCLES, BOUNDS)).toBe(true);
+    }
+
+    for (const lot of PROPERTY_SLOTS.filter((p) => p.settlementId === 'cache_city')) {
+      const approachDir = lot.signX >= lot.x ? 1.5 : -1.5;
+      expect(isFreeOfBoxes(lot.signX + approachDir, lot.signZ, 0.55, CACHE_CITY_BUILDING_BOXES)).toBe(true);
+      expect(isFree(lot.signX + approachDir, lot.signZ, 0.55, CACHE_CITY_BUILDING_CIRCLES, WORLD_BOUNDS)).toBe(true);
+    }
+  });
+
+  it('carves ROME-CACHE landmarks cleanly (Tiber, Piazza Navona, Circus Maximus, Via Appia & solid Aurelian Gates)', () => {
+    for (const b of CACHE_CITY_DENSE_BUILDINGS) {
+      expect(isInsideRomanOpenSpace(b.x, b.z)).toBe(false);
+    }
+
+    // Track ovals & diagonal Via Appia stay completely clear of buildings (stay clear of central obelisk/spina pillars)
+    expect(isFreeOfBoxes(PIAZZA_NAVONA.x + 12, PIAZZA_NAVONA.z, 0.55, CACHE_CITY_BUILDING_BOXES)).toBe(true);
+    expect(isFreeOfBoxes(CIRCUS_MAXIMUS.x + 8, CIRCUS_MAXIMUS.z, 0.55, CACHE_CITY_BUILDING_BOXES)).toBe(true);
+    expect(isFreeOfBoxes(tiberXAt(0), 0, 0.55, CACHE_CITY_BUILDING_BOXES)).toBe(true);
+    expect(isFreeOfBoxes(90, 90, 0.55, CACHE_CITY_BUILDING_BOXES)).toBe(true);
+
+    // All 4 Cardinal Porta Gates are driveable on foot and on Light-Cycle
+    for (const gate of PORTA_GATES) {
+      expect(isFree(gate.x, gate.z, 0.92, CACHE_CITY_BUILDING_CIRCLES, WORLD_BOUNDS)).toBe(true);
+      expect(isFreeOfBoxes(gate.x, gate.z, 0.92, CACHE_CITY_BUILDING_BOXES)).toBe(true);
+    }
+
+    // Aurelian Wall segments physically block off-gate coordinates
+    expect(AURELIAN_WALL_SEGMENTS.length).toBeGreaterThanOrEqual(36);
+    const seg = AURELIAN_WALL_SEGMENTS[0];
+    expect(isFree(seg.x, seg.z, 0.55, CACHE_CITY_BUILDING_CIRCLES, WORLD_BOUNDS)).toBe(false);
   });
 });

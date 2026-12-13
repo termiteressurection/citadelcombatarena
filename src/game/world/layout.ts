@@ -140,7 +140,7 @@ export const SOLIDS: Circle[] = [
   BASIN,
   ...STATIONS.flatMap((s) => s.solids),
   ...AQUEDUCT_PIERS.map((p) => ({ x: p.x, z: p.z, r: p.r })),
-  ...CITY_TOWERS.map((t) => ({ x: t.x, z: t.z, r: Math.hypot(t.w / 2, t.d / 2) * 0.86 })),
+  ...CITY_TOWERS.map((t) => ({ x: t.x, z: t.z, r: Math.min(t.w, t.d) * 0.48 })),
   // Quarantine cell structural corners (leaving southern doorway at z = -22.2 open!)
   { x: -37.2, z: -26, r: 0.9 },
   { x: -30.8, z: -26, r: 0.9 },

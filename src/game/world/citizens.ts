@@ -1,7 +1,8 @@
 import { defaultMods, makeFighter, type Fighter, type Kind } from '../arena/combat';
 import { type StyleId } from '../arena/styles';
 import { gearFromStyle, type ResolvedGear } from '../rpg/items';
-import { isFree } from './colliders';
+import { isFree, isFreeOfBoxes } from './colliders';
+import { CACHE_CITY_BUILDING_BOXES, CACHE_CITY_BUILDING_CIRCLES } from './CityArchitecture';
 import { BOUNDS, SOLIDS } from './layout';
 import { RACES, raceForFilename, type RaceId } from './races';
 import { collidersNear, isSanctuaryPosition, WORLD_BOUNDS, type Settlement } from './universe';
@@ -149,7 +150,13 @@ export function pickCityPoint(zone: 'plaza' | 'alley' | 'heap' = 'plaza', raceBi
       x = qx * (10 + Math.random() * 44);
       z = qz * (10 + Math.random() * 44);
     }
-    if (isFree(x, z, 1.35, SOLIDS, BOUNDS)) return { x, z };
+    if (
+      isFree(x, z, 1.35, SOLIDS, BOUNDS)
+      && isFreeOfBoxes(x, z, 1.4, CACHE_CITY_BUILDING_BOXES)
+      && isFree(x, z, 1.35, CACHE_CITY_BUILDING_CIRCLES, BOUNDS)
+    ) {
+      return { x, z };
+    }
   }
   return zone === 'heap' ? { x: 0, z: 76 } : { x: 0, z: 24 };
 }

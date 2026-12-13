@@ -36,6 +36,10 @@ export interface CosmeticProfile {
   visorColor: string;
   auraId: AuraId;
   trailId: TrailId;
+  skinColor: string;
+  hairKind: 'crop' | 'ponytail' | 'hood' | 'spikes';
+  hairColor: string;
+  pantsColor: string;
 }
 
 export const DEFAULT_COSMETICS: CosmeticProfile = {
@@ -44,6 +48,10 @@ export const DEFAULT_COSMETICS: CosmeticProfile = {
   visorColor: '#3ff0ff',
   auraId: 'none',
   trailId: 'none',
+  skinColor: '#ecd0b4',
+  hairKind: 'crop',
+  hairColor: '#36241d',
+  pantsColor: '#6c84a8',
 };
 
 export const ARMOR_DYES: SwatchDef[] = [
