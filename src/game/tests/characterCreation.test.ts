@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildInitialDraft, formatFullFilename } from '../rpg/characterCreation';
+import {
+  ACCESSORY_STYLES, BOOT_STYLES, BOTTOM_STYLES, buildInitialDraft, FACE_PRESETS,
+  formatFullFilename, HAIR_STYLES, TOP_STYLES,
+} from '../rpg/characterCreation';
 import { DEMON_HORN_STYLES, resolveSpeciesScale, SPECIES_LIST } from '../rpg/species';
 import { loadSave, useGame } from '../store';
 
@@ -98,5 +101,47 @@ describe('new gladiator introduction', () => {
     const orcScale = resolveSpeciesScale('elf', 1.0);
     expect(orcScale.x).toBeGreaterThan(woodElfScale.x);
     expect(orcScale.y).toBeGreaterThan(woodElfScale.y);
+  });
+
+  it('uses pure file-type naming with zero fantasy labels and persists Morrowind wardrobe & face presets', () => {
+    mockStorage();
+    const fantasyWords = /(human|catfolk|dragon|demon|tiefling|elf|orc|halfling|giant|oni|drake|hellfire)/i;
+    for (const sp of SPECIES_LIST) {
+      expect(sp.name.startsWith('.')).toBe(true);
+      expect(sp.name).toBe(sp.fileType);
+      expect(sp.tagline).not.toMatch(fantasyWords);
+      expect(sp.lore).not.toMatch(fantasyWords);
+      for (const tr of sp.visualTraits) expect(tr).not.toMatch(fantasyWords);
+    }
+
+    expect(FACE_PRESETS).toHaveLength(6);
+    expect(HAIR_STYLES).toHaveLength(8);
+    expect(TOP_STYLES).toHaveLength(6);
+    expect(BOTTOM_STYLES).toHaveLength(5);
+    expect(BOOT_STYLES).toHaveLength(4);
+    expect(ACCESSORY_STYLES).toHaveLength(5);
+
+    const styledDraft = {
+      ...buildInitialDraft('custom'),
+      facePreset: 'circuit' as const,
+      hairKind: 'mohawk' as const,
+      topStyle: 'trench' as const,
+      bottomStyle: 'kilt' as const,
+      bootStyle: 'hightops' as const,
+      bootColor: '#6b222a',
+      accessoryStyle: 'bandolier' as const,
+      handleBase: 'WARDROBE_01',
+    };
+    useGame.getState().completeCharacterCreation(styledDraft);
+    const saved = loadSave();
+    expect(saved.cosmetics).toMatchObject({
+      facePreset: 'circuit',
+      hairKind: 'mohawk',
+      topStyle: 'trench',
+      bottomStyle: 'kilt',
+      bootStyle: 'hightops',
+      bootColor: '#6b222a',
+      accessoryStyle: 'bandolier',
+    });
   });
 });

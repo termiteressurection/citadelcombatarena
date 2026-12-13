@@ -19,6 +19,11 @@ export type Ps1TexKind =
   | 'conduit'
   | 'holo'
   | 'ps1_face'
+  | 'ps1_face_scar'
+  | 'ps1_face_paint'
+  | 'ps1_face_circuit'
+  | 'ps1_face_freckles'
+  | 'ps1_face_stern'
   | 'ps1_jeans'
   | 'ps1_outfit_exec'
   | 'ps1_outfit_arch'
@@ -89,6 +94,60 @@ function fillDither(
     }
   }
   ctx.putImageData(img, 0, 0);
+}
+
+function buildFaceCanvas(variant: 'classic' | 'scarred' | 'warpaint' | 'circuit' | 'freckled' | 'stern') {
+  return buildCanvas(32, 32, (ctx, w, h) => {
+    fillDither(ctx, w, h, (x, y) => {
+      const isBackHair = y < 5 || x < 8 || x > 23;
+      const sideburn = (x === 8 || x === 23) && y >= 5 && y <= 19;
+      if (isBackHair || sideburn) {
+        const hShade = bayerPick(x, y, 0.4 + (y / h) * 0.25 + hash2(x, y, 13) * 0.25);
+        return hShade ? [68, 52, 46] : [38, 28, 26];
+      }
+      const browY = variant === 'stern' ? 11 : 10;
+      const browArch = (y === browY || (variant === 'stern' && y === 10)) && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
+      const eyeSocket = y >= 11 && y <= 14 && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
+      const sclera = y === 13 && ((x === 11 || x === 14) || (x === 17 || x === 20));
+      const iris = y === 13 && (x === 12 || x === 13 || x === 18 || x === 19);
+      const noseBridge = (x === 15 || x === 16) && y >= 12 && y <= 18;
+      const noseShadow = y === 19 && (x === 15 || x === 16);
+      const mouthLine = y === 23 && x >= 14 && x <= 17;
+      const lipShadow = y === 24 && (x === 15 || x === 16);
+      const cheekShadow = (x === 9 || x === 10 || x === 21 || x === 22) && y >= 15 && y <= 26;
+      const chinShade = y >= 27;
+
+      // Per-preset facial markings
+      if (variant === 'scarred' && y >= 10 && y <= 21 && Math.abs((x - 18) - Math.round((y - 10) * 0.35)) === 0) {
+        return y === 13 ? [210, 88, 92] : [168, 72, 74];
+      }
+      if (variant === 'warpaint' && y >= 16 && y <= 18 && ((x >= 10 && x <= 13) || (x >= 18 && x <= 21))) {
+        return y === 17 ? [232, 78, 178] : [168, 42, 128];
+      }
+      if (variant === 'circuit' && ((y === 16 && (x === 11 || x === 12 || x === 19 || x === 20)) || (x === 10 && y >= 17 && y <= 21) || (x === 21 && y >= 17 && y <= 21))) {
+        return [84, 240, 255];
+      }
+      if (variant === 'freckled' && y >= 15 && y <= 19 && x >= 11 && x <= 20 && hash2(x, y, 709) > 0.72) {
+        return [168, 110, 82];
+      }
+
+      if (browArch) return variant === 'stern' ? [28, 20, 22] : [42, 30, 26];
+      if (iris) return variant === 'circuit' ? [48, 224, 255] : [28, 26, 36];
+      if (sclera) return [228, 224, 218];
+      if (eyeSocket) return variant === 'stern' ? [126, 92, 76] : [156, 118, 96];
+      if (noseShadow || lipShadow) return [154, 112, 92];
+      if (mouthLine) return [132, 86, 74];
+      if (noseBridge) return bayerPick(x, y, 0.78) ? [242, 210, 178] : [224, 184, 150];
+      if (chinShade || cheekShadow) {
+        const darkMul = variant === 'stern' ? 0.85 : 1.0;
+        return bayerPick(x, y, 0.48)
+          ? [Math.round(196 * darkMul), Math.round(152 * darkMul), Math.round(120 * darkMul)]
+          : [Math.round(168 * darkMul), Math.round(126 * darkMul), Math.round(98 * darkMul)];
+      }
+      const skinPick = bayerPick(x, y, 0.56 + hash2(x, y, 31) * 0.18);
+      return skinPick ? [234, 196, 162] : [214, 172, 138];
+    });
+  });
 }
 
 function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
@@ -306,39 +365,22 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
       });
 
     case 'ps1_face':
-      return buildCanvas(32, 32, (ctx, w, h) => {
-        // Silent Hill / RE2 1998 painted human face texture (front center u=0.5 / x=16, v=1 crown / y=0 top)
-        fillDither(ctx, w, h, (x, y) => {
-          const isBackHair = y < 5 || x < 8 || x > 23;
-          const sideburn = (x === 8 || x === 23) && y >= 5 && y <= 19;
-          if (isBackHair || sideburn) {
-            const hShade = bayerPick(x, y, 0.4 + (y / h) * 0.25 + hash2(x, y, 13) * 0.25);
-            return hShade ? [68, 52, 46] : [38, 28, 26];
-          }
-          // Warm human skin base (#e4ba96) with MGS/Silent Hill chiaroscuro brow, cheek & jaw shading
-          const browArch = y === 10 && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
-          const eyeSocket = y >= 11 && y <= 14 && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
-          const sclera = y === 13 && ((x === 11 || x === 14) || (x === 17 || x === 20));
-          const iris = y === 13 && (x === 12 || x === 13 || x === 18 || x === 19);
-          const noseBridge = (x === 15 || x === 16) && y >= 12 && y <= 18;
-          const noseShadow = y === 19 && (x === 15 || x === 16);
-          const mouthLine = y === 23 && x >= 14 && x <= 17;
-          const lipShadow = y === 24 && (x === 15 || x === 16);
-          const cheekShadow = (x === 9 || x === 10 || x === 21 || x === 22) && y >= 15 && y <= 26;
-          const chinShade = y >= 27;
+      return buildFaceCanvas('classic');
 
-          if (browArch) return [42, 30, 26];
-          if (iris) return [28, 26, 36];
-          if (sclera) return [228, 224, 218];
-          if (eyeSocket) return [156, 118, 96];
-          if (noseShadow || lipShadow) return [154, 112, 92];
-          if (mouthLine) return [132, 86, 74];
-          if (noseBridge) return bayerPick(x, y, 0.78) ? [242, 210, 178] : [224, 184, 150];
-          if (chinShade || cheekShadow) return bayerPick(x, y, 0.48) ? [196, 152, 120] : [168, 126, 98];
-          const skinPick = bayerPick(x, y, 0.56 + hash2(x, y, 31) * 0.18);
-          return skinPick ? [234, 196, 162] : [214, 172, 138];
-        });
-      });
+    case 'ps1_face_scar':
+      return buildFaceCanvas('scarred');
+
+    case 'ps1_face_paint':
+      return buildFaceCanvas('warpaint');
+
+    case 'ps1_face_circuit':
+      return buildFaceCanvas('circuit');
+
+    case 'ps1_face_freckles':
+      return buildFaceCanvas('freckled');
+
+    case 'ps1_face_stern':
+      return buildFaceCanvas('stern');
 
     case 'ps1_jeans':
       return buildCanvas(64, 64, (ctx, w, h) => {

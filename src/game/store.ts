@@ -15,12 +15,14 @@ import {
 } from './rpg/items';
 import {
   ARMOR_DYES, AURAS, DEFAULT_COSMETICS, RACE_PRESETS, TRAILS, TRIM_GLOWS,
-  type AuraId, type CosmeticProfile, type TrailId,
+  type AccessoryStyleId, type AuraId, type BootStyleId, type BottomStyleId,
+  type CosmeticProfile, type FacePresetId, type HairKind, type TopStyleId, type TrailId,
 } from './rpg/cosmetics';
 import {
-  CHARACTER_TAGS, CLASS_PRESETS, ORIGIN_CHARACTERS, RACIAL_TRAITS, STARTER_STAT_POINTS,
-  formatFullFilename,
-  type CharacterDraft, type CharacterTagId, type HairKind, type InstrumentId, type OriginId,
+  ACCESSORY_STYLES, BOOT_STYLES, BOTTOM_STYLES, CHARACTER_TAGS, CLASS_PRESETS,
+  FACE_PRESETS, HAIR_STYLES, ORIGIN_CHARACTERS, RACIAL_TRAITS, STARTER_STAT_POINTS,
+  TOP_STYLES, formatFullFilename,
+  type CharacterDraft, type CharacterTagId, type InstrumentId, type OriginId,
 } from './rpg/characterCreation';
 import {
   DEMON_HORN_STYLES, SPECIES_LIST, type DemonHornStyle, type SpeciesId,
@@ -243,6 +245,12 @@ const VALID_ORIGINS = new Set<string>(ORIGIN_CHARACTERS.map((o) => o.id));
 const VALID_RACES = new Set<string>(['executables', 'archives', 'media', 'scratch']);
 const VALID_SPECIES = new Set<string>(SPECIES_LIST.map((s) => s.id));
 const VALID_HORNS = new Set<string>(DEMON_HORN_STYLES.map((h) => h.id));
+const VALID_FACES = new Set<string>(FACE_PRESETS.map((f) => f.id));
+const VALID_HAIR = new Set<string>([...HAIR_STYLES.map((h) => h.id), 'hood']);
+const VALID_TOPS = new Set<string>(TOP_STYLES.map((t) => t.id));
+const VALID_BOTTOMS = new Set<string>(BOTTOM_STYLES.map((b) => b.id));
+const VALID_BOOTS = new Set<string>(BOOT_STYLES.map((b) => b.id));
+const VALID_ACCESSORIES = new Set<string>(ACCESSORY_STYLES.map((a) => a.id));
 const VALID_TAGS = new Set<string>(CHARACTER_TAGS.map((t) => t.id));
 const VALID_INSTRUMENTS = new Set<string>(['crt_saw', 'glass_chime', 'bass_pulse', 'chip_arp']);
 
@@ -399,9 +407,27 @@ export function loadSave(): Save {
       auraId: typeof rawCos.auraId === 'string' && VALID_AURAS.has(rawCos.auraId) ? (rawCos.auraId as AuraId) : 'none',
       trailId: typeof rawCos.trailId === 'string' && VALID_TRAILS.has(rawCos.trailId) ? (rawCos.trailId as TrailId) : 'none',
       skinColor: typeof rawCos.skinColor === 'string' ? rawCos.skinColor : DEFAULT_COSMETICS.skinColor,
-      hairKind: ['crop', 'ponytail', 'hood', 'spikes'].includes(rawCos.hairKind) ? rawCos.hairKind : DEFAULT_COSMETICS.hairKind,
+      facePreset: typeof rawCos.facePreset === 'string' && VALID_FACES.has(rawCos.facePreset)
+        ? (rawCos.facePreset as FacePresetId)
+        : DEFAULT_COSMETICS.facePreset,
+      hairKind: typeof rawCos.hairKind === 'string' && VALID_HAIR.has(rawCos.hairKind)
+        ? (rawCos.hairKind as HairKind)
+        : DEFAULT_COSMETICS.hairKind,
       hairColor: typeof rawCos.hairColor === 'string' ? rawCos.hairColor : DEFAULT_COSMETICS.hairColor,
+      topStyle: typeof rawCos.topStyle === 'string' && VALID_TOPS.has(rawCos.topStyle)
+        ? (rawCos.topStyle as TopStyleId)
+        : DEFAULT_COSMETICS.topStyle,
+      bottomStyle: typeof rawCos.bottomStyle === 'string' && VALID_BOTTOMS.has(rawCos.bottomStyle)
+        ? (rawCos.bottomStyle as BottomStyleId)
+        : DEFAULT_COSMETICS.bottomStyle,
       pantsColor: typeof rawCos.pantsColor === 'string' ? rawCos.pantsColor : DEFAULT_COSMETICS.pantsColor,
+      bootStyle: typeof rawCos.bootStyle === 'string' && VALID_BOOTS.has(rawCos.bootStyle)
+        ? (rawCos.bootStyle as BootStyleId)
+        : DEFAULT_COSMETICS.bootStyle,
+      bootColor: typeof rawCos.bootColor === 'string' ? rawCos.bootColor : DEFAULT_COSMETICS.bootColor,
+      accessoryStyle: typeof rawCos.accessoryStyle === 'string' && VALID_ACCESSORIES.has(rawCos.accessoryStyle)
+        ? (rawCos.accessoryStyle as AccessoryStyleId)
+        : DEFAULT_COSMETICS.accessoryStyle,
       demonHorns: typeof rawCos.demonHorns === 'string' && VALID_HORNS.has(rawCos.demonHorns)
         ? (rawCos.demonHorns as DemonHornStyle)
         : DEFAULT_COSMETICS.demonHorns,
@@ -558,7 +584,10 @@ interface GameState extends Save {
   activeWildBossId: string | null;
   nearBossId: string | null;
   atelierYaw: number;
+  atelierZoom: 'full' | 'face';
   rotateAtelier: (delta: number) => void;
+  toggleAtelierZoom: () => void;
+  setAtelierZoom: (z: 'full' | 'face') => void;
   setNearBoss: (id: string | null) => void;
   startWildBossBout: (bossId: string) => boolean;
   startStreakRound: (card: FightCard, nextRound: number, carryHpRatio?: number) => void;
@@ -580,9 +609,15 @@ interface GameState extends Save {
     playerTags?: CharacterTagId[];
     playerInstrument?: InstrumentId;
     skinColor?: string;
+    facePreset?: FacePresetId;
     hairKind?: HairKind;
     hairColor?: string;
+    topStyle?: TopStyleId;
+    bottomStyle?: BottomStyleId;
     pantsColor?: string;
+    bootStyle?: BootStyleId;
+    bootColor?: string;
+    accessoryStyle?: AccessoryStyleId;
     armorDye?: string;
     trimGlow?: string;
     visorColor?: string;
@@ -825,7 +860,10 @@ export const useGame = create<GameState>((set, get) => {
     activeWildBossId: null,
     nearBossId: null,
     atelierYaw: 0.35,
+    atelierZoom: 'full',
     rotateAtelier: (delta) => set((s) => ({ atelierYaw: s.atelierYaw + delta })),
+    toggleAtelierZoom: () => set((s) => ({ atelierZoom: s.atelierZoom === 'face' ? 'full' : 'face' })),
+    setAtelierZoom: (atelierZoom) => set({ atelierZoom }),
     setNearBoss: (nearBossId) => { if (get().nearBossId !== nearBossId) set({ nearBossId }); },
     startWildBossBout: (bossId) => {
       const boss = DERELICT_BOSSES.find((b) => b.id === bossId);
@@ -1051,9 +1089,15 @@ export const useGame = create<GameState>((set, get) => {
         cosmetics: {
           ...s.cosmetics,
           skinColor: patch.skinColor ?? s.cosmetics.skinColor,
+          facePreset: patch.facePreset ?? s.cosmetics.facePreset,
           hairKind: patch.hairKind ?? s.cosmetics.hairKind,
           hairColor: patch.hairColor ?? s.cosmetics.hairColor,
+          topStyle: patch.topStyle ?? s.cosmetics.topStyle,
+          bottomStyle: patch.bottomStyle ?? s.cosmetics.bottomStyle,
           pantsColor: patch.pantsColor ?? s.cosmetics.pantsColor,
+          bootStyle: patch.bootStyle ?? s.cosmetics.bootStyle,
+          bootColor: patch.bootColor ?? s.cosmetics.bootColor,
+          accessoryStyle: patch.accessoryStyle ?? s.cosmetics.accessoryStyle,
           armorDye: patch.armorDye ?? s.cosmetics.armorDye,
           trimGlow: patch.trimGlow ?? s.cosmetics.trimGlow,
           visorColor: patch.visorColor ?? s.cosmetics.visorColor,
@@ -1118,9 +1162,15 @@ export const useGame = create<GameState>((set, get) => {
           trimGlow: draft.trimGlow,
           visorColor: draft.visorColor,
           skinColor: draft.skinColor,
+          facePreset: draft.facePreset,
           hairKind: draft.hairKind,
           hairColor: draft.hairColor,
+          topStyle: draft.topStyle,
+          bottomStyle: draft.bottomStyle,
           pantsColor: draft.pantsColor,
+          bootStyle: draft.bootStyle,
+          bootColor: draft.bootColor,
+          accessoryStyle: draft.accessoryStyle,
           demonHorns: draft.demonHorns,
           elfOrcMorph: draft.elfOrcMorph,
         },

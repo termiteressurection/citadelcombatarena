@@ -4,6 +4,12 @@ import type { DemonHornStyle } from './species';
 
 export type AuraId = 'none' | 'ember_spark' | 'vault_halo' | 'prism_rings' | 'glitch_orbit' | 'sovereign_crown';
 export type TrailId = 'none' | 'forge_ember' | 'vault_gold' | 'prism_chroma' | 'scratch_glitch';
+export type FacePresetId = 'classic' | 'scarred' | 'warpaint' | 'circuit' | 'freckled' | 'stern';
+export type HairKind = 'crop' | 'ponytail' | 'spikes' | 'bob' | 'long' | 'mohawk' | 'dreads' | 'shaved' | 'hood';
+export type TopStyleId = 'jacket' | 'trench' | 'vest' | 'tunic' | 'hoodie' | 'doublet';
+export type BottomStyleId = 'trousers' | 'cargo' | 'shorts' | 'kilt' | 'leggings';
+export type BootStyleId = 'leather' | 'greaves' | 'hightops' | 'sandals';
+export type AccessoryStyleId = 'none' | 'scarf' | 'halfcape' | 'bandolier' | 'pack';
 
 export interface SwatchDef {
   id: string;
@@ -38,9 +44,15 @@ export interface CosmeticProfile {
   auraId: AuraId;
   trailId: TrailId;
   skinColor: string;
-  hairKind: 'crop' | 'ponytail' | 'hood' | 'spikes';
+  facePreset: FacePresetId;
+  hairKind: HairKind;
   hairColor: string;
+  topStyle: TopStyleId;
+  bottomStyle: BottomStyleId;
   pantsColor: string;
+  bootStyle: BootStyleId;
+  bootColor: string;
+  accessoryStyle: AccessoryStyleId;
   demonHorns: DemonHornStyle;
   elfOrcMorph: number;
 }
@@ -52,9 +64,15 @@ export const DEFAULT_COSMETICS: CosmeticProfile = {
   auraId: 'none',
   trailId: 'none',
   skinColor: '#ecd0b4',
+  facePreset: 'classic',
   hairKind: 'crop',
   hairColor: '#36241d',
+  topStyle: 'jacket',
+  bottomStyle: 'trousers',
   pantsColor: '#6c84a8',
+  bootStyle: 'leather',
+  bootColor: '#2e221e',
+  accessoryStyle: 'none',
   demonHorns: 'curved',
   elfOrcMorph: 0.25,
 };

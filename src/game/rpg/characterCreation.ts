@@ -2,12 +2,15 @@ import type { RaceId } from '../world/races';
 import type { StyleId } from '../arena/styles';
 import type { RpgStats } from './stats';
 import { SPECIES_BY_ID, type DemonHornStyle, type SpeciesId } from './species';
+import type {
+  AccessoryStyleId, BottomStyleId, BootStyleId, FacePresetId, HairKind, TopStyleId,
+} from './cosmetics';
 
 export type OriginId = 'custom' | 'kai_exe' | 'aurelia_zip' | 'lyra_mov' | 'ghost_tmp';
 export type PresetId = 'legionary' | 'executioner' | 'retiarius' | 'dimachaerus';
 export type CharacterTagId = 'soldier' | 'noble' | 'outlaw' | 'scholar' | 'mystic' | 'jester';
 export type InstrumentId = 'crt_saw' | 'glass_chime' | 'bass_pulse' | 'chip_arp';
-export type HairKind = 'crop' | 'ponytail' | 'hood' | 'spikes';
+export type { HairKind };
 
 export const STARTER_STAT_POINTS = 3;
 
@@ -26,11 +29,17 @@ export interface OriginDef {
   instrument: InstrumentId;
   handleBase: string;
   skinColor: string;
+  facePreset: FacePresetId;
   hairKind: HairKind;
   hairColor: string;
+  topStyle: TopStyleId;
+  bottomStyle: BottomStyleId;
+  pantsColor: string;
+  bootStyle: BootStyleId;
+  bootColor: string;
+  accessoryStyle: AccessoryStyleId;
   armorDye: string;
   trimGlow: string;
-  pantsColor: string;
   visorColor: string;
   helmId: string;
 }
@@ -51,11 +60,17 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     instrument: 'crt_saw',
     handleBase: 'GLADIATOR_01',
     skinColor: '#e6c2a0',
+    facePreset: 'classic',
     hairKind: 'crop',
     hairColor: '#36241d',
+    topStyle: 'jacket',
+    bottomStyle: 'trousers',
+    pantsColor: '#6c84a8',
+    bootStyle: 'leather',
+    bootColor: '#2e221e',
+    accessoryStyle: 'none',
     armorDye: 'cyan',
     trimGlow: 'gold',
-    pantsColor: '#6c84a8',
     visorColor: '#3ff0ff',
     helmId: 'none',
   },
@@ -74,11 +89,17 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     instrument: 'bass_pulse',
     handleBase: 'KAI_V99',
     skinColor: '#5d844b',
-    hairKind: 'crop',
+    facePreset: 'scarred',
+    hairKind: 'mohawk',
     hairColor: '#1c1b24',
+    topStyle: 'vest',
+    bottomStyle: 'cargo',
+    pantsColor: '#667564',
+    bootStyle: 'greaves',
+    bootColor: '#242228',
+    accessoryStyle: 'bandolier',
     armorDye: 'amber',
     trimGlow: 'flame',
-    pantsColor: '#667564',
     visorColor: '#ff3b5c',
     helmId: 'none',
   },
@@ -97,11 +118,17 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     instrument: 'glass_chime',
     handleBase: 'AURELIA',
     skinColor: '#f0d4b8',
+    facePreset: 'classic',
     hairKind: 'ponytail',
     hairColor: '#b59460',
+    topStyle: 'doublet',
+    bottomStyle: 'kilt',
+    pantsColor: '#7e738c',
+    bootStyle: 'greaves',
+    bootColor: '#3a2b24',
+    accessoryStyle: 'halfcape',
     armorDye: 'violet',
     trimGlow: 'gold',
-    pantsColor: '#7e738c',
     visorColor: '#ffd866',
     helmId: 'none',
   },
@@ -120,11 +147,17 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     instrument: 'chip_arp',
     handleBase: 'LYRA_88',
     skinColor: '#a83644',
-    hairKind: 'spikes',
+    facePreset: 'warpaint',
+    hairKind: 'bob',
     hairColor: '#6b2f22',
+    topStyle: 'trench',
+    bottomStyle: 'leggings',
+    pantsColor: '#2e2b33',
+    bootStyle: 'hightops',
+    bootColor: '#1f1c26',
+    accessoryStyle: 'scarf',
     armorDye: 'magenta',
     trimGlow: 'cyan',
-    pantsColor: '#8c94a8',
     visorColor: '#ff4fd8',
     helmId: 'none',
   },
@@ -143,11 +176,17 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     instrument: 'crt_saw',
     handleBase: 'GHOST_0',
     skinColor: '#9ea8b8',
+    facePreset: 'circuit',
     hairKind: 'hood',
     hairColor: '#c4cdd8',
+    topStyle: 'hoodie',
+    bottomStyle: 'cargo',
+    pantsColor: '#363d4a',
+    bootStyle: 'hightops',
+    bootColor: '#26242c',
+    accessoryStyle: 'pack',
     armorDye: 'obsidian',
     trimGlow: 'mint',
-    pantsColor: '#a39274',
     visorColor: '#4dffa0',
     helmId: 'none',
   },
@@ -271,13 +310,60 @@ export const SYNTH_INSTRUMENTS: InstrumentDef[] = [
 ];
 
 export const SKIN_SWATCHES = ['#f0d4b8', '#e6c2a0', '#d4a67e', '#b57e56', '#8a5a3c'] as const;
-export const HAIR_SWATCHES = ['#36241d', '#1c1b24', '#6b2f22', '#b59460', '#c4cdd8', '#ff4fd8'] as const;
-export const PANT_SWATCHES = ['#6c84a8', '#8c94a8', '#a39274', '#667564', '#7e738c', '#2e2b33'] as const;
+export const HAIR_SWATCHES = ['#36241d', '#1c1b24', '#6b2f22', '#b59460', '#c4cdd8', '#ff4fd8', '#3ff0ff', '#4dffa0'] as const;
+export const PANT_SWATCHES = ['#6c84a8', '#8c94a8', '#a39274', '#667564', '#7e738c', '#2e2b33', '#1c2436', '#7a3b3b'] as const;
+export const BOOT_SWATCHES = ['#2e221e', '#1a1b24', '#5c3c28', '#4f5666', '#6b222a', '#d8cfba'] as const;
+
+export const FACE_PRESETS: { id: FacePresetId; label: string; note: string }[] = [
+  { id: 'classic', label: 'CLASSIC PS1', note: 'Clean 1998 painted brows & shading' },
+  { id: 'scarred', label: 'DUELIST SCAR', note: 'Diagonal arena blade scar across cheek' },
+  { id: 'warpaint', label: 'STAGE PAINT', note: 'Bold twin cheek warpaint bars' },
+  { id: 'circuit', label: 'DATA TRACE', note: 'Luminous cyan micro-circuit markings' },
+  { id: 'freckled', label: 'WARM FRECKLE', note: 'Sun-dappled freckles across bridge' },
+  { id: 'stern', label: 'NOIR STERN', note: 'Sharp shadowed jaw & heavy brow' },
+];
+
 export const HAIR_STYLES: { id: HairKind; label: string }[] = [
-  { id: 'crop', label: 'CROP' },
-  { id: 'ponytail', label: 'PONYTAIL' },
-  { id: 'hood', label: 'HOOD' },
-  { id: 'spikes', label: 'SPIKES' },
+  { id: 'crop', label: 'PARTED CROP' },
+  { id: 'ponytail', label: 'LONG BRAID' },
+  { id: 'spikes', label: 'SPIKED' },
+  { id: 'bob', label: 'SHARP BOB' },
+  { id: 'long', label: 'LONG FLOW' },
+  { id: 'mohawk', label: 'MOHAWK' },
+  { id: 'dreads', label: 'DREADS' },
+  { id: 'shaved', label: 'SHAVED' },
+];
+
+export const TOP_STYLES: { id: TopStyleId; label: string; desc: string }[] = [
+  { id: 'jacket', label: 'OPEN JACKET', desc: 'Tailored waist-coat with upturned collar' },
+  { id: 'trench', label: 'LONG TRENCH', desc: 'Sweeping thigh-length greatcoat' },
+  { id: 'vest', label: 'SLEEVELESS VEST', desc: 'Bare-arm duelist vest with chest trim' },
+  { id: 'tunic', label: 'SASH TUNIC', desc: 'Short-sleeve tunic with diagonal sash' },
+  { id: 'hoodie', label: 'STREET HOODIE', desc: 'Pullover top with draped neck cowl' },
+  { id: 'doublet', label: 'ARMORED DOUBLET', desc: 'Studded brass-trimmed fighter coat' },
+];
+
+export const BOTTOM_STYLES: { id: BottomStyleId; label: string; desc: string }[] = [
+  { id: 'trousers', label: 'TROUSERS', desc: 'Classic flared 1998 slacks' },
+  { id: 'cargo', label: 'CARGO PANTS', desc: 'Wide utility legs with side pockets' },
+  { id: 'shorts', label: 'ARENA SHORTS', desc: 'Athletic shorts showing bare calves' },
+  { id: 'kilt', label: 'WAR KILT', desc: 'Pleated waist-skirt & bare shins' },
+  { id: 'leggings', label: 'TACTICAL TIGHT', desc: 'Sleek fitted runner leggings' },
+];
+
+export const BOOT_STYLES: { id: BootStyleId; label: string; desc: string }[] = [
+  { id: 'leather', label: 'LEATHER BOOTS', desc: 'Grounded mid-calf lace boots' },
+  { id: 'greaves', label: 'BRASS GREAVES', desc: 'Plated bronze shin & knee guards' },
+  { id: 'hightops', label: 'NEON HIGHTOPS', desc: 'Chunky soles with glowing trim rim' },
+  { id: 'sandals', label: 'ARENA SANDALS', desc: 'Low strapped soles with bare ankles' },
+];
+
+export const ACCESSORY_STYLES: { id: AccessoryStyleId; label: string }[] = [
+  { id: 'none', label: 'NONE' },
+  { id: 'scarf', label: 'RUNNER SCARF' },
+  { id: 'halfcape', label: 'HALF-CAPE' },
+  { id: 'bandolier', label: 'BANDOLIER' },
+  { id: 'pack', label: 'DATA PACK' },
 ];
 export const STARTER_HELMS: { id: string; label: string }[] = [
   { id: 'none', label: 'UNMASKED' },
@@ -319,9 +405,15 @@ export interface CharacterDraft {
   tags: CharacterTagId[];
   instrument: InstrumentId;
   skinColor: string;
+  facePreset: FacePresetId;
   hairKind: HairKind;
   hairColor: string;
+  topStyle: TopStyleId;
+  bottomStyle: BottomStyleId;
   pantsColor: string;
+  bootStyle: BootStyleId;
+  bootColor: string;
+  accessoryStyle: AccessoryStyleId;
   armorDye: string;
   trimGlow: string;
   visorColor: string;
@@ -350,9 +442,15 @@ export function buildInitialDraft(originId: OriginId): CharacterDraft {
     tags: [...o.tags],
     instrument: o.instrument,
     skinColor: o.skinColor,
+    facePreset: o.facePreset,
     hairKind: o.hairKind,
     hairColor: o.hairColor,
+    topStyle: o.topStyle,
+    bottomStyle: o.bottomStyle,
     pantsColor: o.pantsColor,
+    bootStyle: o.bootStyle,
+    bootColor: o.bootColor,
+    accessoryStyle: o.accessoryStyle,
     armorDye: o.armorDye,
     trimGlow: o.trimGlow,
     visorColor: o.visorColor,

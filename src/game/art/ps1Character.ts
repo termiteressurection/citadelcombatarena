@@ -160,6 +160,15 @@ export interface Ps1CharGeos {
   hairCrop: THREE.BufferGeometry;
   hairPonytail: THREE.BufferGeometry;
   hairSpikes: THREE.BufferGeometry;
+  hairBob: THREE.BufferGeometry;
+  hairLong: THREE.BufferGeometry;
+  hairMohawk: THREE.BufferGeometry;
+  hairDreads: THREE.BufferGeometry;
+  trenchSkirt: THREE.BufferGeometry;
+  kiltSkirt: THREE.BufferGeometry;
+  cargoThigh: THREE.BufferGeometry;
+  cargoShin: THREE.BufferGeometry;
+  hightopBoot: THREE.BufferGeometry;
   highCollar: THREE.BufferGeometry;
   shoulderMantle: THREE.BufferGeometry;
   capeSeg: THREE.BufferGeometry;
@@ -283,15 +292,111 @@ export function getPs1CharGeos(): Ps1CharGeos {
   ponytCap.dispose();
   braid.dispose();
 
-  // 12. Swept-Back Sleek PS1 Hair (refined bangs/layers)
+  // 12. Iconic Multi-Spike PS1 Hero Hair (6 distinct angular low-poly spikes)
+  const spikeCap = buildLoftGeo([
+    { y: 0.16, rx: 0.084, rz: 0.090, oz: -0.014, sculpt: (_, c) => ({ dz: c > 0.4 ? -0.036 : 0 }) },
+    { y: 0.25, rx: 0.088, rz: 0.094, oz: -0.008 },
+    { y: 0.31, rx: 0.056, rz: 0.062, oz: -0.012 },
+  ], 8);
+  const spikeCone = new THREE.ConeGeometry(0.036, 0.145, 4);
   const hairSpikes = mergeLoftParts([
-    { geo: hairCrop },
-    { geo: buildLoftGeo([
-      { y: 0.26, rx: 0.075, rz: 0.055, oz: -0.04 },
-      { y: 0.32, rx: 0.058, rz: 0.042, oz: -0.075 },
-      { y: 0.28, rx: 0.018, rz: 0.018, oz: -0.125 },
-    ], 5) },
+    { geo: spikeCap },
+    { geo: spikeCone, x: 0, y: 0.34, z: 0.04, rx: 0.45 },
+    { geo: spikeCone, x: 0.058, y: 0.32, z: 0.02, rx: 0.32, rz: -0.58 },
+    { geo: spikeCone, x: -0.058, y: 0.32, z: 0.02, rx: 0.32, rz: 0.58 },
+    { geo: spikeCone, x: 0.046, y: 0.31, z: -0.05, rx: -0.55, rz: -0.42 },
+    { geo: spikeCone, x: -0.046, y: 0.31, z: -0.05, rx: -0.55, rz: 0.42 },
+    { geo: spikeCone, x: 0, y: 0.34, z: -0.06, rx: -0.78 },
   ]);
+  spikeCap.dispose();
+  spikeCone.dispose();
+
+  // 12b. Sharp Chin-Length PS1 Bob
+  const hairBob = buildLoftGeo([
+    { y: 0.075, rx: 0.104, rz: 0.104, oz: -0.024, sculpt: (_, c) => ({ dz: c > 0.42 ? -0.048 : 0 }) },
+    { y: 0.17, rx: 0.098, rz: 0.102, oz: -0.014, sculpt: (_, c) => ({ dz: c > 0.55 ? -0.032 : 0 }) },
+    { y: 0.27, rx: 0.092, rz: 0.098, oz: -0.006 },
+    { y: 0.318, rx: 0.050, rz: 0.060, oz: -0.012 },
+  ], 8);
+
+  // 12c. Long Flowing Mane (cap + cascading back cloak of hair)
+  const longMane = buildLoftGeo([
+    { y: -0.14, rx: 0.125, rz: 0.048, oz: -0.115 },
+    { y: 0.02, rx: 0.116, rz: 0.052, oz: -0.102 },
+    { y: 0.18, rx: 0.102, rz: 0.064, oz: -0.072 },
+    { y: 0.27, rx: 0.088, rz: 0.088, oz: -0.025 },
+  ], 6);
+  const hairLong = mergeLoftParts([{ geo: hairCrop }, { geo: longMane }]);
+  longMane.dispose();
+
+  // 12d. Tall Angular Punk Mohawk Fin
+  const finPart = new THREE.BoxGeometry(0.038, 0.145, 0.19);
+  const finBack = new THREE.BoxGeometry(0.034, 0.12, 0.08);
+  const mohawkBase = buildLoftGeo([
+    { y: 0.17, rx: 0.084, rz: 0.088, oz: -0.012, sculpt: (_, c) => ({ dz: c > 0.35 ? -0.036 : 0 }) },
+    { y: 0.27, rx: 0.076, rz: 0.084, oz: -0.008 },
+    { y: 0.31, rx: 0.040, rz: 0.052, oz: -0.012 },
+  ], 8);
+  const hairMohawk = mergeLoftParts([
+    { geo: mohawkBase, sx: 0.42, sz: 0.98 },
+    { geo: finPart, x: 0, y: 0.34, z: -0.005, rx: -0.12 },
+    { geo: finBack, x: 0, y: 0.24, z: -0.115, rx: 0.45 },
+  ]);
+  finPart.dispose();
+  finBack.dispose();
+  mohawkBase.dispose();
+
+  // 12e. Clustered PS1 Dreads / Locs
+  const locCyl = new THREE.CylinderGeometry(0.022, 0.018, 0.26, 5);
+  const dreadParts: { geo: THREE.BufferGeometry; x?: number; y?: number; z?: number; rx?: number; rz?: number }[] = [
+    { geo: hairCrop },
+  ];
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI * 0.55 + (i / 6) * Math.PI * 0.9;
+    dreadParts.push({
+      geo: locCyl,
+      x: Math.cos(a) * 0.098,
+      y: 0.11,
+      z: -0.02 - Math.sin(a) * 0.095,
+      rx: 0.24,
+      rz: Math.cos(a) * -0.22,
+    });
+  }
+  const hairDreads = mergeLoftParts(dreadParts);
+  locCyl.dispose();
+
+  // Extra Wardrobe Meshes: Long Trench Drape, War Kilt, Cargo Legs & Chunky Hightops
+  const trenchSkirt = buildLoftGeo([
+    { y: 0.06, rx: 0.148, rz: 0.106 },
+    { y: -0.12, rx: 0.192, rz: 0.138, sculpt: (_, c) => ({ dz: c > 0.6 ? -0.022 : 0 }) },
+    { y: -0.38, rx: 0.228, rz: 0.164, sculpt: (_, c) => ({ dy: c > 0.65 ? 0.085 : 0, dz: c > 0.58 ? -0.024 : 0 }) },
+  ], 8, false, false);
+
+  const kiltSkirt = buildLoftGeo([
+    { y: 0.04, rx: 0.156, rz: 0.116 },
+    { y: -0.16, rx: 0.205, rz: 0.148 },
+    { y: -0.32, rx: 0.232, rz: 0.168 },
+  ], 8, false, false);
+
+  const cargoThigh = buildLoftGeo([
+    { y: 0.02, rx: 0.098, rz: 0.100 },
+    { y: -0.18, rx: 0.094, rz: 0.096 },
+    { y: -0.36, rx: 0.082, rz: 0.084 },
+    { y: -0.48, rx: 0.072, rz: 0.074 },
+  ], 6);
+
+  const cargoShin = buildLoftGeo([
+    { y: 0.01, rx: 0.074, rz: 0.076 },
+    { y: -0.18, rx: 0.078, rz: 0.080, oz: -0.008 },
+    { y: -0.38, rx: 0.070, rz: 0.074, oz: 0.002 },
+  ], 6);
+
+  const hightopBoot = buildLoftGeo([
+    { y: -0.33, rx: 0.070, rz: 0.072, oz: 0.004 },
+    { y: -0.43, rx: 0.068, rz: 0.080, oz: 0.018 },
+    { y: -0.49, rx: 0.072, rz: 0.102, oz: 0.036, sculpt: (_, c) => ({ dz: c > 0.4 ? 0.042 : 0 }) },
+    { y: -0.535, rx: 0.070, rz: 0.098, oz: 0.036, sculpt: (_, c) => ({ dz: c > 0.4 ? 0.040 : 0 }) },
+  ], 6);
 
   // 13. Low-Profile Parka Hood
   const hood = buildLoftGeo([
@@ -367,6 +472,15 @@ export function getPs1CharGeos(): Ps1CharGeos {
     hairCrop,
     hairPonytail,
     hairSpikes,
+    hairBob,
+    hairLong,
+    hairMohawk,
+    hairDreads,
+    trenchSkirt,
+    kiltSkirt,
+    cargoThigh,
+    cargoShin,
+    hightopBoot,
     highCollar,
     shoulderMantle,
     capeSeg,

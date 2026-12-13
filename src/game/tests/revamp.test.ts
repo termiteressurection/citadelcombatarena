@@ -254,7 +254,7 @@ describe('BONEYARD Elite Cache City, 4 Races, Gear Upgrades, Cosmetics & Streaks
     expect(RACE_BODY_PROPORTIONS.executables.x).toBeGreaterThan(RACE_BODY_PROPORTIONS.media.x);
   });
 
-  it('populates ROME-CACHE with all 7 fantasy species and distinct scale proportions', () => {
+  it('populates ROME-CACHE with all 7 file types and builds sculpted 8-hairstyle & wardrobe PS1 meshes', () => {
     expect(SPECIES_LIST).toHaveLength(7);
     expect(resolveSpeciesScale('halfling').y).toBeLessThan(resolveSpeciesScale('human').y);
     expect(resolveSpeciesScale('human').y).toBeLessThan(resolveSpeciesScale('giant').y);
@@ -263,5 +263,10 @@ describe('BONEYARD Elite Cache City, 4 Races, Gear Upgrades, Cosmetics & Streaks
     const pop = createCityPopulation();
     const speciesSeen = new Set(pop.map((n) => n.species));
     expect(speciesSeen.size).toBe(7);
+
+    const geos = getPs1CharGeos();
+    for (const k of ['hairBob', 'hairLong', 'hairMohawk', 'hairDreads', 'trenchSkirt', 'kiltSkirt', 'cargoThigh', 'cargoShin', 'hightopBoot'] as const) {
+      expect(geos[k].getAttribute('position').count).toBeGreaterThan(12);
+    }
   });
 });

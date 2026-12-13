@@ -3,7 +3,9 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Atk, FinisherChoreo, HitReaction, LimbKey, StanceHeight, State } from './arena/combat';
 import { moveOf, type ArmorKey, type MoveMotion, type StyleId } from './arena/styles';
-import type { AuraId } from './rpg/cosmetics';
+import type {
+  AccessoryStyleId, AuraId, BootStyleId, BottomStyleId, CosmeticProfile, FacePresetId, HairKind, TopStyleId,
+} from './rpg/cosmetics';
 import { gearFromStyle, type GearVisuals } from './rpg/items';
 import { RACES, type RaceId } from './world/races';
 import {
@@ -128,7 +130,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
   demonHorns?: DemonHornStyle;
   elfOrcMorph?: number;
   skinColor?: string;
-  hairKind?: 'crop' | 'ponytail' | 'hood' | 'spikes';
+  hairKind?: HairKind;
   hairColor?: string;
   pantsColor?: string;
   corruptedShell?: boolean;
@@ -138,7 +140,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
   gear?: GearVisuals;
   civilian?: boolean;
   sheathed?: boolean;
-  appearance?: { skinColor: string; hairKind: 'crop' | 'ponytail' | 'hood' | 'spikes'; hairColor: string; pantsColor: string };
+  appearance?: Partial<CosmeticProfile>;
 }>(
   function Gladiator({
     color,
@@ -229,8 +231,8 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       const pantsHex = pantsColor ?? appearance?.pantsColor ?? (civilian
         ? PANT_TONES[(idx * 2 + 1) % PANT_TONES.length]
         : new THREE.Color(color).lerp(new THREE.Color('#394466'), 0.65).getStyle());
-      const bootHex = BOOT_TONES[idx % BOOT_TONES.length];
-      const hairKind: 'crop' | 'ponytail' | 'hood' | 'spikes' =
+      const bootHex = appearance?.bootColor ?? BOOT_TONES[idx % BOOT_TONES.length];
+      const hairKind: HairKind =
         hairKindProp ?? appearance?.hairKind ?? (race === 'scratch'
           ? (idx % 2 === 0 ? 'hood' : 'crop')
           : race === 'media'
@@ -238,7 +240,15 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             : race === 'archives'
               ? (idx % 3 === 0 ? 'ponytail' : 'crop')
               : 'crop');
-      return { skinHex, hairHex, jacketHex, pantsHex, bootHex, hairKind };
+      const facePreset: FacePresetId = appearance?.facePreset ?? 'classic';
+      const topStyle: TopStyleId = appearance?.topStyle ?? 'jacket';
+      const bottomStyle: BottomStyleId = appearance?.bottomStyle ?? 'trousers';
+      const bootStyle: BootStyleId = appearance?.bootStyle ?? 'leather';
+      const accessoryStyle: AccessoryStyleId = appearance?.accessoryStyle ?? 'none';
+      return {
+        skinHex, hairHex, jacketHex, pantsHex, bootHex, hairKind,
+        facePreset, topStyle, bottomStyle, bootStyle, accessoryStyle,
+      };
     }, [idx, race, species, activeSpecies, activeMorph, civilian, color, appearance, skinColor, hairKindProp, hairColor, pantsColor, corruptedShell]);
 
     const colors = useMemo(() => ({
@@ -259,7 +269,14 @@ export const Gladiator = forwardRef<GladiatorHandle, {
     }), [charStyle, color, accent, visorColor, trailColor]);
 
     const mats = useMemo(() => {
-      const faceTex = getPs1Texture('ps1_face');
+      const faceKind: Ps1TexKind =
+        charStyle.facePreset === 'scarred' ? 'ps1_face_scar'
+        : charStyle.facePreset === 'warpaint' ? 'ps1_face_paint'
+        : charStyle.facePreset === 'circuit' ? 'ps1_face_circuit'
+        : charStyle.facePreset === 'freckled' ? 'ps1_face_freckles'
+        : charStyle.facePreset === 'stern' ? 'ps1_face_stern'
+        : 'ps1_face';
+      const faceTex = getPs1Texture(faceKind);
       const jeansTex = getPs1Texture('ps1_jeans');
       const outfitKind: Ps1TexKind =
         race === 'executables' ? 'ps1_outfit_exec'
@@ -1076,6 +1093,19 @@ export const Gladiator = forwardRef<GladiatorHandle, {
     const hasSpeciesTail = activeSpecies === 'cat' || activeSpecies === 'dragon' || activeSpecies === 'demon';
     const orcRatio = activeSpecies === 'elf' ? Math.max(0, Math.min(1, activeMorph)) : 0;
 
+    const isSleeveless = charStyle.topStyle === 'vest';
+    const isShortSleeve = charStyle.topStyle === 'tunic';
+    const upperArmMat = isSleeveless ? mats.skin : mats.armL;
+    const upperArmMatR = isSleeveless ? mats.skin : mats.armR;
+    const forearmMatL = (isSleeveless || isShortSleeve) ? mats.skin : mats.armL;
+    const forearmMatR = (isSleeveless || isShortSleeve) ? mats.skin : mats.armR;
+    const thighGeo = charStyle.bottomStyle === 'cargo' ? charGeos.cargoThigh : charGeos.thigh;
+    const shinGeo = charStyle.bottomStyle === 'cargo' ? charGeos.cargoShin : charGeos.shinTrouser;
+    const legTightScale = charStyle.bottomStyle === 'leggings' ? 0.86 : 1;
+    const thighBare = charStyle.bottomStyle === 'kilt';
+    const calfBare = charStyle.bottomStyle === 'shorts' || charStyle.bottomStyle === 'kilt';
+    const bootGeo = charStyle.bootStyle === 'hightops' ? charGeos.hightopBoot : charGeos.boot;
+
     return (
       <group ref={group} scale={[scale * speciesScale.x, scale * speciesScale.y, scale * speciesScale.z]}>
         {/* Grounded low-poly PS1 drop shadow + heel-strike dust puffs */}
@@ -1157,12 +1187,32 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             </group>
           )}
 
-          {/* Left leg (+X): Long PS1 trouser thigh -> flared trouser calf -> dark leather boot */}
-          <group ref={hipL} position={[0.095, 0, 0]}>
-            <mesh geometry={charGeos.thigh} material={mats.legL} />
+          {/* Left leg (+X): Customizable Bottoms (Trousers / Cargo / Shorts / Kilt / Leggings) + Footwear */}
+          <group ref={hipL} position={[0.095, 0, 0]} scale={[legTightScale, 1, legTightScale]}>
+            <mesh geometry={thighGeo} material={thighBare ? mats.skin : mats.legL} />
+            {charStyle.bottomStyle === 'cargo' && (
+              <mesh position={[0.088, -0.22, 0.01]} material={mats.legL}><boxGeometry args={[0.036, 0.13, 0.095]} /></mesh>
+            )}
             <group ref={kneeL} position={[0, -0.48, 0]}>
-              <mesh geometry={charGeos.shinTrouser} material={mats.legL} />
-              <mesh geometry={charGeos.boot} material={mats.boot} />
+              <mesh geometry={shinGeo} material={calfBare ? mats.skin : mats.legL} />
+              {charStyle.bootStyle !== 'sandals' && (
+                <mesh geometry={bootGeo} material={mats.boot} />
+              )}
+              {charStyle.bootStyle === 'hightops' && (
+                <mesh position={[0, -0.51, 0.036]} material={mats.trim}><boxGeometry args={[0.145, 0.024, 0.24]} /></mesh>
+              )}
+              {charStyle.bootStyle === 'greaves' && (
+                <>
+                  <mesh position={[0, -0.02, 0.062]} material={mats.bronze}><boxGeometry args={[0.092, 0.082, 0.040]} /></mesh>
+                  <mesh position={[0, -0.22, 0.064]} material={mats.bronze}><boxGeometry args={[0.072, 0.28, 0.032]} /></mesh>
+                </>
+              )}
+              {charStyle.bootStyle === 'sandals' && (
+                <>
+                  <mesh position={[0, -0.505, 0.035]} material={mats.boot}><boxGeometry args={[0.115, 0.035, 0.21]} /></mesh>
+                  <mesh position={[0, -0.44, 0.015]} material={mats.leather}><cylinderGeometry args={[0.060, 0.060, 0.085, 6]} /></mesh>
+                </>
+              )}
               {!civilian && (
                 <>
                   <mesh position={[0, 0.01, 0.052]} material={mats.bronze}>
@@ -1177,12 +1227,32 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             </group>
           </group>
 
-          {/* Right leg (-X): Long PS1 trouser thigh -> flared trouser calf -> dark leather boot */}
-          <group ref={hipR} position={[-0.095, 0, 0]}>
-            <mesh geometry={charGeos.thigh} material={mats.legR} />
+          {/* Right leg (-X): Customizable Bottoms + Footwear */}
+          <group ref={hipR} position={[-0.095, 0, 0]} scale={[legTightScale, 1, legTightScale]}>
+            <mesh geometry={thighGeo} material={thighBare ? mats.skin : mats.legR} />
+            {charStyle.bottomStyle === 'cargo' && (
+              <mesh position={[-0.088, -0.22, 0.01]} material={mats.legR}><boxGeometry args={[0.036, 0.13, 0.095]} /></mesh>
+            )}
             <group ref={kneeR} position={[0, -0.48, 0]}>
-              <mesh geometry={charGeos.shinTrouser} material={mats.legR} />
-              <mesh geometry={charGeos.boot} material={mats.boot} />
+              <mesh geometry={shinGeo} material={calfBare ? mats.skin : mats.legR} />
+              {charStyle.bootStyle !== 'sandals' && (
+                <mesh geometry={bootGeo} material={mats.boot} />
+              )}
+              {charStyle.bootStyle === 'hightops' && (
+                <mesh position={[0, -0.51, 0.036]} material={mats.trim}><boxGeometry args={[0.145, 0.024, 0.24]} /></mesh>
+              )}
+              {charStyle.bootStyle === 'greaves' && (
+                <>
+                  <mesh position={[0, -0.02, 0.062]} material={mats.bronze}><boxGeometry args={[0.092, 0.082, 0.040]} /></mesh>
+                  <mesh position={[0, -0.22, 0.064]} material={mats.bronze}><boxGeometry args={[0.072, 0.28, 0.032]} /></mesh>
+                </>
+              )}
+              {charStyle.bootStyle === 'sandals' && (
+                <>
+                  <mesh position={[0, -0.505, 0.035]} material={mats.boot}><boxGeometry args={[0.115, 0.035, 0.21]} /></mesh>
+                  <mesh position={[0, -0.44, 0.015]} material={mats.leather}><cylinderGeometry args={[0.060, 0.060, 0.085, 6]} /></mesh>
+                </>
+              )}
               {!civilian && (
                 <>
                   <mesh position={[0, 0.01, 0.052]} material={mats.bronze}>
@@ -1202,23 +1272,91 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             <cylinderGeometry args={[0.52, 0.62, 1.85, 8, 3, true]} />
           </mesh>
 
-          {/* Upper torso: Silent Hill / RE2 Layered Open Jacket + File-Type Silhouette Features */}
+          {/* Upper torso: Customizable Tops (Jacket / Trench / Vest / Tunic / Hoodie / Doublet) + Accessories */}
           <group ref={upper} position={[0, 0.04, 0]}>
-            {/* Tailored jacket lower hem (heavy greatcoat on Vault Archives!) */}
-            <mesh
-              geometry={charGeos.coatSkirt}
-              position={[0, 0.02, 0]}
-              scale={race === 'archives' ? [1.14, 1.52, 1.14] : [1, 0.96, 1]}
-              material={mats.outfit}
-            />
-            {/* Layered open jacket torso (Gouraud shaded with inner shirt/vest) */}
+            {/* Tailored lower hem / long trench / war kilt */}
+            {charStyle.bottomStyle === 'kilt' && (
+              <mesh geometry={charGeos.kiltSkirt} position={[0, -0.02, 0]} material={mats.legL} />
+            )}
+            {charStyle.topStyle === 'trench' ? (
+              <mesh geometry={charGeos.trenchSkirt} position={[0, 0.02, 0]} material={mats.outfit} />
+            ) : charStyle.topStyle !== 'vest' && (
+              <mesh
+                geometry={charGeos.coatSkirt}
+                position={[0, 0.02, 0]}
+                scale={race === 'archives' ? [1.14, 1.48, 1.14] : charStyle.topStyle === 'tunic' ? [1.06, 1.18, 1.06] : [1, 0.96, 1]}
+                material={mats.outfit}
+              />
+            )}
+            {/* Upper torso */}
             <mesh geometry={charGeos.torso} position={[0, 0.01, 0]} material={mats.torso} />
-            <mesh
-              geometry={charGeos.highCollar}
-              position={[0, 0.50, 0]}
-              scale={race === 'archives' ? [1.18, 1.28, 1.15] : [1, 1, 1]}
-              material={race === 'archives' ? mats.bronze : mats.outfit}
-            />
+            {charStyle.topStyle === 'jacket' || charStyle.topStyle === 'trench' ? (
+              <mesh
+                geometry={charGeos.highCollar}
+                position={[0, 0.50, 0]}
+                scale={charStyle.topStyle === 'trench' ? [1.18, 1.28, 1.15] : race === 'archives' ? [1.15, 1.2, 1.12] : [1, 1, 1]}
+                material={race === 'archives' && charStyle.topStyle === 'jacket' ? mats.bronze : mats.outfit}
+              />
+            ) : null}
+            {charStyle.topStyle === 'tunic' && (
+              <mesh position={[0, 0.30, 0.015]} rotation={[0, 0, -0.55]} material={mats.trim}>
+                <boxGeometry args={[0.055, 0.46, 0.24]} />
+              </mesh>
+            )}
+            {charStyle.topStyle === 'hoodie' && (
+              <mesh position={[0, 0.51, -0.04]} scale={[1.12, 0.95, 1.05]} material={mats.outfit}>
+                <cylinderGeometry args={[0.135, 0.145, 0.10, 8]} />
+              </mesh>
+            )}
+            {charStyle.topStyle === 'doublet' && (
+              <group>
+                {[0.18, 0.28, 0.38].map((by) => (
+                  <mesh key={`dbl-${by}`} position={[0, by, 0.128]} material={mats.bronze}>
+                    <boxGeometry args={[0.16, 0.022, 0.028]} />
+                  </mesh>
+                ))}
+                <mesh position={[0, 0.50, 0]} scale={[1.05, 0.9, 1]} material={mats.bronze}>
+                  <cylinderGeometry args={[0.125, 0.145, 0.06, 8]} />
+                </mesh>
+              </group>
+            )}
+            {charStyle.topStyle === 'vest' && (
+              <mesh position={[0, 0.44, 0.115]} material={mats.trim}>
+                <boxGeometry args={[0.20, 0.04, 0.04]} />
+              </mesh>
+            )}
+
+            {/* Accessory Layer: Scarf / Bandolier / Data Pack / Half-Cape */}
+            {charStyle.accessoryStyle === 'scarf' && (
+              <group position={[0, 0.51, 0.01]}>
+                <mesh scale={[1.08, 1, 0.9]} material={mats.trim}><cylinderGeometry args={[0.14, 0.15, 0.095, 8]} /></mesh>
+                <mesh position={[0.06, -0.15, -0.13]} rotation={[0.22, 0, -0.12]} material={mats.trim}>
+                  <boxGeometry args={[0.085, 0.34, 0.022]} />
+                </mesh>
+              </group>
+            )}
+            {charStyle.accessoryStyle === 'bandolier' && (
+              <group position={[0, 0.31, 0.01]} rotation={[0, 0, 0.58]}>
+                <mesh material={mats.leather}><boxGeometry args={[0.055, 0.50, 0.24]} /></mesh>
+                {[-0.12, 0, 0.12].map((py) => (
+                  <mesh key={`pouch-${py}`} position={[0, py, 0.125]} material={mats.bronze}>
+                    <boxGeometry args={[0.065, 0.055, 0.032]} />
+                  </mesh>
+                ))}
+              </group>
+            )}
+            {charStyle.accessoryStyle === 'pack' && (
+              <group position={[0, 0.31, -0.175]}>
+                <mesh material={mats.iron}><boxGeometry args={[0.24, 0.30, 0.12]} /></mesh>
+                <mesh position={[0, 0.06, -0.065]} material={mats.trim}><boxGeometry args={[0.16, 0.05, 0.02]} /></mesh>
+                <mesh position={[0.08, 0.18, -0.02]} material={mats.trim}><cylinderGeometry args={[0.012, 0.012, 0.14, 5]} /></mesh>
+              </group>
+            )}
+            {charStyle.accessoryStyle === 'halfcape' && (
+              <group position={[0.16, 0.52, -0.09]} rotation={[0.24, 0, -0.22]}>
+                <mesh geometry={charGeos.capeSeg} scale={[0.68, 1.55, 1]} material={mats.cape} />
+              </group>
+            )}
 
             {/* RACE 1: EXECUTABLES (.EXE) — Broad Iron Shoulder Vents + 3-Fin CPU Heat-Sink Spine */}
             {race === 'executables' && (
@@ -1489,6 +1627,18 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               {v.helm === 'none' && charStyle.hairKind === 'crop' && (
                 <mesh geometry={charGeos.hairCrop} material={mats.hair} />
               )}
+              {v.helm === 'none' && charStyle.hairKind === 'bob' && (
+                <mesh geometry={charGeos.hairBob} material={mats.hair} />
+              )}
+              {v.helm === 'none' && charStyle.hairKind === 'long' && (
+                <mesh geometry={charGeos.hairLong} material={mats.hair} />
+              )}
+              {v.helm === 'none' && charStyle.hairKind === 'mohawk' && (
+                <mesh geometry={charGeos.hairMohawk} material={mats.hair} />
+              )}
+              {v.helm === 'none' && charStyle.hairKind === 'dreads' && (
+                <mesh geometry={charGeos.hairDreads} material={mats.hair} />
+              )}
 
               <group ref={helmGroup}>
                 {v.helm === 'leather' && (
@@ -1583,11 +1733,11 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               </group>
             )}
 
-            {/* Left arm (+X): Jacket upper sleeve -> forearm sleeve + exposed skin PS1 hand */}
+            {/* Left arm (+X): Configurable sleeve (Full / Short / Bare) + forearm + hand */}
             <group ref={shL} position={[0.215, 0.49, 0]} rotation={[0, 0, 0.16]}>
-              <mesh geometry={charGeos.upperArm} material={mats.armL} />
+              <mesh geometry={charGeos.upperArm} material={upperArmMat} />
               <group ref={elL} position={[0, -0.31, 0]}>
-                <mesh geometry={charGeos.forearmSleeve} material={mats.armL} />
+                <mesh geometry={charGeos.forearmSleeve} material={forearmMatL} />
                 <mesh geometry={charGeos.hand} material={mats.skin} />
                 {race === 'media' && (
                   <mesh position={[0, -0.22, 0]} material={mats.raceGlow}><cylinderGeometry args={[0.056, 0.052, 0.05, 8]} /></mesh>
@@ -1631,11 +1781,11 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               </group>
             </group>
 
-            {/* Right arm (-X): Jacket upper sleeve -> forearm sleeve + exposed skin PS1 hand */}
+            {/* Right arm (-X): Configurable sleeve (Full / Short / Bare) + forearm + hand */}
             <group ref={shR} position={[-0.215, 0.49, 0]} rotation={[0, 0, -0.16]}>
-              <mesh geometry={charGeos.upperArm} material={mats.armR} />
+              <mesh geometry={charGeos.upperArm} material={upperArmMatR} />
               <group ref={elR} position={[0, -0.31, 0]}>
-                <mesh geometry={charGeos.forearmSleeve} material={mats.armR} />
+                <mesh geometry={charGeos.forearmSleeve} material={forearmMatR} />
                 <mesh geometry={charGeos.hand} material={mats.skin} />
                 {race === 'media' && (
                   <mesh position={[0, -0.22, 0]} material={mats.raceSub}><cylinderGeometry args={[0.056, 0.052, 0.05, 8]} /></mesh>

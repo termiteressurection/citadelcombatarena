@@ -24,6 +24,7 @@ import { type ArmorKey } from './arena/styles';
 import { buildPlayerMods } from './rpg/stats';
 import { gearFromStyle, resolveLoadout } from './rpg/items';
 import { resolveDyeHex, resolveTrailHex, resolveTrimHex } from './rpg/cosmetics';
+import { resolveSpeciesScale } from './rpg/species';
 import { COMPANIONS, type CompanionDef } from './rpg/stories';
 import { clampBounds, resolveBoxes, resolveCircles } from './world/colliders';
 import {
@@ -971,6 +972,8 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
   const activeCompanion = useMemo(() => COMPANIONS.find((c) => c.id === activeCompanionId) ?? null, [activeCompanionId]);
   const playerRef = useRef<Fighter | null>(null);
   const hostilesRef = useRef<CityNpc[]>([]);
+  const studioLight = useRef<THREE.PointLight>(null!);
+  const studioRim = useRef<THREE.PointLight>(null!);
 
   const playerGear = useMemo(() => resolveLoadout(loadout, gearLevels), [loadout, gearLevels]);
   const playerDyeHex = resolveDyeHex(cosmetics.armorDye);
@@ -2124,7 +2127,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       armorPose.current.pauldron = !p.armor.pauldron.broken;
       armorPose.current.shield = !p.armor.shield.broken;
       g.current.pose.armor = armorPose.current;
-      syncGladiatorView(g.current, p, curGame.weaponDrawn ? 1 : curGame.onCycle ? 0.65 : showcaseOpen ? 0.85 : 0, playerGear.speedMul);
+      syncGladiatorView(g.current, p, curGame.weaponDrawn ? 1 : curGame.onCycle ? 0.65 : showcaseOpen ? 0.06 : 0, playerGear.speedMul);
       const ridingCycleNow = curGame.onCycle && !curGame.inJail;
       g.current.pose.sprint = curGame.weaponDrawn || curGame.onCycle ? 0 : s.sprintBlend;
       g.current.pose.turnRate = curGame.weaponDrawn || curGame.onCycle ? 0 : s.turnRate;
@@ -2136,13 +2139,23 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       g.current.pose.cycleDrift = ridingCycleNow && holdingDrift && s.cycleSpeed > 16;
     }
 
-    // Camera rig: Showcase drawer (360° rotatable) / 2.5D Side-Duel / Light-Cycle / 3D follow cam
+    // Camera rig: Showcase drawer (360° rotatable + Face/Full zoom) / 2.5D Side-Duel / Light-Cycle / 3D follow cam
+    if (studioLight.current) studioLight.current.visible = showcaseOpen;
+    if (studioRim.current) studioRim.current.visible = showcaseOpen;
     if (showcaseOpen) {
+      const spScaleY = resolveSpeciesScale(curGame.playerSpecies, curGame.cosmetics.elfOrcMorph).y;
       const aYaw = s.yaw + curGame.atelierYaw;
       const aFx = -Math.sin(aYaw), aFz = -Math.cos(aYaw);
       const aRx = Math.cos(aYaw), aRz = -Math.sin(aYaw);
-      s.dCam.set(p.x - aFx * 3.1 + aRx * 0.65, 1.72, p.z - aFz * 3.1 + aRz * 0.65);
-      s.dLook.set(p.x + aRx * 0.68, 1.15, p.z + aRz * 0.68);
+      if (curGame.atelierZoom === 'face') {
+        s.dCam.set(p.x - aFx * 1.55 * spScaleY + aRx * 0.34, 1.48 * spScaleY, p.z - aFz * 1.55 * spScaleY + aRz * 0.34);
+        s.dLook.set(p.x + aRx * 0.36, 1.44 * spScaleY, p.z + aRz * 0.36);
+      } else {
+        s.dCam.set(p.x - aFx * 3.05 * spScaleY + aRx * 0.65, 1.65 * spScaleY, p.z - aFz * 3.05 * spScaleY + aRz * 0.65);
+        s.dLook.set(p.x + aRx * 0.66, 1.06 * spScaleY, p.z + aRz * 0.66);
+      }
+      if (studioLight.current) studioLight.current.position.set(p.x - aFx * 2.1 + aRx * 0.9, 2.2 * spScaleY, p.z - aFz * 2.1 + aRz * 0.9);
+      if (studioRim.current) studioRim.current.position.set(p.x + aFx * 1.8 - aRx * 1.0, 2.0 * spScaleY, p.z + aFz * 1.8 - aRz * 1.0);
     } else if (!curGame.onCycle && curGame.weaponDrawn && duelNpc) {
       const midX = (p.x + duelNpc.x) * 0.5;
       const midZ = (p.z + duelNpc.z) * 0.5;
@@ -2280,8 +2293,10 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       {activeCompanion && <WingmanActor comp={activeCompanion} playerRef={playerRef} hostilesRef={hostilesRef} fx={fx} />}
       <StreetReticle targetRef={reticleTarget} />
       <LightCycle stateRef={cycleState} color={playerTrimHex} />
+      <pointLight ref={studioLight} visible={false} color="#ffe8c2" intensity={3.2} distance={10} decay={1.2} />
+      <pointLight ref={studioRim} visible={false} color="#6ceeff" intensity={2.0} distance={9} decay={1.2} />
       <Gladiator
-        key={`${playerRace}-${playerSpecies}-${cosmetics.demonHorns}-${Math.round(cosmetics.elfOrcMorph * 20)}-${corruptedShell ? 1 : 0}-${cosmetics.skinColor}-${cosmetics.hairKind}-${cosmetics.hairColor}-${cosmetics.pantsColor}-${playerDyeHex}-${playerTrimHex}-${cosmetics.visorColor}-${cosmetics.auraId}-${cosmetics.trailId}-${loadout.weaponId}-${loadout.offhandId}-${loadout.helmId}-${loadout.bodyId}-${loadout.capeId}`}
+        key={`${playerRace}-${playerSpecies}-${cosmetics.demonHorns}-${Math.round(cosmetics.elfOrcMorph * 20)}-${corruptedShell ? 1 : 0}-${cosmetics.skinColor}-${cosmetics.facePreset}-${cosmetics.hairKind}-${cosmetics.hairColor}-${cosmetics.topStyle}-${cosmetics.bottomStyle}-${cosmetics.pantsColor}-${cosmetics.bootStyle}-${cosmetics.bootColor}-${cosmetics.accessoryStyle}-${playerDyeHex}-${playerTrimHex}-${cosmetics.visorColor}-${cosmetics.auraId}-${cosmetics.trailId}-${loadout.weaponId}-${loadout.offhandId}-${loadout.helmId}-${loadout.bodyId}-${loadout.capeId}`}
         ref={g}
         sheathed={!weaponDrawn || inJail}
         race={playerRace}
