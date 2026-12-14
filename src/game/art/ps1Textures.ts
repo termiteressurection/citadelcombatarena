@@ -34,7 +34,11 @@ export type Ps1TexKind =
   | 'weapon_gold'
   | 'weapon_obsidian'
   | 'weapon_grip'
-  | 'shield_boss';
+  | 'shield_boss'
+  | 'armor_plate'
+  | 'armor_leather'
+  | 'armor_cape'
+  | 'marble_silicon';
 
 const BAYER4 = [
   0, 8, 2, 10,
@@ -572,6 +576,74 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           if (crest) return [238, 194, 96];
           const pick = bayerPick(x, y, 0.42 + hash2(x, y, 733) * 0.25);
           return pick ? [76, 86, 122] : [48, 54, 84];
+        });
+      });
+
+    case 'armor_plate':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const lameY = y % 16;
+          // Recessed dark seam between overlapping Roman lorica lames
+          if (lameY === 0 || lameY === 1) return [24, 24, 42];
+          // Razor bevel highlight at top lip of each lame
+          if (lameY === 2 || lameY === 3) return [242, 246, 255];
+          // Rivets near panel seams
+          const rivet = (lameY === 5 || lameY === 13) && (x % 16 === 4 || x % 16 === 12);
+          if (rivet) return [252, 220, 128];
+          // Subtle etched vertical panel border & central circuit trim
+          const border = x === 0 || x === w - 1 || x === 31 || x === 32;
+          if (border) return [192, 146, 62];
+          const shade = Math.sin((lameY / 16) * Math.PI) * 0.3 + hash2(x, y, 617) * 0.22;
+          return bayerPick(x, y, 0.38 + shade) ? [178, 186, 212] : [116, 124, 156];
+        });
+      });
+
+    case 'armor_leather':
+      return buildCanvas(32, 32, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          if (y === 0 || y === h - 1 || x === 0 || x === w - 1) return [188, 142, 62];
+          const diagA = (x + y) % 8 === 0;
+          const diagB = (x - y + 32) % 8 === 0;
+          if (diagA || diagB) return [36, 26, 28];
+          const stud = (x % 8 === 4) && (y % 8 === 4);
+          if (stud) return [228, 184, 92];
+          return bayerPick(x, y, 0.42 + hash2(x, y, 419) * 0.25) ? [116, 84, 68] : [78, 54, 44];
+        });
+      });
+
+    case 'armor_cape':
+      return buildCanvas(32, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          // Bold Bus-Gold Greek-key circuit trim along side & bottom hems
+          if (x <= 2 || x >= w - 3 || y >= h - 5) return [242, 198, 86];
+          if (y >= h - 9 && y <= h - 7 && (x % 6 < 4)) return [214, 162, 58];
+          // Central diamond imperial crest
+          const d = Math.abs(x - 15.5) + Math.abs(y - 26);
+          if (d >= 4 && d <= 6.5) return [244, 202, 92];
+          // Vertical pleated cloak folds
+          const fold = Math.sin(x * 0.55) * 0.35 + 0.5;
+          return bayerPick(x, y, 0.28 + fold * 0.48 + hash2(x, y, 271) * 0.14)
+            ? [174, 34, 62]
+            : [108, 18, 38];
+        });
+      });
+
+    case 'marble_silicon':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const row = Math.floor(y / 16);
+          const ox = (row % 2) * 16;
+          const bx = (x + ox) % 32;
+          const by = y % 16;
+          if (by === 0 || bx === 0) return [18, 18, 34];
+          if (by === 1 || bx === 1) return [126, 134, 168];
+          // Subtle metallic Bus-Gold mineral vein running diagonally
+          const vein = Math.abs((x - y * 0.7) % 28 - 14) < 0.85 && hash2(x >> 1, y >> 1, 907) > 0.35;
+          if (vein) return [214, 168, 74];
+          const blockTint = hash2(row, Math.floor((x + ox) / 32), 353) * 0.26;
+          return bayerPick(x, y, 0.32 + blockTint + hash2(x, y, 109) * 0.25)
+            ? [82, 88, 122]
+            : [54, 58, 86];
         });
       });
   }

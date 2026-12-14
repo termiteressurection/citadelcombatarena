@@ -5,7 +5,9 @@ import { Gladiator, type GladiatorHandle, type LimbPose } from './Gladiator';
 import { Brazier, Ps1Sky } from './art/Ps1Sky';
 import { setCurvature } from './art/curvature';
 import { cloneTex, getPs1Texture, makePs1Material } from './art/ps1Textures';
+import { BodyArmorMesh, HelmMesh } from './art/ArmorMesh';
 import { OffhandMesh, WeaponMesh } from './art/WeaponMesh';
+import { makeRelicMaterial } from './art/relicMaterials';
 import { getWeaponModel } from './art/weaponModels';
 import { sfx } from './art/sfx';
 import Starfield from './art/Starfield';
@@ -928,19 +930,19 @@ function SeveredPieceView({ w, piece }: { w: ArenaWorld; piece: SeveredPiece }) 
     return <WeaponMesh family={fam} accentColor={piece.color} curved={false} />;
   };
 
+  const pieceVisuals = useMemo(() => gearFromStyle(piece.style).visuals, [piece.style]);
+
   return (
     <group>
       <group ref={limbRef}>
         {piece.kind === 'helm' && (
-          <group>
-            <mesh material={mats.bronze}><cylinderGeometry args={[0.13, 0.145, 0.24, 6]} /></mesh>
-            <mesh position={[0, 0.17, 0]} material={mats.shield}><boxGeometry args={[0.055, 0.16, 0.32]} /></mesh>
+          <group position={[0, -0.2, 0]}>
+            <HelmMesh visual={pieceVisuals.helm} accentColor={piece.color} gearColor={piece.color} curved={false} />
           </group>
         )}
         {piece.kind === 'pauldron' && (
-          <group>
-            <mesh material={mats.bronze}><icosahedronGeometry args={[0.17, 0]} /></mesh>
-            <mesh position={[0, 0.18, 0]} material={mats.shield}><coneGeometry args={[0.06, 0.22, 4]} /></mesh>
+          <group position={[0, -0.42, 0]}>
+            <BodyArmorMesh visual={pieceVisuals.body} accentColor={piece.color} gearColor={piece.color} curved={false} />
           </group>
         )}
         {piece.kind === 'shield' && (
@@ -968,14 +970,14 @@ function SeveredPieceView({ w, piece }: { w: ArenaWorld; piece: SeveredPiece }) 
 export function ArenaRing() {
   const mats = useMemo(() => {
     const sandTex = cloneTex(getPs1Texture('grid'), 14, 7);
-    const stoneWallTex = cloneTex(getPs1Texture('circuit'), 14, 1.5);
-    const stoneCapTex = cloneTex(getPs1Texture('conduit'), 2, 2);
+    const stoneWallTex = cloneTex(getPs1Texture('marble_silicon'), 14, 1.5);
+    const stoneCapTex = cloneTex(getPs1Texture('marble_silicon'), 2, 2);
     const bronzeTex = getPs1Texture('bronze');
     return {
       sand: makePs1Material({ color: '#567da8', map: sandTex, emissive: '#081c2e', emissiveIntensity: 0.18 }),
-      stoneWall: makePs1Material({ color: '#2b365e', map: stoneWallTex, side: THREE.DoubleSide, emissive: '#0a162b', emissiveIntensity: 0.16 }),
-      stoneCap: makePs1Material({ color: '#222b4d', map: stoneCapTex, emissive: '#091b29', emissiveIntensity: 0.20 }),
-      bronze: makePs1Material({ color: '#44b8d4', map: bronzeTex, emissive: '#16708c', emissiveIntensity: 0.26 }),
+      stoneWall: makeRelicMaterial({ color: '#39466e', map: stoneWallTex, matcap: 'obsidian', matcapStrength: 0.45, side: THREE.DoubleSide, emissive: '#0a1226', emissiveIntensity: 0.14 }),
+      stoneCap: makeRelicMaterial({ color: '#2b3454', map: stoneCapTex, matcap: 'obsidian', matcapStrength: 0.52, emissive: '#091224', emissiveIntensity: 0.16 }),
+      bronze: makeRelicMaterial({ color: '#f0bc5e', map: bronzeTex, matcap: 'gold', matcapStrength: 0.62, emissive: '#382208', emissiveIntensity: 0.16 }),
       iron: new THREE.MeshBasicMaterial({ color: '#07050c' }),
       markGold: new THREE.MeshBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.44, side: THREE.DoubleSide }),
       markCrimson: new THREE.MeshBasicMaterial({ color: '#ff4fd8', transparent: true, opacity: 0.32, side: THREE.DoubleSide }),
@@ -1045,9 +1047,17 @@ export function ArenaRing() {
         <boxGeometry args={[stageW + 1.4, 0.38, 1.15]} />
       </mesh>
       {backShields.map((bx, i) => (
-        <mesh key={i} position={[bx, 1.45, -wallZ + 0.48]} rotation={[Math.PI / 2, 0, 0]} material={mats.bronze}>
-          <cylinderGeometry args={[0.6, 0.6, 0.14, 8]} />
-        </mesh>
+        <group key={i} position={[bx, 1.45, -wallZ + 0.48]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.bronze}>
+            <cylinderGeometry args={[0.64, 0.64, 0.10, 8]} />
+          </mesh>
+          <mesh position={[0, 0, 0.04]} rotation={[Math.PI / 2, 0, 0]} material={mats.stoneCap}>
+            <cylinderGeometry args={[0.48, 0.48, 0.09, 8]} />
+          </mesh>
+          <mesh position={[0, 0, 0.10]} rotation={[Math.PI / 2, 0, 0]} material={mats.bronze}>
+            <coneGeometry args={[0.18, 0.14, 6]} />
+          </mesh>
+        </group>
       ))}
     </group>
   );
@@ -1065,16 +1075,16 @@ export const ARENA_THEME: Record<CapitalId, { bg: string; fog: string; hemi: str
 
 export function ArenaStands({ w, accentColor }: { w?: { shake: number; fighters: { comboStep?: number }[]; phase: string }; accentColor: string }) {
   const mats = useMemo(() => {
-    const stoneTierTex = cloneTex(getPs1Texture('circuit'), 20, 3);
-    const stonePierTex = cloneTex(getPs1Texture('conduit'), 2, 4);
-    const bannerTex = getPs1Texture('banner');
+    const stoneTierTex = cloneTex(getPs1Texture('marble_silicon'), 20, 3);
+    const stonePierTex = cloneTex(getPs1Texture('marble_silicon'), 2, 4);
+    const bannerTex = getPs1Texture('armor_cape');
     const bronzeTex = getPs1Texture('bronze');
     return {
-      tier: makePs1Material({ color: '#232b4f', map: stoneTierTex, side: THREE.DoubleSide, emissive: '#071022', emissiveIntensity: 0.14 }),
-      pier: makePs1Material({ color: '#2d3966', map: stonePierTex, emissive: '#081829', emissiveIntensity: 0.16 }),
+      tier: makeRelicMaterial({ color: '#2b3459', map: stoneTierTex, matcap: 'obsidian', matcapStrength: 0.40, side: THREE.DoubleSide, emissive: '#071022', emissiveIntensity: 0.14 }),
+      pier: makeRelicMaterial({ color: '#384470', map: stonePierTex, matcap: 'obsidian', matcapStrength: 0.45, emissive: '#081424', emissiveIntensity: 0.14 }),
       darkBay: new THREE.MeshBasicMaterial({ color: '#05040e' }),
-      bronze: makePs1Material({ color: '#42b6d4', map: bronzeTex, emissive: '#156a85', emissiveIntensity: 0.24 }),
-      banner: makePs1Material({ color: '#3ff0ff', map: bannerTex, side: THREE.DoubleSide, emissive: '#145175', emissiveIntensity: 0.22 }),
+      bronze: makeRelicMaterial({ color: '#f0bc5e', map: bronzeTex, matcap: 'gold', matcapStrength: 0.58, emissive: '#382208', emissiveIntensity: 0.15 }),
+      banner: makePs1Material({ color: '#ffffff', map: bannerTex, side: THREE.DoubleSide, emissive: '#1e1028', emissiveIntensity: 0.22 }),
       crowdBody: makePs1Material({ color: '#ffffff', map: getPs1Texture('tunic'), emissive: '#1b1638', emissiveIntensity: 0.22 }),
       crowdHead: new THREE.MeshLambertMaterial({ color: '#d0e2f5', flatShading: true }),
     };

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { makeCurvedBasicMaterial, patchCurvedMaterial } from '../art/curvature';
 import { cloneTex, getPs1Texture, makePs1Material } from '../art/ps1Textures';
+import { makeRelicMaterial } from '../art/relicMaterials';
 import SpriteText from '../art/SpriteText';
 import type { Circle } from './colliders';
 import { CITY_TOWERS, STATIONS } from './layout';
@@ -153,13 +154,13 @@ export function RomanCacheLandmarks() {
 
   const mats = useMemo(() => {
     const waterTex = cloneTex(getPs1Texture('water'), 2, 18);
-    const stoneTex = cloneTex(getPs1Texture('conduit'), 2, 2);
-    const brickTex = cloneTex(getPs1Texture('conduit'), 4, 2);
+    const stoneTex = cloneTex(getPs1Texture('marble_silicon'), 2, 2);
+    const brickTex = cloneTex(getPs1Texture('armor_plate'), 4, 2);
     return {
-      stone: makePs1Material({ color: '#2b3259', map: stoneTex, emissive: '#0e1b38', emissiveIntensity: 0.32 }),
-      darkStone: makePs1Material({ color: '#1a203d', map: brickTex, emissive: '#091229', emissiveIntensity: 0.28 }),
-      marble: makePs1Material({ color: '#c8d6f5', map: stoneTex, emissive: '#1f2d52', emissiveIntensity: 0.35 }),
-      gold: makePs1Material({ color: '#ffd480', map: getPs1Texture('bronze'), emissive: '#785212', emissiveIntensity: 0.42 }),
+      stone: makeRelicMaterial({ color: '#c4d2ed', map: stoneTex, matcap: 'obsidian', matcapStrength: 0.38, emissive: '#0e1b38', emissiveIntensity: 0.26 }),
+      darkStone: makeRelicMaterial({ color: '#242c4c', map: brickTex, matcap: 'obsidian', matcapStrength: 0.52, emissive: '#091229', emissiveIntensity: 0.24 }),
+      marble: makeRelicMaterial({ color: '#dce6ff', map: stoneTex, matcap: 'steel', matcapStrength: 0.34, emissive: '#1f2d52', emissiveIntensity: 0.28 }),
+      gold: makeRelicMaterial({ color: '#ffd880', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.82, emissive: '#785212', emissiveIntensity: 0.28 }),
       water: makePs1Material({ color: '#9cf6ff', map: waterTex, emissive: '#1ec4e8', emissiveIntensity: 0.65 }),
       cyan: makeCurvedBasicMaterial({ color: '#3ff0ff' }),
       mag: makeCurvedBasicMaterial({ color: '#ff4fd8' }),

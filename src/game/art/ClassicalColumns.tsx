@@ -2,7 +2,8 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { applyGlobeCurvature } from './flat';
-import { cloneTex, getPs1Texture, makePs1Material } from './ps1Textures';
+import { cloneTex, getPs1Texture } from './ps1Textures';
+import { makeRelicMaterial } from './relicMaterials';
 
 export interface ColumnMeshProps {
   position: [number, number, number];
@@ -13,19 +14,19 @@ export interface ColumnMeshProps {
 }
 
 let sharedMats: {
-  stone: THREE.MeshLambertMaterial;
-  stoneAccent: THREE.MeshLambertMaterial;
-  bronze: THREE.MeshLambertMaterial;
+  stone: THREE.Material;
+  stoneAccent: THREE.Material;
+  bronze: THREE.Material;
 } | null = null;
 
 function getColumnMats() {
   if (!sharedMats) {
-    const stoneTex = cloneTex(getPs1Texture('conduit'), 2, 4);
-    const bronzeTex = cloneTex(getPs1Texture('circuit'), 2, 1);
+    const stoneTex = cloneTex(getPs1Texture('marble_silicon'), 2, 4);
+    const bronzeTex = cloneTex(getPs1Texture('armor_plate'), 2, 1);
     sharedMats = {
-      stone: makePs1Material({ color: '#272c4a', map: stoneTex, emissive: '#0c1d33', emissiveIntensity: 0.3 }),
-      stoneAccent: makePs1Material({ color: '#1b1f38', map: stoneTex }),
-      bronze: makePs1Material({ color: '#4de8ff', map: bronzeTex, emissive: '#3ff0ff', emissiveIntensity: 0.45 }),
+      stone: makeRelicMaterial({ color: '#d4dff5', map: stoneTex, matcap: 'obsidian', matcapStrength: 0.42, emissive: '#0d1a33', emissiveIntensity: 0.24 }),
+      stoneAccent: makeRelicMaterial({ color: '#2b3458', map: stoneTex, matcap: 'obsidian', matcapStrength: 0.55, emissive: '#091224', emissiveIntensity: 0.2 }),
+      bronze: makeRelicMaterial({ color: '#ffd87a', map: bronzeTex, matcap: 'gold', matcapStrength: 0.82, emissive: '#6e470c', emissiveIntensity: 0.25 }),
     };
   }
   return sharedMats;

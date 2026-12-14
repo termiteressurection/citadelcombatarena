@@ -2,7 +2,8 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { makeCurvedBasicMaterial } from './curvature';
-import { getPs1Texture, makePs1Material } from './ps1Textures';
+import { getPs1Texture } from './ps1Textures';
+import { makeRelicMaterial } from './relicMaterials';
 
 export interface CycleRenderState {
   active: boolean;
@@ -41,10 +42,11 @@ export function LightCycle({
   const trailMesh = useRef<THREE.InstancedMesh>(null!);
 
   const mats = useMemo(() => ({
-    hull: makePs1Material({ color: '#1a203d', map: getPs1Texture('conduit'), emissive: '#0c1c36', emissiveIntensity: 0.45 }),
+    hull: makeRelicMaterial({ color: '#566ca8', map: getPs1Texture('armor_plate'), matcap: 'steel', matcapStrength: 0.65, emissive: '#162c54', emissiveIntensity: 0.42 }),
     trim: makeCurvedBasicMaterial({ color }),
     accent: makeCurvedBasicMaterial({ color: '#ff4fd8' }),
     core: makeCurvedBasicMaterial({ color: '#e8fbff' }),
+    hub: makeRelicMaterial({ color: '#ffd97a', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.85, emissive: '#6e470d', emissiveIntensity: 0.25 }),
     trail: makeCurvedBasicMaterial({ color, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }),
   }), [color]);
 
@@ -212,13 +214,13 @@ export function LightCycle({
           <mesh ref={wheelF} position={[0, 0.42, 1.05]} rotation={[0, 0, Math.PI / 2]} material={mats.trim}>
             <cylinderGeometry args={[0.42, 0.42, 0.24, 8]} />
           </mesh>
-          <mesh position={[0, 0.42, 1.05]} rotation={[0, 0, Math.PI / 2]} material={mats.core}>
+          <mesh position={[0, 0.42, 1.05]} rotation={[0, 0, Math.PI / 2]} material={mats.hub}>
             <cylinderGeometry args={[0.2, 0.2, 0.26, 8]} />
           </mesh>
           <mesh ref={wheelR} position={[0, 0.42, -0.95]} rotation={[0, 0, Math.PI / 2]} material={mats.trim}>
             <cylinderGeometry args={[0.44, 0.44, 0.3, 8]} />
           </mesh>
-          <mesh position={[0, 0.42, -0.95]} rotation={[0, 0, Math.PI / 2]} material={mats.core}>
+          <mesh position={[0, 0.42, -0.95]} rotation={[0, 0, Math.PI / 2]} material={mats.hub}>
             <cylinderGeometry args={[0.22, 0.22, 0.32, 8]} />
           </mesh>
         </group>

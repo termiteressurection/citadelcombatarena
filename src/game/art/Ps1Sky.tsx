@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { makeCurvedBasicMaterial } from './curvature';
 import { getPs1Texture, makePs1Material } from './ps1Textures';
+import { makeRelicMaterial } from './relicMaterials';
 
 export type SkyMood = 'ludus' | 'arena' | 'town_morning' | 'town_dusk' | 'city_cycle' | 'city_purge';
 
@@ -198,8 +199,8 @@ export function Brazier({
   const pt = useRef<THREE.PointLight>(null!);
 
   const mats = useMemo(() => ({
-    stone: makePs1Material({ color: '#1b1d36', map: getPs1Texture('conduit') }),
-    bronze: makePs1Material({ color: '#4d5d88', map: getPs1Texture('circuit') }),
+    stone: makeRelicMaterial({ color: '#b6c5e6', map: getPs1Texture('marble_silicon'), matcap: 'obsidian', matcapStrength: 0.48, emissive: '#0c1528', emissiveIntensity: 0.2 }),
+    bronze: makeRelicMaterial({ color: '#ffd67a', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.82, emissive: '#6e450c', emissiveIntensity: 0.25 }),
     coal: makePs1Material({ color: '#16384d', emissive: color, emissiveIntensity: 0.95 }),
     flameOuter: makeCurvedBasicMaterial({ color }),
     flameMid: makeCurvedBasicMaterial({ color: color === '#3ff0ff' ? '#ff4fd8' : '#ffc95c' }),

@@ -3,24 +3,41 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Gladiator, type GladiatorHandle } from '../Gladiator';
 import { ArenaRing, ArenaStands, ARENA_THEME, WeaponPropView } from '../Arena';
-import { Smith } from '../Stations';
-import { Ps1Sky } from './Ps1Sky';
+import { Armorer, Smith } from '../Stations';
+import { CorinthianColumn, DoricColumn, IonicColumn } from './ClassicalColumns';
+import { LightCycle, type CycleRenderState } from './LightCycle';
+import { Brazier, Ps1Sky } from './Ps1Sky';
 import SpriteText from './SpriteText';
+import { BodyArmorMesh, HelmMesh } from './ArmorMesh';
 import { WeaponMesh } from './WeaponMesh';
 import { setCurvature } from './curvature';
 import { ImpactFlashes, ImpactPool, ShardPool, SlashPool, SlashRibbons } from '../arena/effects';
-import { resolveLoadout, WEAPONS } from '../rpg/items';
+import { resolveLoadout, WEAPONS, type BodyVisual, type HelmVisual } from '../rpg/items';
 import { STATIONS } from '../world/layout';
 import type { ArenaWeaponProp } from '../arena/combat';
 
-export type CaptureMode = 'closeup' | 'gameplay' | 'midswing' | 'impact' | 'dropped' | 'armory' | 'lineup';
+export type CaptureMode =
+  | 'closeup'
+  | 'gameplay'
+  | 'midswing'
+  | 'impact'
+  | 'dropped'
+  | 'armory'
+  | 'lineup'
+  | 'armor_closeup'
+  | 'armor_gameplay'
+  | 'armor_armorer'
+  | 'bones_world'
+  | 'armor_lineup';
 
 export function resolveCaptureMode(): CaptureMode | null {
   if (typeof window === 'undefined') return null;
   const raw = new URLSearchParams(window.location.search).get('capture');
   if (
     raw === 'closeup' || raw === 'gameplay' || raw === 'midswing' ||
-    raw === 'impact' || raw === 'dropped' || raw === 'armory' || raw === 'lineup'
+    raw === 'impact' || raw === 'dropped' || raw === 'armory' || raw === 'lineup' ||
+    raw === 'armor_closeup' || raw === 'armor_gameplay' || raw === 'armor_armorer' ||
+    raw === 'bones_world' || raw === 'armor_lineup'
   ) {
     return raw;
   }
@@ -35,6 +52,11 @@ const CAMERA_PRESETS: Record<CaptureMode, { pos: [number, number, number]; look:
   dropped: { pos: [0.0, 1.65, 3.05], look: [0.0, 0.35, 0.0], fov: 54 },
   armory: { pos: [0.45, 2.15, 3.65], look: [0.40, 1.80, -0.2], fov: 56 },
   lineup: { pos: [0.0, 1.85, 7.6], look: [0.0, 1.35, 0.0], fov: 52 },
+  armor_closeup: { pos: [0.58, 1.66, 1.82], look: [0.0, 1.44, 0.0], fov: 48 },
+  armor_gameplay: { pos: [0, 3.45, 9.8], look: [0, 1.38, 0], fov: 60 },
+  armor_armorer: { pos: [0.15, 2.05, 3.85], look: [0.10, 1.72, -0.10], fov: 54 },
+  bones_world: { pos: [0.0, 2.8, 9.2], look: [0.0, 2.3, -1.0], fov: 54 },
+  armor_lineup: { pos: [0.0, 1.15, 7.6], look: [0.0, 0.85, 0.0], fov: 50 },
 };
 
 const STANDS_STUB = { shake: 0, fighters: [{ comboStep: 0 }], phase: 'fight' };
@@ -97,6 +119,9 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
   ], [gears]);
 
   const smithStation = useMemo(() => STATIONS.find((s) => s.id === 'smith') ?? STATIONS[0], []);
+  const armorerStation = useMemo(() => STATIONS.find((s) => s.id === 'armorer') ?? STATIONS[0], []);
+  const staticOrigin = useRef(new THREE.Vector3(0, 0, 0));
+  const cycleStub = useRef<CycleRenderState>({ active: true, x: 0, z: 2.3, yaw: 0.72, lean: -0.14, speed: 22, turbo: false });
 
   useFrame((_, delta) => {
     frameCount.current++;
@@ -106,13 +131,13 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
     if (heroLeft.current) {
       const p = heroLeft.current.pose;
       p.stance = 1;
-      if (mode === 'closeup') {
+      if (mode === 'closeup' || mode === 'armor_closeup') {
         p.state = 'idle';
         p.atk = null;
         p.block = 0.25;
         p.coreColor = gears.gildedPlayer.coreColor;
         p.riposte = 0.2;
-      } else if (mode === 'gameplay') {
+      } else if (mode === 'gameplay' || mode === 'armor_gameplay') {
         p.state = 'idle';
         p.atk = null;
         p.block = 0.35;
@@ -170,7 +195,7 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
     if (heroRight.current) {
       const p = heroRight.current.pose;
       p.stance = 1;
-      if (mode === 'gameplay') {
+      if (mode === 'gameplay' || mode === 'armor_gameplay') {
         p.state = 'idle';
         p.atk = null;
         p.coreColor = gears.maulFoe.coreColor;
@@ -247,7 +272,7 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
     );
   }
 
-  if (mode === 'armory') {
+  if (mode === 'armory' || mode === 'armor_armorer') {
     return (
       <>
         <color attach="background" args={['#151029']} />
@@ -261,8 +286,100 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
           <meshLambertMaterial color="#1b2238" />
         </mesh>
         <group position={[0, 0, 0]}>
-          <Smith s={smithStation} />
+          {mode === 'armor_armorer' ? <Armorer s={armorerStation} /> : <Smith s={smithStation} />}
         </group>
+      </>
+    );
+  }
+
+  if (mode === 'bones_world') {
+    return (
+      <>
+        <color attach="background" args={['#131029']} />
+        <fog attach="fog" args={['#1d173d', 20, 75]} />
+        <hemisphereLight args={['#c4bef5', '#3d2a20', 1.3]} />
+        <directionalLight position={[14, 24, 14]} intensity={1.95} color="#ffe4bd" />
+        <directionalLight position={[-12, 10, -10]} intensity={0.85} color="#58e4ff" />
+        <Ps1Sky mood="city_cycle" />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
+          <planeGeometry args={[36, 36]} />
+          <meshLambertMaterial color="#151b32" />
+        </mesh>
+        <DoricColumn position={[-4.2, 0, -2.5]} scale={0.62} playerPos={staticOrigin} />
+        <IonicColumn position={[0.0, 0, -3.2]} scale={0.62} playerPos={staticOrigin} />
+        <CorinthianColumn position={[4.2, 0, -2.5]} scale={0.62} playerPos={staticOrigin} />
+        <Brazier position={[-2.2, 0, 0.2]} scale={0.9} color="#3ff0ff" light />
+        <Brazier position={[2.2, 0, 0.2]} scale={0.9} color="#ffc95c" light />
+        <LightCycle stateRef={cycleStub} color="#3ff0ff" />
+      </>
+    );
+  }
+
+  if (mode === 'armor_lineup') {
+    const helms: Array<{ v: HelmVisual; name: string; color: string }> = [
+      { v: 'leather', name: 'Leather Cap', color: '#e6b87d' },
+      { v: 'horned', name: 'Horned Iron', color: '#ff6b6b' },
+      { v: 'galea', name: 'Galea', color: '#3ff0ff' },
+      { v: 'cage', name: 'Iron Cage', color: '#ff4fd8' },
+      { v: 'corinthian', name: 'Corinthian', color: '#ffd866' },
+    ];
+    const bodies: Array<{ v: BodyVisual; name: string; color: string }> = [
+      { v: 'tunic', name: 'Tunic', color: '#e6b87d' },
+      { v: 'galerus', name: 'Galerus', color: '#ff6b6b' },
+      { v: 'manica', name: 'Manica', color: '#3ff0ff' },
+      { v: 'spiked', name: 'Spiked Plate', color: '#ff4fd8' },
+      { v: 'cuirass', name: 'Cuirass', color: '#ffd866' },
+    ];
+    return (
+      <>
+        <color attach="background" args={['#120e24']} />
+        <hemisphereLight args={['#c8c4ff', '#2e223d', 1.35]} />
+        <directionalLight position={[6, 12, 10]} intensity={2.1} color="#fff2dc" />
+        <directionalLight position={[-8, 6, -6]} intensity={0.95} color="#58e4ff" />
+        {helms.map((h, i) => {
+          const x = (i - 2) * 1.9;
+          return (
+            <group key={h.v} position={[x, 1.72, 0]}>
+              <group scale={[2.25, 2.25, 2.25]} rotation={[0.14, 0.42, 0]}>
+                <HelmMesh visual={h.v} accentColor={h.color} curved={false} />
+              </group>
+              <SpriteText
+                position={[0, -0.34, 0.1]}
+                fontSize={0.21}
+                maxWorldWidth={1.6}
+                color={h.color}
+                hideWithin={0}
+                fadeBeyond={40}
+              >
+                {h.name}
+              </SpriteText>
+            </group>
+          );
+        })}
+        {bodies.map((b, i) => {
+          const x = (i - 2) * 1.9;
+          return (
+            <group key={b.v} position={[x, -0.32, 0]}>
+              <group scale={[1.85, 1.85, 1.85]} rotation={[0.12, 0.36, 0]}>
+                <mesh position={[0, 0.30, 0]}>
+                  <cylinderGeometry args={[0.142, 0.112, 0.46, 8]} />
+                  <meshLambertMaterial color="#252c48" />
+                </mesh>
+                <BodyArmorMesh visual={b.v} accentColor={b.color} curved={false} />
+              </group>
+              <SpriteText
+                position={[0, -0.42, 0.1]}
+                fontSize={0.21}
+                maxWorldWidth={1.6}
+                color={b.color}
+                hideWithin={0}
+                fadeBeyond={40}
+              >
+                {b.name}
+              </SpriteText>
+            </group>
+          );
+        })}
       </>
     );
   }
@@ -278,7 +395,7 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
       <ArenaRing />
       <ArenaStands w={STANDS_STUB} accentColor={theme.brazier} />
 
-      {mode === 'closeup' && (
+      {(mode === 'closeup' || mode === 'armor_closeup') && (
         <group position={[0, 0, 0]} rotation={[0, 0.35, 0]}>
           <Gladiator
             ref={heroLeft}
@@ -294,7 +411,7 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
         </group>
       )}
 
-      {mode === 'gameplay' && (
+      {(mode === 'gameplay' || mode === 'armor_gameplay') && (
         <>
           <group position={[-2.2, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
             <Gladiator

@@ -3,38 +3,40 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import SpriteText from './art/SpriteText';
 import { Brazier } from './art/Ps1Sky';
+import { BodyArmorMesh, HelmMesh } from './art/ArmorMesh';
 import { OffhandMesh, WeaponMesh } from './art/WeaponMesh';
 import { makeCurvedBasicMaterial } from './art/curvature';
 import { cloneTex, getPs1Texture, makePs1Material } from './art/ps1Textures';
+import { makeRelicMaterial } from './art/relicMaterials';
 import { JAIL_CELL, STATIONS, type Station } from './world/layout';
 import { useGame } from './store';
 import { generateDailyQuests } from './rpg/quests';
 
 interface StationMats {
-  hull: THREE.MeshLambertMaterial;
+  hull: THREE.Material;
   hullDark: THREE.MeshLambertMaterial;
   circuit: THREE.MeshLambertMaterial;
   conduit: THREE.MeshLambertMaterial;
-  chrome: THREE.MeshLambertMaterial;
+  chrome: THREE.Material;
   holo: THREE.MeshLambertMaterial;
   banner: THREE.MeshLambertMaterial;
   grid: THREE.MeshLambertMaterial;
-  gold: THREE.MeshLambertMaterial;
+  gold: THREE.Material;
 }
 
 let cachedMats: StationMats | null = null;
 function getMats(): StationMats {
   if (!cachedMats) {
     cachedMats = {
-      hull: makePs1Material({ color: '#2b3254', map: cloneTex(getPs1Texture('conduit'), 2, 2), emissive: '#0c1c30', emissiveIntensity: 0.35 }),
-      hullDark: makePs1Material({ color: '#14172b', map: cloneTex(getPs1Texture('circuit'), 2, 2) }),
+      hull: makeRelicMaterial({ color: '#c4d2ea', map: cloneTex(getPs1Texture('marble_silicon'), 2, 2), matcap: 'obsidian', matcapStrength: 0.45, emissive: '#0c162b', emissiveIntensity: 0.24 }),
+      hullDark: makePs1Material({ color: '#14172b', map: cloneTex(getPs1Texture('armor_plate'), 2, 2) }),
       circuit: makePs1Material({ color: '#47598f', map: cloneTex(getPs1Texture('circuit'), 2, 2), emissive: '#143352', emissiveIntensity: 0.4 }),
-      conduit: makePs1Material({ color: '#384673', map: cloneTex(getPs1Texture('conduit'), 2, 1), emissive: '#143a4d', emissiveIntensity: 0.4 }),
-      chrome: makePs1Material({ color: '#8fa4c8', map: getPs1Texture('bronze'), emissive: '#1e3050', emissiveIntensity: 0.25 }),
+      conduit: makePs1Material({ color: '#2b3454', map: cloneTex(getPs1Texture('armor_plate'), 2, 1), emissive: '#10243d', emissiveIntensity: 0.35 }),
+      chrome: makeRelicMaterial({ color: '#a8bce0', map: getPs1Texture('armor_plate'), matcap: 'steel', matcapStrength: 0.72, emissive: '#162440', emissiveIntensity: 0.18 }),
       holo: makePs1Material({ color: '#ffffff', map: getPs1Texture('holo'), emissive: '#ff4fd8', emissiveIntensity: 0.35 }),
-      banner: makePs1Material({ color: '#3ff0ff', map: getPs1Texture('banner'), side: THREE.DoubleSide, emissive: '#1a6e8c', emissiveIntensity: 0.45 }),
+      banner: makePs1Material({ color: '#ffffff', map: getPs1Texture('armor_cape'), side: THREE.DoubleSide, emissive: '#183f6b', emissiveIntensity: 0.35 }),
       grid: makePs1Material({ color: '#14263b', map: cloneTex(getPs1Texture('grid'), 4, 4), emissive: '#103547', emissiveIntensity: 0.35 }),
-      gold: makePs1Material({ color: '#ffd478', map: getPs1Texture('bronze'), emissive: '#8f5d14', emissiveIntensity: 0.4 }),
+      gold: makeRelicMaterial({ color: '#ffd478', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.78, emissive: '#784c0e', emissiveIntensity: 0.24 }),
     };
   }
   return cachedMats;
@@ -129,11 +131,17 @@ function Yard({ s }: { s: Station }) {
       })}
       {([-2.5, 2.5] as const).map((x) => (
         <group key={x} position={[x, 0, 0]}>
-          <mesh position={[0, 0.95, 0]} material={m.conduit}><cylinderGeometry args={[0.09, 0.11, 1.9, 5]} /></mesh>
-          <mesh position={[0, 1.55, 0]} material={m.holo}><cylinderGeometry args={[0.24, 0.18, 0.72, 6]} /></mesh>
-          <mesh position={[0, 1.65, 0]} material={m.hull}><boxGeometry args={[1.25, 0.16, 0.16]} /></mesh>
-          <mesh position={[0, 2.15, 0]} material={m.chrome}><cylinderGeometry args={[0.16, 0.18, 0.34, 6]} /></mesh>
-          <mesh position={[0.45, 1.52, 0.22]} rotation={[Math.PI / 2, 0, 0]} material={m.gold}><cylinderGeometry args={[0.28, 0.28, 0.06, 8]} /></mesh>
+          <mesh position={[0, 0.95, 0]} material={m.conduit}><cylinderGeometry args={[0.075, 0.11, 1.9, 6]} /></mesh>
+          <mesh position={[0, 1.65, 0]} material={m.hullDark}><boxGeometry args={[1.18, 0.12, 0.12]} /></mesh>
+          <group position={[0, 1.24, 0]}>
+            <BodyArmorMesh visual="tunic" accentColor="#3ff0ff" curved={false} />
+          </group>
+          <group position={[0, 1.84, 0]}>
+            <HelmMesh visual="leather" accentColor="#ffd27a" curved={false} />
+          </group>
+          <group position={[0.52, 1.56, 0.18]} rotation={[0, -0.35, 0]}>
+            <OffhandMesh offhandId="wooden_buckler" visual="buckler" accentColor="#ffd27a" curved={false} />
+          </group>
         </group>
       ))}
     </group>
@@ -183,22 +191,44 @@ export function Armorer({ s }: { s: Station }) {
   const m = useMemo(getMats, []);
   return (
     <group>
-      <mesh position={[0, 0.16, 0]} material={m.hullDark}><boxGeometry args={[4.6, 0.32, 3.0]} /></mesh>
-      <mesh position={[0, 0.65, -0.2]} material={m.conduit}><boxGeometry args={[3.5, 0.78, 1.3]} /></mesh>
-      {([[-1.95, -1.1], [1.95, -1.1], [-1.95, 1.1], [1.95, 1.1]] as const).map(([x, z], i) => (
-        <mesh key={i} position={[x, 2.0, z]} material={m.conduit}><boxGeometry args={[0.2, 3.4, 0.2]} /></mesh>
-      ))}
-      <mesh position={[0, 3.7, 0]} material={m.holo}><boxGeometry args={[4.6, 0.45, 2.8]} /></mesh>
+      <mesh position={[0, 0.16, 0]} material={m.hull}><boxGeometry args={[4.6, 0.32, 3.0]} /></mesh>
+      <mesh position={[0, 0.65, -0.2]} material={m.conduit}><boxGeometry args={[3.7, 0.78, 1.4]} /></mesh>
+      {([-1.95, 1.95] as const).map((x) =>
+        ([-1.1, 1.1] as const).map((z) => (
+          <mesh key={`${x},${z}`} position={[x, 2.0, z]} material={m.hull}><cylinderGeometry args={[0.13, 0.16, 3.4, 8]} /></mesh>
+        )),
+      )}
+      <mesh position={[0, 3.7, 0]} material={m.hullDark}><boxGeometry args={[4.6, 0.45, 2.8]} /></mesh>
       <mesh position={[0, 4.2, 0]} rotation={[0, Math.PI / 4, 0]} material={m.gold}><coneGeometry args={[3.1, 1.0, 4]} /></mesh>
-      <mesh position={[-0.9, 1.6, 0.1]} material={m.gold}><cylinderGeometry args={[0.24, 0.18, 0.75, 6]} /></mesh>
-      <mesh position={[-0.9, 2.25, 0.1]} material={m.chrome}><cylinderGeometry args={[0.16, 0.18, 0.3, 6]} /></mesh>
-      <group position={[0.72, 1.75, 0.32]} rotation={[0, -Math.PI / 2, 0]}>
-        <OffhandMesh offhandId="gilded_scutum" visual="scutum" accentColor="#ffc95c" />
+      {/* Left mannequin: Praetorian Corinthian + Muscle Cuirass */}
+      <group position={[-1.18, 1.04, 0.06]} rotation={[0, 0.18, 0]} scale={[1.22, 1.22, 1.22]}>
+        <mesh position={[0, 0.38, 0]} material={m.hullDark}><cylinderGeometry args={[0.045, 0.065, 0.78, 6]} /></mesh>
+        <mesh position={[0, 0.03, 0]} material={m.gold}><cylinderGeometry args={[0.18, 0.22, 0.06, 8]} /></mesh>
+        <group position={[0, 0.12, 0]}>
+          <BodyArmorMesh visual="cuirass" upgradeGlow={0.85} accentColor="#ffc95c" curved={false} />
+        </group>
+        <group position={[0, 0.68, 0]}>
+          <HelmMesh visual="corinthian" upgradeGlow={0.85} accentColor="#ffc95c" gearColor="#ff3b5c" curved={false} />
+        </group>
       </group>
-      <group position={[1.45, 1.55, 0.32]} rotation={[Math.PI / 2, 0, 0]}>
-        <OffhandMesh offhandId="bronze_buckler" visual="buckler" accentColor="#ffc95c" />
+      {/* Center mannequin: Murmillo Galea + Lorica Manica */}
+      <group position={[-0.14, 1.04, 0.04]} rotation={[0, -0.06, 0]} scale={[1.18, 1.18, 1.18]}>
+        <mesh position={[0, 0.38, 0]} material={m.hullDark}><cylinderGeometry args={[0.045, 0.065, 0.78, 6]} /></mesh>
+        <mesh position={[0, 0.03, 0]} material={m.chrome}><cylinderGeometry args={[0.18, 0.22, 0.06, 8]} /></mesh>
+        <group position={[0, 0.12, 0]}>
+          <BodyArmorMesh visual="manica" upgradeGlow={0.45} accentColor="#3ff0ff" curved={false} />
+        </group>
+        <group position={[0, 0.68, 0]}>
+          <HelmMesh visual="galea" upgradeGlow={0.45} accentColor="#3ff0ff" gearColor="#3ff0ff" curved={false} />
+        </group>
       </group>
-      <NeonStrip position={[0, 1.05, 0.5]} args={[1.3, 0.1, 0.2]} color={s.color} />
+      <group position={[0.78, 1.72, 0.24]} rotation={[0, -Math.PI / 2, 0]}>
+        <OffhandMesh offhandId="gilded_scutum" visual="scutum" accentColor="#ffc95c" curved={false} />
+      </group>
+      <group position={[1.40, 1.56, 0.28]} rotation={[Math.PI / 2, 0, -0.22]}>
+        <OffhandMesh offhandId="bronze_buckler" visual="buckler" accentColor="#ffc95c" curved={false} />
+      </group>
+      <NeonStrip position={[0, 0.72, 0.52]} args={[1.4, 0.07, 0.14]} color={s.color} />
       <pointLight position={[0, 2.3, 0.7]} color={s.color} intensity={7} distance={12} decay={1.6} />
     </group>
   );
