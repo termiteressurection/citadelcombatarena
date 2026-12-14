@@ -53,8 +53,9 @@ import { consumeMouseLook, keys, pressed } from './input';
 import { useGame } from './store';
 
 const PLAYER_R = 0.55;
-const UNARMED_JOG_SPEED = 14.5;
-const UNARMED_SPRINT_SPEED = 21.5;
+const UNARMED_WALK_SPEED = 3.2;
+const UNARMED_JOG_SPEED = 7.4;
+const UNARMED_SPRINT_SPEED = 11.8;
 const PLAYER_COMBAT_SPEED = 7.8;
 const CYCLE_SPEED = 46;
 const CYCLE_TURBO_SPEED = 68;
@@ -1931,9 +1932,12 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       }
       s.wasInAir = p.airY > 0.04;
 
-      const sprintingUnarmed = !frozen && (keys.has('ShiftLeft') || keys.has('ShiftRight')) && moveLen > 0;
+      const walkingSlow = !frozen && (keys.has('AltLeft') || keys.has('AltRight')) && moveLen > 0;
+      const sprintingUnarmed = !frozen && !walkingSlow && (keys.has('ShiftLeft') || keys.has('ShiftRight')) && moveLen > 0;
       s.sprintBlend = THREE.MathUtils.lerp(s.sprintBlend, sprintingUnarmed ? 1 : 0, 1 - Math.exp(-9 * dt));
-      const baseTarget = !frozen && moveLen > 0 ? THREE.MathUtils.lerp(UNARMED_JOG_SPEED, UNARMED_SPRINT_SPEED, s.sprintBlend) : 0;
+      const baseTarget = !frozen && moveLen > 0
+        ? (walkingSlow ? UNARMED_WALK_SPEED : THREE.MathUtils.lerp(UNARMED_JOG_SPEED, UNARMED_SPRINT_SPEED, s.sprintBlend))
+        : 0;
       const targetSpd = s.boostT > 0 ? Math.max(baseTarget, 28) : baseTarget;
       const accel = moveLen > 0 ? 12 : 16;
       s.lastMoveSpeed = THREE.MathUtils.lerp(s.lastMoveSpeed, targetSpd, 1 - Math.exp(-accel * dt));

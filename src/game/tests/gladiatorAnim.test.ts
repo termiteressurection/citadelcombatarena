@@ -22,11 +22,15 @@ import {
   resolveStyleFromGear,
   sampleKeyframeTrack,
   solveLeftArmTwoHandIK,
+  solveLegTwoBoneIK,
+  LEG_L1,
+  LEG_L2,
   stepSpringChain,
   STYLE_PERSONALITIES,
   type ArmIKResult,
   type EaseKind,
   type GladiatorAnimInput,
+  type LegIKResult,
   type RigPose,
 } from '../art/gladiatorAnim';
 
@@ -396,6 +400,99 @@ describe('gladiatorAnim — PS1 kinetic keyframe, IK & spring animation engine',
       );
     }
     expect(Math.abs(Math.sin(rtSprint.phase))).toBeLessThan(0.2);
+  });
+
+  it('solves 2-bone leg IK onto ground-locked and lifted swing targets with accurate FK reconstruction', () => {
+    const res: LegIKResult = { hipX: 0, hipZ: 0, kneeX: 0, valid: false };
+    const euler = new THREE.Euler(0, 0, 0, 'XYZ');
+    const qHip = new THREE.Quaternion();
+    const qKnee = new THREE.Quaternion();
+    const thigh = new THREE.Vector3();
+    const shin = new THREE.Vector3();
+    const ankle = new THREE.Vector3();
+
+    const targets: [number, number, number][] = [
+      [0.0, -0.82, 0.28],   // Contact ahead
+      [0.02, -0.78, 0.02],  // Passing (lifted slightly + lateral hip shift)
+      [-0.03, -0.80, -0.26], // Toe-off behind
+      [0.0, -0.62, 0.14],   // High knee drive swing
+    ];
+
+    for (const [dx, dy, dz] of targets) {
+      solveLegTwoBoneIK(dx, dy, dz, res);
+      expect(res.valid).toBe(true);
+      expect(res.kneeX).toBeGreaterThanOrEqual(0);
+
+      // Reconstruct forward kinematics in pelvis space: thigh -> knee(Rx)
+      euler.set(res.hipX, 0, res.hipZ, 'XYZ');
+      qHip.setFromEuler(euler);
+      thigh.set(0, -LEG_L1, 0).applyQuaternion(qHip);
+
+      euler.set(res.kneeX, 0, 0, 'XYZ');
+      qKnee.setFromEuler(euler);
+      shin.set(0, -LEG_L2, 0).applyQuaternion(qKnee).applyQuaternion(qHip);
+
+      ankle.copy(thigh).add(shin);
+      expect(ankle.distanceTo(new THREE.Vector3(dx, dy, dz))).toBeLessThan(0.015);
+    }
+
+    // Handles NaN safely
+    solveLegTwoBoneIK(Number.NaN, -0.8, 0, res);
+    expect(res.valid).toBe(false);
+  });
+
+  it('drives distinct 3-gear gaits (walk / jog / sprint), lateral weight shift, contrapposto, and stop-settle', () => {
+    const rtWalk = createGladiatorAnimRuntime();
+    let maxRootX = 0;
+    let sawContrapposto = false;
+
+    for (let i = 0; i < 45; i++) {
+      const p = evaluateGladiatorPose(
+        makeBaseInput({ stance: 0, localVz: 0.45, speedMps: 3.0, elapsedTime: i / 60 }),
+        rtWalk,
+        createDefaultRigPose(),
+      );
+      expectPoseFiniteAndBounded(p);
+      maxRootX = Math.max(maxRootX, Math.abs(p.rootX));
+      if (Math.abs(p.rootRoll) > 0.01 && Math.sign(p.rootRoll) === -Math.sign(p.chestZ)) {
+        sawContrapposto = true;
+      }
+    }
+    expect(maxRootX).toBeGreaterThan(0.015);
+    expect(sawContrapposto).toBe(true);
+
+    // Distinct arm/stride postures across Walk (3.0 m/s), Jog (7.4 m/s), and Sprint (11.8 m/s)
+    const walkSample = evaluateGladiatorPose(
+      makeBaseInput({ stance: 0, localVz: 0.45, speedMps: 3.0 }),
+      createGladiatorAnimRuntime(),
+      createDefaultRigPose(),
+    );
+    const jogSample = evaluateGladiatorPose(
+      makeBaseInput({ stance: 0, localVz: 1.0, speedMps: 7.4 }),
+      createGladiatorAnimRuntime(),
+      createDefaultRigPose(),
+    );
+    const sprintSample = evaluateGladiatorPose(
+      makeBaseInput({ stance: 0, localVz: 1.0, sprint: 1, speedMps: 11.8 }),
+      createGladiatorAnimRuntime(),
+      createDefaultRigPose(),
+    );
+    // Runner elbows bend substantially more in jog & sprint than casual walk
+    expect(Math.abs(jogSample.elRX)).toBeGreaterThan(Math.abs(walkSample.elRX) + 0.35);
+    expect(Math.abs(sprintSample.elRX)).toBeGreaterThan(Math.abs(jogSample.elRX));
+
+    // Stop-settle cushion activates cleanly on abrupt halt
+    const rtStop = createGladiatorAnimRuntime();
+    for (let i = 0; i < 20; i++) {
+      evaluateGladiatorPose(makeBaseInput({ stance: 0, localVz: 1.0, speedMps: 7.4 }), rtStop, createDefaultRigPose());
+    }
+    const stopped = evaluateGladiatorPose(
+      makeBaseInput({ stance: 0, localVz: 0, speedMps: 0 }),
+      rtStop,
+      createDefaultRigPose(),
+    );
+    expect(rtStop.stopSettleT).toBeGreaterThan(0.1);
+    expectPoseFiniteAndBounded(stopped);
   });
 
   it('steps velocity- and angular-momentum-driven spring chains smoothly without NaN or blowup', () => {

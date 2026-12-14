@@ -1175,6 +1175,8 @@ export interface GladiatorAnimRuntime {
   phase: number;
   breathPhase: number;
   prevSinL: number;
+  prevMoveMag: number;
+  stopSettleT: number;
   prevChestYaw: number;
   chestYawVel: number;
   skidDust: boolean;
@@ -1190,6 +1192,8 @@ export function createGladiatorAnimRuntime(): GladiatorAnimRuntime {
     phase: 0,
     breathPhase: 0,
     prevSinL: 0,
+    prevMoveMag: 0,
+    stopSettleT: 0,
     prevChestYaw: 0,
     chestYawVel: 0,
     skidDust: false,
@@ -1201,9 +1205,135 @@ export function createGladiatorAnimRuntime(): GladiatorAnimRuntime {
   };
 }
 
+export interface LegIKResult {
+  hipX: number;
+  hipZ: number;
+  kneeX: number;
+  valid: boolean;
+}
+
+export const LEG_L1 = 0.48;
+export const LEG_L2 = 0.41;
+export const ANKLE_GROUND_Y = 0.125;
+export const HIP_OFFSET_X = 0.095;
+
 /**
- * Evaluates grounded stride locomotion with real velocity coupling, planted flat-foot
- * ankle compensation, start-up lean, hard-brake skid, strafe cross-steps, and turn banking.
+ * Exact closed-form 2-bone analytical IK for each leg (`hip -> knee -> ankle`) matching
+ * `Gladiator.tsx`'s XYZ Euler hierarchy (`Rx(hipX) * Rz(hipZ) * child(kneeX)`).
+ */
+export function solveLegTwoBoneIK(
+  dx: number,
+  dy: number,
+  dz: number,
+  out: LegIKResult,
+  l1 = LEG_L1,
+  l2 = LEG_L2,
+): LegIKResult {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(dz)) {
+    out.valid = false;
+    return out;
+  }
+
+  const down = Math.max(0.05, -dy);
+  const rawDist = Math.hypot(dx, down, dz);
+  const minD = Math.abs(l1 - l2) + 0.04;
+  const maxD = l1 + l2 - 0.004;
+  const dist = THREE.MathUtils.clamp(rawDist, minD, maxD);
+
+  const cosBeta = THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - dist * dist) / (2 * l1 * l2), -1, 1);
+  const kneeX = THREE.MathUtils.clamp(Math.PI - Math.acos(cosBeta), 0.02, 2.35);
+
+  const yEff = Math.max(0.05, l1 + l2 * Math.cos(kneeX));
+  const xClamped = THREE.MathUtils.clamp(dx, -yEff * 0.92, yEff * 0.92);
+  const hipZ = THREE.MathUtils.clamp(Math.asin(xClamped / yEff), -0.65, 0.65);
+
+  const yAfterZ = yEff * Math.cos(hipZ);
+  const zAfterZ = -l2 * Math.sin(kneeX);
+  const phiLocal = Math.atan2(zAfterZ, yAfterZ);
+  const thetaTarget = Math.atan2(dz, down);
+  const hipX = THREE.MathUtils.clamp(phiLocal - thetaTarget, -2.1, 1.6);
+
+  out.hipX = hipX;
+  out.hipZ = hipZ;
+  out.kneeX = kneeX;
+  out.valid = Number.isFinite(hipX) && Number.isFinite(hipZ) && Number.isFinite(kneeX);
+  return out;
+}
+
+interface FootCycleSample {
+  travel: number;
+  ankleY: number;
+  footPitchAdd: number;
+  stanceFrac: number;
+}
+
+/**
+ * Computes a biomechanical 4-beat foot trajectory (`Contact -> Down -> Passing -> Up`):
+ * ground-locked linear sweep during stance, asymmetric toe-off push, and smooth lifted swing arc.
+ */
+function sampleFootCycle(
+  uRaw: number,
+  gear: number,
+  strideHalf: number,
+  liftHeight: number,
+  dirSign: number,
+): FootCycleSample {
+  const u = ((uRaw % 1) + 1) % 1;
+  const jog01 = Math.min(1, gear);
+  const spr01 = Math.max(0, gear - 1);
+  const stanceFrac = 0.56 - jog01 * 0.10 - spr01 * 0.10;
+
+  if (u < stanceFrac) {
+    const s = u / stanceFrac;
+    const travel = dirSign * strideHalf * (1 - 2 * s);
+    if (s < 0.15) {
+      // Contact -> Flat Roll (heel catches pavement first)
+      const t = s / 0.15;
+      const rem = 1 - t;
+      return {
+        travel,
+        ankleY: ANKLE_GROUND_Y + rem * rem * 0.022,
+        footPitchAdd: -rem * (0.24 - gear * 0.03),
+        stanceFrac,
+      };
+    }
+    if (s < 0.72) {
+      // Planted Flat Mid-Stance (boot sole locked flat on the ground)
+      return {
+        travel,
+        ankleY: ANKLE_GROUND_Y,
+        footPitchAdd: 0,
+        stanceFrac,
+      };
+    }
+    // Heel-Lift -> Toe-Off Push
+    const t = (s - 0.72) / 0.28;
+    return {
+      travel,
+      ankleY: ANKLE_GROUND_Y + t * t * (0.045 + gear * 0.025),
+      footPitchAdd: t * t * (0.38 + gear * 0.14),
+      stanceFrac,
+    };
+  }
+
+  // Swing Phase (foot clears the floor cleanly in an asymmetric arc)
+  const w = (u - stanceFrac) / Math.max(0.05, 1 - stanceFrac);
+  const travel = dirSign * strideHalf * (-1 + 2 * evalEase('easeInOutCubic', w));
+  const arc = Math.sin(Math.pow(w, 0.85) * Math.PI);
+  const ankleY = ANKLE_GROUND_Y + arc * liftHeight + (1 - w) * (1 - w) * 0.03 + w * w * 0.022;
+  const footPitchAdd = w < 0.35
+    ? THREE.MathUtils.lerp(0.36, 0.08, w / 0.35)
+    : THREE.MathUtils.lerp(0.08, -0.22, (w - 0.35) / 0.65);
+
+  return { travel, ankleY, footPitchAdd, stanceFrac };
+}
+
+const _legIkTmpL: LegIKResult = { hipX: 0, hipZ: 0, kneeX: 0, valid: false };
+const _legIkTmpR: LegIKResult = { hipX: 0, hipZ: 0, kneeX: 0, valid: false };
+
+/**
+ * Evaluates grounded 2-bone IK locomotion across 3 distinct human gears (Walk / Jog / Sprint)
+ * with Richard Williams' 4-pose weight shift, contrapposto spine wave, and velocity-coupled foot lock.
  */
 export function evaluateLocomotion(
   input: GladiatorAnimInput,
@@ -1222,165 +1352,241 @@ export function evaluateLocomotion(
   const moveMag = Math.min(1, Math.hypot(lvx, lvz));
   const spd = Math.max(0, finiteOr(input.speedMps, moveMag * 5.2));
 
-  // Smooth, bounded human stride cadence (prevents shuttering at fast Ludus jog/sprint speeds)
+  // Continuous 3-Gear Locomotion Classification (0 = Walk <= 3.6 m/s, 1 = Jog ~6.8 m/s, 2 = Sprint >= 11 m/s)
   const isMoving = spd > 0.14 || moveMag > 0.06;
   const dirSign = lvz < -0.18 && Math.abs(lvz) >= Math.abs(lvx) * 0.7 ? -1 : 1;
+  const jogW = THREE.MathUtils.smoothstep(spd, 3.6, 6.8);
+  const sprW = Math.max(spr, THREE.MathUtils.smoothstep(spd, 8.2, 11.2));
+  const gear = Math.min(st > 0.5 ? 0.95 : 2, jogW + sprW);
+  const gearJog = Math.min(1, gear);
+  const gearSpr = Math.max(0, gear - 1);
+
+  const gaitScale = THREE.MathUtils.smoothstep(moveMag, 0.04, 0.20);
+  const stepEnv = THREE.MathUtils.smoothstep(moveMag, 0.04, 0.32);
+  const strideHalf = Math.min(
+    0.46,
+    (0.31 + gearJog * 0.09 + gearSpr * 0.06) * (0.45 + 0.55 * stepEnv) * cad.strideMul,
+  );
 
   if (isMoving) {
-    const normSpd = Math.min(1, spd / 16);
-    const baseFreq = THREE.MathUtils.lerp(5.8, 11.0, Math.pow(normSpd, 0.72)) + spr * 2.0;
-    const phaseRate = Math.min(13.8, baseFreq * (0.65 + 0.35 * moveMag) * THREE.MathUtils.clamp(cad.freqMul, 0.85, 1.15));
+    // Advance phase so ground speed stays tightly matched to foot travel (capped <= 14.0 rad/s)
+    const naturalRate = (spd / Math.max(0.75, 4 * strideHalf)) * Math.PI * 2;
+    const clampedBase = THREE.MathUtils.clamp(naturalRate, 4.6, 13.8);
+    const phaseRate = Math.min(14.0, clampedBase * THREE.MathUtils.clamp(cad.freqMul, 0.85, 1.15));
     runtime.phase += phaseRate * dt * dirSign;
   } else {
     // Settle stride phase smoothly toward nearest neutral (0 or PI) where sin(phase) === 0
     const mod = ((runtime.phase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     const targetP = mod < Math.PI * 0.5 ? 0 : mod < Math.PI * 1.5 ? Math.PI : Math.PI * 2;
-    runtime.phase += (targetP - mod) * Math.min(1, dt * 7.5);
+    runtime.phase += (targetP - mod) * Math.min(1, dt * 8.5);
   }
   runtime.breathPhase += dt * pers.breathHz * Math.PI * 2;
 
-  const legPhaseL = runtime.phase;
-  const legPhaseR = runtime.phase + Math.PI;
-  const sinL = Math.sin(legPhaseL);
-  const cosL = Math.cos(legPhaseL);
-  const sinR = -sinL;
-  const cosR = -cosL;
+  // Stop-Settle Weight Absorption Cushion
+  if (runtime.prevMoveMag > 0.30 && moveMag < 0.08 && st < 0.5) {
+    runtime.stopSettleT = 0.28;
+  }
+  if (runtime.stopSettleT > 0) {
+    runtime.stopSettleT = Math.max(0, runtime.stopSettleT - dt);
+  }
+  runtime.prevMoveMag = THREE.MathUtils.lerp(runtime.prevMoveMag, moveMag, Math.min(1, dt * 12));
+  const settleK = runtime.stopSettleT > 0 ? Math.sin((runtime.stopSettleT / 0.28) * Math.PI) : 0;
+
+  const phase = runtime.phase;
+  const sinP = Math.sin(phase);
+  const cosP = Math.cos(phase);
   const breath = Math.sin(runtime.breathPhase);
 
   runtime.skidDust = false;
 
-  // Strafe cross-step weight when lateral velocity dominates forward/back
   const strafeDominance = moveMag > 0.08
     ? THREE.MathUtils.clamp((Math.abs(lvx) - Math.abs(lvz) * 0.65) / Math.max(0.25, moveMag), 0, 1)
     : 0;
   const backpedal = lvz < -0.15 ? THREE.MathUtils.clamp(-lvz, 0, 1) : 0;
 
-  // 2-peak knee biomechanics: natural swing-through fold + gentle heel-strike absorption
-  const swingFlex = (arg: number) => Math.pow(Math.max(0, Math.cos(arg - 0.35)), 1.35);
-  const loadFlex = (arg: number) => Math.pow(Math.max(0, -Math.cos(arg + 0.55)), 1.6);
+  // Normalized travel direction in local XZ (flip backpedal sign because dirSign handles reverse phase)
+  const travelLen = Math.hypot(lvx, lvz);
+  const travelDirX = travelLen > 0.05 ? (lvx * dirSign) / travelLen : 0;
+  const travelDirZ = travelLen > 0.05 ? (lvz * dirSign) / travelLen : 1;
 
-  const gaitScale = THREE.MathUtils.smoothstep(moveMag, 0.04, 0.22);
-  const strideAmp = (0.42 + spr * 0.24) * moveMag * cad.strideMul;
+  // Compute Left & Right foot trajectories along the 4-pose gait cycle
+  const uL = ((phase / (Math.PI * 2)) % 1 + 1) % 1;
+  const uR = (uL + 0.5) % 1;
+  const liftHeight = (0.095 + gearJog * 0.115 + gearSpr * 0.125) * (0.65 + 0.35 * moveMag);
+  const footL = sampleFootCycle(uL, gear, strideHalf, liftHeight, dirSign);
+  const footR = sampleFootCycle(uR, gear, strideHalf, liftHeight, dirSign);
 
-  // Upright human posture (no exaggerated forward hunch or side wobble)
+  // Contrapposto Lateral Weight Shift + Supporting Hip Drop
+  const weightShiftX = sinP * (0.036 - gearSpr * 0.018) * gaitScale * (1 - strafeDominance * 0.6);
+  const hipDrop = Math.sin(phase - 0.25) * (0.040 - gearSpr * 0.012) * gaitScale * (1 - strafeDominance * 0.5);
+
+  // 4-Pose Vertical Weight Bob: peaks before Contact/Passing, drops cleanly into Down absorption
   const idle = pers.idle;
   const basePelvisY = (idle.pelvisY ?? 0.96) + cad.pelvisBias - pers.walkBias.pelvisDrop * st * gaitScale;
-
-  out.pelvisY =
-    THREE.MathUtils.lerp(1.01 + cad.pelvisBias, basePelvisY, st)
-    - spr * 0.045 * moveMag
+  const standHeight = THREE.MathUtils.lerp(0.995 + cad.pelvisBias - gaitScale * 0.025, basePelvisY, st);
+  const bobAmp = (0.032 + gearJog * 0.014 + gearSpr * 0.018) * cad.bobMul;
+  const bobWave = Math.cos(phase * 2 - 0.85) * bobAmp * gaitScale;
+  let desiredPelvisY =
+    standHeight
+    - gearSpr * 0.042 * moveMag
+    - settleK * 0.025
     - squash * 0.22
-    + Math.abs(cosL) * 0.026 * cad.bobMul * gaitScale * (1 - squash)
+    + bobWave * (1 - squash)
     + (1 - gaitScale) * breath * 0.009 * pers.breathAmp;
 
-  out.rootX = 0;
-  out.rootZ = 0;
+  out.rootX = weightShiftX;
+  out.rootZ = settleK * 0.022;
+
+  const stanceW = (idle.hipLZ ?? 0.08) * st + cad.stanceWidth;
+  const footXBase = stanceW * 0.28;
+  const footLX_local = footL.travel * travelDirX + footXBase;
+  const footLZ_local = footL.travel * travelDirZ;
+  const footRX_local = footR.travel * travelDirX - footXBase;
+  const footRZ_local = footR.travel * travelDirZ;
+
+  // Clamp pelvisY against the max reach of the lower supporting foot so boots never pull off the floor
+  if (gaitScale > 0.15) {
+    const lowerAnkleY = Math.min(footL.ankleY, footR.ankleY);
+    const lowerTravel = footL.ankleY <= footR.ankleY ? Math.hypot(footLX_local - weightShiftX, footLZ_local) : Math.hypot(footRX_local - weightShiftX, footRZ_local);
+    const maxReachY = lowerAnkleY + Math.sqrt(Math.max(0.20, 0.875 * 0.875 - lowerTravel * lowerTravel));
+    desiredPelvisY = Math.min(desiredPelvisY, maxReachY);
+  }
+  out.pelvisY = desiredPelvisY;
+
+  // Upright, grounded carriage + natural hip roll counteracted by opposite shoulder tilt (contrapposto)
   out.rootPitch =
-    spr * 0.04 * Math.max(0, lvz)
+    (gearJog * 0.015 + gearSpr * 0.045) * Math.max(0, lvz) * gaitScale
     - backpedal * 0.03
     + cad.pitchBias * st;
+
+  const pelvisYawWave = -cosP * (0.095 + gearJog * 0.04 + gearSpr * 0.05) * gaitScale;
   out.rootYaw =
     THREE.MathUtils.lerp(0, idle.rootYaw ?? 0, st * (1 - gaitScale * 0.5))
-    - sinL * gaitScale * (0.065 + spr * 0.04)
+    + pelvisYawWave
     + strafeDominance * lvx * 0.16
     + turn * 0.06 * moveMag;
   out.rootRoll =
-    -lvx * 0.04
-    - turn * 0.06 * moveMag
-    + sinL * gaitScale * 0.018;
+    THREE.MathUtils.clamp(hipDrop - lvx * 0.035 - turn * 0.045 * moveMag, -0.072, 0.072);
 
-  // Split spine: upright relaxed carriage during walks, crisp poise in combat stance
+  // Split Spine with Progressive Phase Lag & Contrapposto Counter-Tilt
   const baseWaistX = THREE.MathUtils.lerp(0.0, idle.waistX ?? 0.03, st) + pers.walkBias.waistX * st * gaitScale;
   const baseWaistY = THREE.MathUtils.lerp(0.0, idle.waistY ?? -0.10, st) * (1 - gaitScale * 0.5);
   const baseChestX = THREE.MathUtils.lerp(0.0, idle.chestX ?? 0.03, st) + pers.walkBias.chestX * st * gaitScale;
   const baseChestY = THREE.MathUtils.lerp(0.0, idle.chestY ?? -0.16, st);
 
-  out.waistX = baseWaistX + (0.02 + spr * 0.04) * Math.max(0, lvz) + squash * 0.14;
-  out.waistY = baseWaistY - out.rootYaw * 0.45 - strafeDominance * lvx * 0.12;
-  out.waistZ = turn * 0.02 * moveMag;
+  const spineFwdLean = gearSpr * 0.042 * Math.max(0, lvz) * gaitScale + squash * 0.12 + settleK * 0.03;
+  out.waistX = baseWaistX + spineFwdLean * 0.55;
+  out.waistY =
+    baseWaistY
+    + Math.cos(phase - 0.20) * (0.055 + gearJog * 0.03 + gearSpr * 0.045) * gaitScale
+    - strafeDominance * lvx * 0.12;
+  out.waistZ = -hipDrop * 0.65 + turn * 0.03 * moveMag;
 
   out.chestX =
     baseChestX
-    + (0.018 + spr * 0.035) * Math.max(0, lvz)
-    + squash * 0.12
+    + spineFwdLean * 0.45
     + (1 - gaitScale) * breath * 0.016 * pers.breathAmp;
-  out.chestY = baseChestY - out.rootYaw * 0.42 + (idle.chestY ?? 0) * 0.08 * gaitScale;
-  out.chestZ = turn * 0.015 * moveMag;
+  out.chestY =
+    baseChestY * (1 - gaitScale * 0.35)
+    + Math.cos(phase - 0.34) * (0.085 + gearJog * 0.045 + gearSpr * 0.06) * gaitScale;
+  out.chestZ = -hipDrop * 0.55 + turn * 0.02 * moveMag;
 
+  // Head Stabilization + Gaze Look-Ahead into Turns
   out.headX = -(out.waistX + out.chestX) * 0.55 + (idle.headX ?? 0) * st * 0.45;
-  out.headY = (idle.headY ?? 0) * st * (1 - gaitScale * 0.5);
-  out.headYWeight = st > 0.3 ? (idle.headYWeight ?? 0.8) * (1 - gaitScale * 0.5) : 0;
-  out.headZ = -turn * 0.02 * moveMag;
+  if (Math.abs(turn) > 0.02 && st < 0.3) {
+    out.headY = turn * 0.28 * moveMag;
+    out.headYWeight = Math.min(0.65, Math.abs(turn) * 0.7 * moveMag);
+  } else {
+    out.headY = (idle.headY ?? 0) * st * (1 - gaitScale * 0.5);
+    out.headYWeight = st > 0.3 ? (idle.headYWeight ?? 0.8) * (1 - gaitScale * 0.5) : 0;
+  }
+  out.headZ = -(out.waistZ + out.chestZ) * 0.45 - turn * 0.025 * moveMag;
 
-  // Clavicle breathing heave + stride counter-rotation
-  out.clavLY = (idle.clavLY ?? 0) * st - sinL * gaitScale * 0.04;
-  out.clavLZ = (idle.clavLZ ?? 0.04) * st + (1 - gaitScale) * breath * 0.024 * pers.breathAmp;
-  out.clavRY = (idle.clavRY ?? 0) * st + sinL * gaitScale * 0.04;
-  out.clavRZ = (idle.clavRZ ?? -0.04) * st - (1 - gaitScale) * breath * 0.024 * pers.breathAmp;
+  // Clavicle Protraction (0.36 rad lag) + Breathing Heave
+  const clavLag = Math.cos(phase - 0.36) * (0.05 + gearSpr * 0.04) * gaitScale;
+  out.clavLY = (idle.clavLY ?? 0) * st + clavLag;
+  out.clavLZ = (idle.clavLZ ?? 0.04) * st + (1 - gaitScale) * breath * 0.024 * pers.breathAmp + gearSpr * 0.03 * moveMag;
+  out.clavRY = (idle.clavRY ?? 0) * st - clavLag;
+  out.clavRZ = (idle.clavRZ ?? -0.04) * st - (1 - gaitScale) * breath * 0.024 * pers.breathAmp - gearSpr * 0.03 * moveMag;
 
-  // Legs: clean natural human walk cycle
-  const sw = sinL * gaitScale;
+  // Solve Both Legs via 2-Bone Analytical IK
+  solveLegTwoBoneIK(
+    footLX_local - weightShiftX,
+    footL.ankleY - desiredPelvisY,
+    footLZ_local - out.rootZ,
+    _legIkTmpL,
+  );
+  solveLegTwoBoneIK(
+    footRX_local - weightShiftX,
+    footR.ankleY - desiredPelvisY,
+    footRZ_local - out.rootZ,
+    _legIkTmpR,
+  );
+
   const idleHipLX = THREE.MathUtils.lerp(-0.02, idle.hipLX ?? -0.22, st);
   const idleHipRX = THREE.MathUtils.lerp(0.02, idle.hipRX ?? 0.18, st);
   const idleKneeLX = THREE.MathUtils.lerp(0.08, idle.kneeLX ?? 0.30, st);
   const idleKneeRX = THREE.MathUtils.lerp(0.08, idle.kneeRX ?? 0.24, st);
 
-  out.hipLX = idleHipLX * (1 - gaitScale * 0.7) - sw * strideAmp - squash * 0.48;
-  out.hipRX = idleHipRX * (1 - gaitScale * 0.7) + sw * strideAmp - squash * 0.45;
+  out.hipLX = THREE.MathUtils.lerp(idleHipLX, _legIkTmpL.valid ? _legIkTmpL.hipX : idleHipLX, gaitScale) - squash * 0.48 - settleK * 0.09;
+  out.hipRX = THREE.MathUtils.lerp(idleHipRX, _legIkTmpR.valid ? _legIkTmpR.hipX : idleHipRX, gaitScale) - squash * 0.45 - settleK * 0.09;
 
-  const stanceW = (idle.hipLZ ?? 0.08) * st + cad.stanceWidth;
-  out.hipLZ = stanceW + sinL * Math.abs(lvx) * 0.24;
-  out.hipRZ = -stanceW - sinL * Math.abs(lvx) * 0.24;
+  out.hipLZ = stanceW * (1 - gaitScale * 0.55) + (_legIkTmpL.valid ? _legIkTmpL.hipZ : 0) * gaitScale + sinP * Math.abs(lvx) * 0.14;
+  out.hipRZ = -stanceW * (1 - gaitScale * 0.55) + (_legIkTmpR.valid ? _legIkTmpR.hipZ : 0) * gaitScale - sinP * Math.abs(lvx) * 0.14;
   out.hipLY = strafeDominance * lvx * 0.12;
   out.hipRY = strafeDominance * lvx * 0.12;
 
-  out.kneeLX =
-    idleKneeLX * (1 - gaitScale * 0.5)
-    + (swingFlex(legPhaseL) * (0.48 + spr * 0.42) + loadFlex(legPhaseL) * 0.12) * gaitScale
-    + squash * 0.84;
-  out.kneeRX =
-    idleKneeRX * (1 - gaitScale * 0.5)
-    + (swingFlex(legPhaseR) * (0.48 + spr * 0.42) + loadFlex(legPhaseR) * 0.12) * gaitScale
-    + squash * 0.80;
+  out.kneeLX = THREE.MathUtils.lerp(idleKneeLX, _legIkTmpL.valid ? _legIkTmpL.kneeX : idleKneeLX, gaitScale) + squash * 0.84 + settleK * 0.18;
+  out.kneeRX = THREE.MathUtils.lerp(idleKneeRX, _legIkTmpR.valid ? _legIkTmpR.kneeX : idleKneeRX, gaitScale) + squash * 0.80 + settleK * 0.18;
 
-  // Smooth heel-strike / toe-off ankle pitch blended with planted neutral
+  // Ground-Parallel Ankle Compensation + Heel-Strike / Toe-Off Roll
   const restFootL = THREE.MathUtils.lerp(-0.04, idle.footLX ?? -0.08, st);
   const restFootR = THREE.MathUtils.lerp(-0.04, idle.footRX ?? -0.14, st);
-  const strideFootL = (-sinL * 0.20 + Math.max(0, cosL) * 0.12) * gaitScale;
-  const strideFootR = (-sinR * 0.20 + Math.max(0, cosR) * 0.12) * gaitScale;
+  const flatFootL = -(out.rootPitch + out.hipLX + out.kneeLX);
+  const flatFootR = -(out.rootPitch + out.hipRX + out.kneeRX);
 
-  out.footLX = restFootL * (1 - gaitScale) + strideFootL - squash * 0.28;
-  out.footRX = restFootR * (1 - gaitScale) + strideFootR - squash * 0.28;
-  out.footLZ = -out.hipLZ * 0.55 - strafeDominance * lvx * 0.12;
-  out.footRZ = -out.hipRZ * 0.55 - strafeDominance * lvx * 0.12;
+  out.footLX = THREE.MathUtils.lerp(restFootL, flatFootL + footL.footPitchAdd, gaitScale) - squash * 0.24 - settleK * 0.07;
+  out.footRX = THREE.MathUtils.lerp(restFootR, flatFootR + footR.footPitchAdd, gaitScale) - squash * 0.24 - settleK * 0.07;
+  out.footLZ = -out.hipLZ * 0.65 - strafeDominance * lvx * 0.10;
+  out.footRZ = -out.hipRZ * 0.65 - strafeDominance * lvx * 0.10;
 
-  // Arms: natural relaxed contralateral human swing
-  const armSwingL = sw * (0.34 + spr * 0.28) * (1 - st * 0.6) * cad.armSwingMul;
-  const armSwingR = -sw * (0.34 + spr * 0.28) * (1 - st * 0.6) * cad.armSwingMul;
+  // Arms: Contralateral Phase-Lagged Wave Across Walk -> Jog -> Sprint
+  const shLagL = Math.cos(phase - 0.40);
+  const shLagR = -shLagL;
+  const armAmp = (0.34 + gearJog * 0.26 + gearSpr * 0.28) * (1 - st * 0.62) * cad.armSwingMul * gaitScale;
 
   const restShLX = THREE.MathUtils.lerp(-0.06, idle.shLX ?? -0.62, st);
   const restShLY = THREE.MathUtils.lerp(0, idle.shLY ?? -0.26, st);
   const restShLZ = THREE.MathUtils.lerp(0.14, idle.shLZ ?? 0.22, st);
-  const restElLX = THREE.MathUtils.lerp(-0.22, idle.elLX ?? -1.05, st);
+  const restElLX = THREE.MathUtils.lerp(-0.22 - gearJog * 0.72 - gearSpr * 0.30, idle.elLX ?? -1.05, st);
 
   const restShRX = THREE.MathUtils.lerp(-0.06, idle.shRX ?? -0.45, st);
   const restShRY = THREE.MathUtils.lerp(0, idle.shRY ?? 0.12, st);
   const restShRZ = THREE.MathUtils.lerp(-0.14, idle.shRZ ?? -0.26, st);
-  const restElRX = THREE.MathUtils.lerp(-0.22, idle.elRX ?? -0.88, st);
+  const restElRX = THREE.MathUtils.lerp(-0.22 - gearJog * 0.72 - gearSpr * 0.30, idle.elRX ?? -0.88, st);
 
-  out.shLX = restShLX + armSwingL;
-  out.shLY = restShLY;
-  out.shLZ = restShLZ;
-  out.elLX = restElLX - (0.08 + spr * 0.45 + Math.max(0, -sinL) * 0.22) * gaitScale;
-  out.wristLX = (idle.wristLX ?? 0) * st;
+  const elLagL = Math.cos(phase - 0.62);
+  const elLagR = -elLagL;
+  const wristLagL = Math.cos(phase - 0.85);
+  const wristLagR = -wristLagL;
+
+  // Slight forward bias on runner elbows when jogging/sprinting
+  const armRunPitchBias = -(gearJog * 0.14 + gearSpr * 0.10) * (1 - st * 0.75) * gaitScale;
+  const crossArmInward = (gearJog * 0.10 + gearSpr * 0.10) * (1 - st) * gaitScale;
+
+  out.shLX = restShLX + armRunPitchBias + shLagL * armAmp;
+  out.shLY = restShLY - Math.max(0, -shLagL) * crossArmInward;
+  out.shLZ = restShLZ + (1 - st) * (0.04 + gearSpr * 0.04) * gaitScale;
+  out.elLX = restElLX - (0.14 + gearJog * 0.18 + gearSpr * 0.16) * Math.max(0, -elLagL) * gaitScale;
+  out.wristLX = THREE.MathUtils.lerp(wristLagL * (0.14 + gearJog * 0.06) * gaitScale, idle.wristLX ?? 0, st);
   out.wristLY = (idle.wristLY ?? 0) * st;
   out.wristLZ = (idle.wristLZ ?? 0) * st;
 
-  out.shRX = restShRX + armSwingR;
-  out.shRY = restShRY;
-  out.shRZ = restShRZ;
-  out.elRX = restElRX - (0.08 + spr * 0.45 + Math.max(0, sinL) * 0.22) * gaitScale;
-  out.wristRX = (idle.wristRX ?? 0) * st;
+  out.shRX = restShRX + armRunPitchBias + shLagR * armAmp;
+  out.shRY = restShRY + Math.max(0, -shLagR) * crossArmInward;
+  out.shRZ = restShRZ - (1 - st) * (0.04 + gearSpr * 0.04) * gaitScale;
+  out.elRX = restElRX - (0.14 + gearJog * 0.18 + gearSpr * 0.16) * Math.max(0, -elLagR) * gaitScale;
+  out.wristRX = THREE.MathUtils.lerp(wristLagR * (0.14 + gearJog * 0.06) * gaitScale, idle.wristRX ?? 0, st);
   out.wristRY = (idle.wristRY ?? 0) * st;
   out.wristRZ = (idle.wristRZ ?? 0) * st;
 
@@ -1786,7 +1992,7 @@ export function evaluateGladiatorPose(
   // Base locomotion + stance pose
   evaluateLocomotion(input, runtime, pers, cad, _basePoseScratch);
   copyRigPose(out, _basePoseScratch);
-  out.blendRate = input.parryReady > 0.1 ? 26 : 11;
+  out.blendRate = input.parryReady > 0.1 ? 26 : 24;
   const k = Math.max(0, Math.min(1, Number.isFinite(input.progress) ? input.progress : 0));
 
   if (input.state === 'dodge') {
