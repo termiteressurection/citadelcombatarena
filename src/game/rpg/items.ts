@@ -73,7 +73,9 @@ export const ECHO_CORES: EchoCoreDef[] = [
 
 export interface GearVisuals {
   weapon: WeaponFamily;
+  weaponId?: string;
   offhand: OffhandVisual;
+  offhandId?: string;
   helm: HelmVisual;
   body: BodyVisual;
   cape: CapeVisual;
@@ -440,7 +442,9 @@ export function resolveLoadout(loadout: Loadout, gearLevels?: Record<string, num
     moves,
     visuals: {
       weapon: w.family,
+      weaponId: w.id,
       offhand: w.twoHanded ? 'none' : off.visual,
+      offhandId: w.twoHanded ? 'none' : off.id,
       helm: helm.visual,
       body: body.visual,
       cape: cape.visual,
@@ -453,11 +457,11 @@ export function resolveLoadout(loadout: Loadout, gearLevels?: Record<string, num
 }
 
 const STYLE_VISUALS: Record<StyleId, GearVisuals> = {
-  murmillo: { weapon: 'gladius', offhand: 'scutum', helm: 'galea', body: 'manica', cape: 'none' },
-  dimachaerus: { weapon: 'twinSica', offhand: 'none', helm: 'horned', body: 'spiked', cape: 'none' },
-  executioner: { weapon: 'warhammer', offhand: 'none', helm: 'cage', body: 'spiked', cape: 'none' },
-  retiarius: { weapon: 'trident', offhand: 'net', helm: 'none', body: 'galerus', cape: 'none' },
-  hoplomachus: { weapon: 'spear', offhand: 'buckler', helm: 'corinthian', body: 'cuirass', cape: 'cloak' },
+  murmillo: { weapon: 'gladius', weaponId: 'iron_gladius', offhand: 'scutum', offhandId: 'tower_scutum', helm: 'galea', body: 'manica', cape: 'none' },
+  dimachaerus: { weapon: 'twinSica', weaponId: 'twin_sica', offhand: 'none', offhandId: 'none', helm: 'horned', body: 'spiked', cape: 'none' },
+  executioner: { weapon: 'warhammer', weaponId: 'iron_warhammer', offhand: 'none', offhandId: 'none', helm: 'cage', body: 'spiked', cape: 'none' },
+  retiarius: { weapon: 'trident', weaponId: 'iron_trident', offhand: 'net', offhandId: 'gladiator_net', helm: 'none', body: 'galerus', cape: 'none' },
+  hoplomachus: { weapon: 'spear', weaponId: 'recruit_spear', offhand: 'buckler', offhandId: 'bronze_buckler', helm: 'corinthian', body: 'cuirass', cape: 'cloak' },
 };
 
 /** Maps legacy 5 StyleId presets identically onto ResolvedGear for unit tests and preset rivals. */

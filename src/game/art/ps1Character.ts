@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildSmoothNormalOutlineGeo } from './relicMaterials';
 
 export interface LoftRing {
   y: number;
@@ -92,6 +93,20 @@ export function buildLoftGeo(rings: LoftRing[], segs = 8, capTop = true, capBott
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  // Bake subtle Vagrant Story top-to-bottom depth AO shading into vertex colors
+  const colArr = new Float32Array(pos.length);
+  const cBot = new THREE.Color('#b6bed6');
+  const cTop = new THREE.Color('#ffffff');
+  const cTmp = new THREE.Color();
+  const minBound = Math.min(minY, maxY);
+  for (let i = 0; i < pos.length / 3; i++) {
+    const t = THREE.MathUtils.clamp((pos[i * 3 + 1] - minBound) / spanY, 0, 1);
+    cTmp.copy(cBot).lerp(cTop, 0.25 + t * 0.75);
+    colArr[i * 3] = cTmp.r;
+    colArr[i * 3 + 1] = cTmp.g;
+    colArr[i * 3 + 2] = cTmp.b;
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -156,6 +171,7 @@ export interface Ps1CharGeos {
   forearmHand: THREE.BufferGeometry;
   forearmSleeve: THREE.BufferGeometry;
   hand: THREE.BufferGeometry;
+  fist: THREE.BufferGeometry;
   hood: THREE.BufferGeometry;
   hairCrop: THREE.BufferGeometry;
   hairPonytail: THREE.BufferGeometry;
@@ -174,6 +190,15 @@ export interface Ps1CharGeos {
   capeSeg: THREE.BufferGeometry;
   crowdWalker: THREE.BufferGeometry;
   crowdTrim: THREE.BufferGeometry;
+  outlines: {
+    head: THREE.BufferGeometry;
+    torso: THREE.BufferGeometry;
+    upperArm: THREE.BufferGeometry;
+    forearmSleeve: THREE.BufferGeometry;
+    thigh: THREE.BufferGeometry;
+    shinTrouser: THREE.BufferGeometry;
+    boot: THREE.BufferGeometry;
+  };
 }
 
 let cachedCharGeos: Ps1CharGeos | null = null;
@@ -262,6 +287,12 @@ export function getPs1CharGeos(): Ps1CharGeos {
     { y: -0.23, rx: 0.036, rz: 0.032, oz: 0.004 },
     { y: -0.28, rx: 0.044, rz: 0.036, oz: 0.008 },
     { y: -0.35, rx: 0.034, rz: 0.026, oz: 0.012 },
+  ], 6);
+
+  const fist = buildLoftGeo([
+    { y: -0.24, rx: 0.044, rz: 0.042, oz: 0.006 },
+    { y: -0.29, rx: 0.056, rz: 0.054, oz: 0.012 },
+    { y: -0.36, rx: 0.050, rz: 0.048, oz: 0.012 },
   ], 6);
 
   const forearmHand = mergeLoftParts([{ geo: forearmSleeve }, { geo: hand }]);
@@ -468,6 +499,7 @@ export function getPs1CharGeos(): Ps1CharGeos {
     forearmHand,
     forearmSleeve,
     hand,
+    fist,
     hood,
     hairCrop,
     hairPonytail,
@@ -486,6 +518,15 @@ export function getPs1CharGeos(): Ps1CharGeos {
     capeSeg,
     crowdWalker,
     crowdTrim,
+    outlines: {
+      head: buildSmoothNormalOutlineGeo(head),
+      torso: buildSmoothNormalOutlineGeo(torso),
+      upperArm: buildSmoothNormalOutlineGeo(upperArm),
+      forearmSleeve: buildSmoothNormalOutlineGeo(forearmSleeve),
+      thigh: buildSmoothNormalOutlineGeo(thigh),
+      shinTrouser: buildSmoothNormalOutlineGeo(shinTrouser),
+      boot: buildSmoothNormalOutlineGeo(boot),
+    },
   };
   return cachedCharGeos;
 }

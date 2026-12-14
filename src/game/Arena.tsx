@@ -5,6 +5,8 @@ import { Gladiator, type GladiatorHandle, type LimbPose } from './Gladiator';
 import { Brazier, Ps1Sky } from './art/Ps1Sky';
 import { setCurvature } from './art/curvature';
 import { cloneTex, getPs1Texture, makePs1Material } from './art/ps1Textures';
+import { OffhandMesh, WeaponMesh } from './art/WeaponMesh';
+import { getWeaponModel } from './art/weaponModels';
 import { sfx } from './art/sfx';
 import Starfield from './art/Starfield';
 import {
@@ -15,7 +17,7 @@ import {
 } from './arena/combat';
 import { createArenaWorld, initPhysics, RAPIER, STAGE_HALF_X, STAGE_HALF_Z } from './arena/physics';
 import { PARTS, Ragdoll, SeveredPiece } from './arena/ragdoll';
-import { DashGhosts, GhostPool, ShardPool, SlashPool, SlashRibbons } from './arena/effects';
+import { DashGhosts, GhostPool, ImpactFlashes, ImpactPool, ShardPool, SlashPool, SlashRibbons } from './arena/effects';
 import { fullLimbHud, toLimbHud, useArena, type LimbHud } from './arena/arenaStore';
 import { drawBoons, modsFor } from './arena/boons';
 import { CHAMPION_BONUS, boutRosterFor, carryHp, gloryForBout, isFinalBout, lookColor, type BoutEnemy } from './arena/run';
@@ -51,6 +53,8 @@ interface ArenaWorld {
   shards: ShardPool;
   slashes: SlashPool;
   ghosts: GhostPool;
+  impacts: ImpactPool;
+  heatById: Map<number, number>;
   hitstop: number;
   slowMo: number;
   shake: number;
@@ -223,7 +227,7 @@ function newWorld(
     playerCorrupted: gs.corruptedShell,
     upgradeGlow, streakCount: gs.streakCount,
     phys: createArenaWorld(), fighters, ragdolls: [], debris: [],
-    shards: new ShardPool(), slashes: new SlashPool(), ghosts: new GhostPool(),
+    shards: new ShardPool(), slashes: new SlashPool(), ghosts: new GhostPool(), impacts: new ImpactPool(), heatById: new Map(),
     hitstop: 0, slowMo: 0, shake: 0, fovKick: 0, time: 0, acc: 0,
     phase: 'intro', phaseT: 0, ragVersion: 0, debrisVersion: 0, propVersion: 0, nextPropId: 100, weaponProps: [],
     buf: { light: 0, heavy: 0, bash: 0, dodge: 0, parry: 0, jump: 0 },
@@ -280,6 +284,8 @@ function onHit(w: ArenaWorld, e: HitEvent) {
   }
   if (e.type === 'parry') {
     sfx.parry();
+    w.heatById.set(v.id, 1.0);
+    w.heatById.set(a.id, 0.75);
     if (v.team === 'p') {
       w.parries++;
       addCrowdFavor(w, 18);
@@ -287,6 +293,7 @@ function onHit(w: ArenaWorld, e: HitEvent) {
     w.hitstop = Math.max(w.hitstop, 0.18); w.slowMo = Math.max(w.slowMo, 0.28); w.shake = Math.max(w.shake, 0.6); w.fovKick = -8;
     w.shards.burst(e.x, y, e.z, 32, 10, '#ffc95c');
     w.slashes.spawn(e.x, e.z, 0, 'parry', '#ffc95c');
+    w.impacts.spawn(e.x, y, e.z, '#ffc95c', true);
     hud.set({
       callout: {
         text: e.weaponDropped ? 'BEAT DISARM!' : e.thrownHit ? 'THROW DEFLECTED!' : 'PARRY! RIPOSTE!',
@@ -298,15 +305,19 @@ function onHit(w: ArenaWorld, e: HitEvent) {
   }
   if (e.type === 'guardBreak') {
     sfx.guardBreak();
+    w.heatById.set(a.id, 1.0);
     w.hitstop = Math.max(w.hitstop, 0.14); w.shake = Math.max(w.shake, 0.5); w.fovKick = -5;
     w.shards.burst(e.x, y, e.z, 24, 8.5, '#3ff0ff', e.dx, e.dz);
+    w.impacts.spawn(e.x, y, e.z, '#3ff0ff', true);
     hud.set({ callout: { text: e.diveKick ? 'DIVE CRUSH!' : 'GUARD BREAK!', color: '#3ff0ff', id: ++w.calloutId } });
     return;
   }
   if (e.type === 'block') {
     sfx.block();
+    w.heatById.set(a.id, 0.45);
     w.hitstop = Math.max(w.hitstop, 0.05); w.shake = Math.max(w.shake, 0.18);
     w.shards.burst(e.x, y, e.z, 8, 5, '#a78bfa', e.dx, e.dz);
+    w.impacts.spawn(e.x, y, e.z, '#a78bfa', false);
     return;
   }
 
@@ -369,6 +380,9 @@ function onHit(w: ArenaWorld, e: HitEvent) {
   if (e.type === 'hit') {
     if (!e.severed) sfx.hit(e.heavy, e.riposte);
     const fin = e.atk === 'light3';
+    const isHeavyBurst = e.heavy || fin || e.riposte || Boolean(e.severed) || Boolean(e.launched);
+    w.heatById.set(a.id, isHeavyBurst ? 1.0 : 0.52);
+    w.impacts.spawn(e.x, y, e.z, e.riposte ? '#ffc95c' : e.heavy || fin ? '#ff8a3d' : v.stats.color, isHeavyBurst);
     w.hitstop = Math.max(w.hitstop, e.riposte || e.heavy || fin || e.launched ? 0.13 : 0.06);
     w.shake = Math.max(w.shake, e.riposte || e.heavy || fin ? 0.65 : 0.25);
     if (e.riposte || e.heavy || fin || e.launched) w.fovKick = Math.min(w.fovKick, -4.5);
@@ -390,6 +404,8 @@ function onHit(w: ArenaWorld, e: HitEvent) {
     w.shards.burst(v.x, y, v.z, e.heavy || fin ? 24 : 12, e.heavy || fin ? 8.5 : 5, v.stats.color, e.dx, e.dz);
   } else {
     if (!e.severed) sfx.hit(true, e.riposte);
+    w.heatById.set(a.id, 1.0);
+    w.impacts.spawn(e.x, y, e.z, '#ff3b5c', true);
     if (v.team === 'e') w.kills++;
     if (a.team === 'p' && a.state !== 'dead') a.hp = Math.min(a.maxHp, a.hp + a.mods.healOnKill);
     w.hitstop = Math.max(w.hitstop, 0.22); w.shake = Math.max(w.shake, 0.9); w.fovKick = Math.min(w.fovKick, -6);
@@ -769,6 +785,7 @@ function FighterView({ w, index }: { w: ArenaWorld; index: number }) {
     p.finisherChoreo = f.finisherChoreo;
     p.finisherT = f.finisherT;
     p.coreColor = fg.coreColor;
+    p.weaponHeat = w.heatById.get(f.id) ?? 0;
     p.taunting = f.team === 'p' ? w.tauntT : 0;
     p.wireframeBoss = f.team === 'e' && w.specialKind === 'v01_boss';
     p.cyberLimbs = f.team === 'e' && w.specialKind === 'nemesis' ? w.nemesisCyberLimbs : undefined;
@@ -796,6 +813,7 @@ function FighterView({ w, index }: { w: ArenaWorld; index: number }) {
       auraId={isPlayer ? w.playerAura : 'none'}
       trailColor={isPlayer ? w.trailColor : undefined}
       upgradeGlow={isPlayer ? w.upgradeGlow : 0}
+      weaponTier={fg.weaponTier}
       scale={
         f.team === 'e' && w.specialKind === 'garbage_collector' && f.kind === 'champion'
           ? 1.42
@@ -902,31 +920,12 @@ function SeveredPieceView({ w, piece }: { w: ArenaWorld; piece: SeveredPiece }) 
   });
 
   const renderWeapon = () => {
-    if (piece.style === 'executioner') {
-      return (
-        <group>
-          <mesh material={mats.wood}><cylinderGeometry args={[0.04, 0.04, 1.2, 5]} /></mesh>
-          <mesh position={[0, -0.58, 0]} material={mats.bronze}><boxGeometry args={[0.26, 0.22, 0.42]} /></mesh>
-        </group>
-      );
-    }
-    if (piece.style === 'retiarius') {
-      return (
-        <group>
-          <mesh material={mats.wood}><cylinderGeometry args={[0.032, 0.032, 1.4, 5]} /></mesh>
-          <mesh position={[0, -0.7, 0]} material={mats.bronze}><boxGeometry args={[0.3, 0.05, 0.05]} /></mesh>
-        </group>
-      );
-    }
-    if (piece.style === 'hoplomachus') {
-      return (
-        <group>
-          <mesh material={mats.wood}><cylinderGeometry args={[0.032, 0.032, 1.5, 5]} /></mesh>
-          <mesh position={[0, -0.78, 0]} rotation={[Math.PI, 0, 0]} material={mats.blade}><coneGeometry args={[0.08, 0.25, 4]} /></mesh>
-        </group>
-      );
-    }
-    return <mesh material={mats.blade}><boxGeometry args={[0.06, 0.85, 0.07]} /></mesh>;
+    const fam = piece.style === 'executioner' ? 'warhammer'
+      : piece.style === 'retiarius' ? 'trident'
+      : piece.style === 'hoplomachus' ? 'spear'
+      : piece.style === 'dimachaerus' ? 'twinSica'
+      : 'gladius';
+    return <WeaponMesh family={fam} accentColor={piece.color} curved={false} />;
   };
 
   return (
@@ -945,7 +944,7 @@ function SeveredPieceView({ w, piece }: { w: ArenaWorld; piece: SeveredPiece }) 
           </group>
         )}
         {piece.kind === 'shield' && (
-          <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.shield}><cylinderGeometry args={[0.32, 0.32, 0.06, 8]} /></mesh>
+          <OffhandMesh visual={styleOf(piece.style).hasShield ? (piece.style === 'murmillo' ? 'scutum' : 'buckler') : 'buckler'} accentColor={piece.color} curved={false} />
         )}
         {piece.kind === 'weapon' && renderWeapon()}
         {piece.kind !== 'helm' && piece.kind !== 'pauldron' && piece.kind !== 'shield' && piece.kind !== 'weapon' && (
@@ -958,28 +957,28 @@ function SeveredPieceView({ w, piece }: { w: ArenaWorld; piece: SeveredPiece }) 
       {piece.weaponBody && piece.kind === 'armL' && (
         <group ref={weaponRef}>
           {styleOf(piece.style).dualWield
-            ? <mesh material={mats.blade}><boxGeometry args={[0.055, 0.78, 0.065]} /></mesh>
-            : <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.shield}><cylinderGeometry args={[0.26, 0.26, 0.06, 8]} /></mesh>}
+            ? <WeaponMesh family="twinSica" accentColor={piece.color} curved={false} />
+            : <OffhandMesh visual={piece.style === 'murmillo' ? 'scutum' : 'buckler'} accentColor={piece.color} curved={false} />}
         </group>
       )}
     </group>
   );
 }
 
-function Ring() {
+export function ArenaRing() {
   const mats = useMemo(() => {
     const sandTex = cloneTex(getPs1Texture('grid'), 14, 7);
     const stoneWallTex = cloneTex(getPs1Texture('circuit'), 14, 1.5);
     const stoneCapTex = cloneTex(getPs1Texture('conduit'), 2, 2);
     const bronzeTex = getPs1Texture('bronze');
     return {
-      sand: makePs1Material({ color: '#8ae8ff', map: sandTex, emissive: '#0c2d42', emissiveIntensity: 0.42 }),
-      stoneWall: makePs1Material({ color: '#394678', map: stoneWallTex, side: THREE.DoubleSide, emissive: '#10213d', emissiveIntensity: 0.36 }),
-      stoneCap: makePs1Material({ color: '#2b3661', map: stoneCapTex, emissive: '#0e283b', emissiveIntensity: 0.4 }),
-      bronze: makePs1Material({ color: '#4deeff', map: bronzeTex, emissive: '#22c2e8', emissiveIntensity: 0.5 }),
+      sand: makePs1Material({ color: '#567da8', map: sandTex, emissive: '#081c2e', emissiveIntensity: 0.18 }),
+      stoneWall: makePs1Material({ color: '#2b365e', map: stoneWallTex, side: THREE.DoubleSide, emissive: '#0a162b', emissiveIntensity: 0.16 }),
+      stoneCap: makePs1Material({ color: '#222b4d', map: stoneCapTex, emissive: '#091b29', emissiveIntensity: 0.20 }),
+      bronze: makePs1Material({ color: '#44b8d4', map: bronzeTex, emissive: '#16708c', emissiveIntensity: 0.26 }),
       iron: new THREE.MeshBasicMaterial({ color: '#07050c' }),
-      markGold: new THREE.MeshBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
-      markCrimson: new THREE.MeshBasicMaterial({ color: '#ff4fd8', transparent: true, opacity: 0.58, side: THREE.DoubleSide }),
+      markGold: new THREE.MeshBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.44, side: THREE.DoubleSide }),
+      markCrimson: new THREE.MeshBasicMaterial({ color: '#ff4fd8', transparent: true, opacity: 0.32, side: THREE.DoubleSide }),
     };
   }, []);
 
@@ -1056,7 +1055,7 @@ function Ring() {
 
 const CROWD_COLORS = ['#3ff0ff', '#ff4fd8', '#ffc95c', '#a78bfa', '#4dffa0'];
 
-const ARENA_THEME: Record<CapitalId, { bg: string; fog: string; hemi: string; key: string; fill: string; brazier: string }> = {
+export const ARENA_THEME: Record<CapitalId, { bg: string; fog: string; hemi: string; key: string; fill: string; brazier: string }> = {
   cache_city: { bg: '#151029', fog: '#22173a', hemi: '#aba0e6', key: '#ffe4bd', fill: '#80d4ff', brazier: '#3ff0ff' },
   drift_bazaars: { bg: '#26140c', fog: '#3b1f10', hemi: '#ffcc8c', key: '#ffe09e', fill: '#ff9d57', brazier: '#ffc95c' },
   cold_vaults: { bg: '#101430', fog: '#1c224f', hemi: '#cbc4ff', key: '#f5f8ff', fill: '#b8a0ff', brazier: '#a78bfa' },
@@ -1064,20 +1063,20 @@ const ARENA_THEME: Record<CapitalId, { bg: string; fog: string; hemi: string; ke
   kernel_spire: { bg: '#1f1a0d', fog: '#332a14', hemi: '#ffefb3', key: '#fffae6', fill: '#ffe07d', brazier: '#ffd866' },
 };
 
-function Stands({ w, accentColor }: { w: ArenaWorld; accentColor: string }) {
+export function ArenaStands({ w, accentColor }: { w?: { shake: number; fighters: { comboStep?: number }[]; phase: string }; accentColor: string }) {
   const mats = useMemo(() => {
     const stoneTierTex = cloneTex(getPs1Texture('circuit'), 20, 3);
     const stonePierTex = cloneTex(getPs1Texture('conduit'), 2, 4);
     const bannerTex = getPs1Texture('banner');
     const bronzeTex = getPs1Texture('bronze');
     return {
-      tier: makePs1Material({ color: '#2b345c', map: stoneTierTex, side: THREE.DoubleSide, emissive: '#0c1a36', emissiveIntensity: 0.35 }),
-      pier: makePs1Material({ color: '#394678', map: stonePierTex, emissive: '#0e2840', emissiveIntensity: 0.35 }),
+      tier: makePs1Material({ color: '#232b4f', map: stoneTierTex, side: THREE.DoubleSide, emissive: '#071022', emissiveIntensity: 0.14 }),
+      pier: makePs1Material({ color: '#2d3966', map: stonePierTex, emissive: '#081829', emissiveIntensity: 0.16 }),
       darkBay: new THREE.MeshBasicMaterial({ color: '#05040e' }),
-      bronze: makePs1Material({ color: '#4deeff', map: bronzeTex, emissive: '#22c2e8', emissiveIntensity: 0.45 }),
-      banner: makePs1Material({ color: '#3ff0ff', map: bannerTex, side: THREE.DoubleSide, emissive: '#1e78a8', emissiveIntensity: 0.4 }),
-      crowdBody: makePs1Material({ color: '#ffffff', map: getPs1Texture('tunic'), emissive: '#2a2252', emissiveIntensity: 0.45 }),
-      crowdHead: new THREE.MeshLambertMaterial({ color: '#e6f6ff', flatShading: true }),
+      bronze: makePs1Material({ color: '#42b6d4', map: bronzeTex, emissive: '#156a85', emissiveIntensity: 0.24 }),
+      banner: makePs1Material({ color: '#3ff0ff', map: bannerTex, side: THREE.DoubleSide, emissive: '#145175', emissiveIntensity: 0.22 }),
+      crowdBody: makePs1Material({ color: '#ffffff', map: getPs1Texture('tunic'), emissive: '#1b1638', emissiveIntensity: 0.22 }),
+      crowdHead: new THREE.MeshLambertMaterial({ color: '#d0e2f5', flatShading: true }),
     };
   }, []);
 
@@ -1166,7 +1165,7 @@ function Stands({ w, accentColor }: { w: ArenaWorld; accentColor: string }) {
       if (tm.instanceColor) tm.instanceColor.needsUpdate = true;
       if (hm.instanceColor) hm.instanceColor.needsUpdate = true;
     }
-    const hyped = w.shake > 0.05 || (w.fighters[0]?.comboStep ?? 0) >= 2 || w.phase === 'victory';
+    const hyped = Boolean(w && (w.shake > 0.05 || (w.fighters[0]?.comboStep ?? 0) >= 2 || w.phase === 'victory'));
     const t = clock.elapsedTime;
     const o = scratch.obj;
     for (let i = 0; i < crowdSpecs.length; i++) {
@@ -1241,28 +1240,16 @@ function Stands({ w, accentColor }: { w: ArenaWorld; accentColor: string }) {
   );
 }
 
-function WeaponPropView({ prop }: { prop: ArenaWeaponProp }) {
+export function WeaponPropView({ prop }: { prop: ArenaWeaponProp }) {
   const grp = useRef<THREE.Group>(null!);
   const ring = useRef<THREE.Mesh>(null!);
+  const shadow = useRef<THREE.Mesh>(null!);
+  const dent = useRef<THREE.Mesh>(null!);
   const mats = useMemo(() => ({
-    wood: makePs1Material({ color: '#383254', map: getPs1Texture('wood') }),
-    bronze: makePs1Material({ color: '#ffd06b', map: getPs1Texture('bronze'), emissive: '#7a5218', emissiveIntensity: 0.25 }),
-    blade: makePs1Material({ color: '#e8fbff', map: getPs1Texture('bronze'), emissive: prop.color, emissiveIntensity: 0.65 }),
-    ring: new THREE.MeshBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    ring: new THREE.MeshBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
+    shadow: new THREE.MeshBasicMaterial({ color: '#04020a', transparent: true, opacity: 0.72 }),
+    dent: new THREE.MeshBasicMaterial({ color: prop.color, transparent: true, opacity: 0.42, side: THREE.DoubleSide }),
   }), [prop.color]);
-
-  useFrame((state) => {
-    const g = grp.current;
-    if (!g) return;
-    g.position.set(prop.x, prop.y, prop.z);
-    g.rotation.set(prop.flying ? Math.PI / 2 : 0.18, prop.yaw, prop.flying ? prop.spin : state.clock.elapsedTime * 2.2);
-    if (ring.current) {
-      ring.current.visible = !prop.flying;
-      ring.current.position.set(prop.x, 0.04, prop.z);
-      const pulse = 1 + Math.sin(state.clock.elapsedTime * 8) * 0.14;
-      ring.current.scale.set(pulse, pulse, 1);
-    }
-  });
 
   const fam = prop.gear?.visuals.weapon ?? (
     prop.style === 'executioner' ? 'warhammer'
@@ -1271,35 +1258,68 @@ function WeaponPropView({ prop }: { prop: ArenaWeaponProp }) {
     : prop.style === 'dimachaerus' ? 'twinSica'
     : 'gladius'
   );
+  const bundle = useMemo(
+    () => getWeaponModel(prop.gear?.visuals.weaponId, fam),
+    [prop.gear?.visuals.weaponId, fam],
+  );
+  const isHammer = fam === 'warhammer';
+
+  useFrame((state) => {
+    const g = grp.current;
+    if (!g) return;
+    if (prop.flying) {
+      g.position.set(prop.x, prop.y, prop.z);
+      g.rotation.set(Math.PI / 2, prop.yaw, prop.spin);
+    } else if (isHammer) {
+      // Heavy warhammer rests its massive anvil head sideways ON the floor with the full haft angled up
+      const tilt = 1.18;
+      const liftY = -bundle.tipY * Math.cos(tilt) + 0.16;
+      g.position.set(prop.x, liftY, prop.z);
+      g.rotation.set(0.14, prop.yaw + 0.12, tilt);
+    } else {
+      // Blades, spears, and tridents embed point-first into the floor in clean silhouette profile
+      const tilt = 0.36;
+      const liftY = -bundle.tipY * Math.cos(tilt) - 0.05;
+      g.position.set(prop.x, liftY, prop.z);
+      g.rotation.set(0.14, prop.yaw + state.clock.elapsedTime * 0.45, tilt);
+    }
+    if (ring.current) {
+      ring.current.visible = !prop.flying;
+      ring.current.position.set(prop.x, 0.032, prop.z);
+      const pulse = 1 + Math.sin(state.clock.elapsedTime * 7) * 0.12;
+      ring.current.scale.set(pulse, pulse, 1);
+    }
+    if (shadow.current) {
+      shadow.current.visible = !prop.flying;
+      shadow.current.position.set(prop.x, 0.024, prop.z);
+    }
+    if (dent.current) {
+      dent.current.visible = !prop.flying;
+      dent.current.position.set(prop.x, 0.030, prop.z);
+    }
+  });
 
   return (
     <group>
       <group ref={grp}>
-        {fam === 'warhammer' ? (
-          <group>
-            <mesh material={mats.wood}><cylinderGeometry args={[0.04, 0.04, 1.32, 5]} /></mesh>
-            <mesh position={[0, -0.62, 0]} material={mats.bronze}><boxGeometry args={[0.28, 0.24, 0.48]} /></mesh>
-          </group>
-        ) : fam === 'trident' ? (
-          <group>
-            <mesh material={mats.wood}><cylinderGeometry args={[0.032, 0.032, 1.5, 5]} /></mesh>
-            <mesh position={[0, -0.74, 0]} material={mats.bronze}><boxGeometry args={[0.34, 0.06, 0.06]} /></mesh>
-            <mesh position={[0, -0.88, 0]} rotation={[Math.PI, 0, 0]} material={mats.blade}><coneGeometry args={[0.06, 0.3, 4]} /></mesh>
-          </group>
-        ) : fam === 'spear' ? (
-          <group>
-            <mesh material={mats.wood}><cylinderGeometry args={[0.032, 0.032, 1.6, 5]} /></mesh>
-            <mesh position={[0, -0.85, 0]} rotation={[Math.PI, 0, 0]} material={mats.blade}><coneGeometry args={[0.08, 0.28, 4]} /></mesh>
-          </group>
-        ) : (
-          <group>
-            <mesh position={[0, 0.25, 0]} material={mats.bronze}><boxGeometry args={[0.20, 0.045, 0.07]} /></mesh>
-            <mesh position={[0, -0.15, 0]} material={mats.blade}><boxGeometry args={[0.06, 0.78, 0.075]} /></mesh>
-          </group>
-        )}
+        <WeaponMesh
+          weaponId={prop.gear?.visuals.weaponId}
+          family={fam}
+          accentColor={prop.color}
+          coreColor={prop.gear?.coreColor}
+          weaponTier={prop.gear?.weaponTier ?? 1}
+          curved={false}
+          ps1Snap
+        />
       </group>
+      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} material={mats.shadow}>
+        <circleGeometry args={[0.36, 8]} />
+      </mesh>
+      <mesh ref={dent} rotation={[-Math.PI / 2, 0, 0]} material={mats.dent}>
+        <ringGeometry args={[0.14, 0.26, 6]} />
+      </mesh>
       <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} material={mats.ring}>
-        <ringGeometry args={[0.34, 0.48, 12]} />
+        <ringGeometry args={[0.42, 0.52, 8]} />
       </mesh>
     </group>
   );
@@ -1357,6 +1377,12 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
       w.shards.update(1 / 60, shardMesh.current);
       w.slashes.update(1 / 60);
       w.ghosts.update(1 / 60);
+      w.impacts.update(frozen ? 0 : 1 / 60);
+      for (const [fid, h] of w.heatById.entries()) {
+        const next = h * Math.exp(-1.15 / 60);
+        if (next < 0.01) w.heatById.delete(fid);
+        else w.heatById.set(fid, next);
+      }
     }
     if (ragVer !== w.ragVersion) setRagVer(w.ragVersion);
     if (debVer !== w.debrisVersion) setDebVer(w.debrisVersion);
@@ -1504,17 +1530,18 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
   return (
     <>
       <color attach="background" args={[theme.bg]} />
-      <fog attach="fog" args={[theme.fog, 28, 112]} />
-      <hemisphereLight args={[theme.hemi, '#4a2e22', 1.25]} />
-      <directionalLight position={[18, 30, 14]} intensity={1.68} color={theme.key} />
-      <directionalLight position={[-18, 14, -20]} intensity={0.72} color={theme.fill} />
+      <fog attach="fog" args={[theme.fog, 24, 78]} />
+      <hemisphereLight args={[theme.hemi, '#4a2e22', 1.15]} />
+      <directionalLight position={[18, 30, 14]} intensity={1.95} color={theme.key} />
+      <directionalLight position={[-18, 14, -20]} intensity={0.85} color={theme.fill} />
       <Ps1Sky mood="arena" />
       <Starfield playerPosRef={playerPos} />
-      <Ring />
-      <Stands w={w} accentColor={theme.brazier} />
+      <ArenaRing />
+      <ArenaStands w={w} accentColor={theme.brazier} />
       <TargetReticle w={w} />
       {w.fighters.map((f, i) => <FighterView key={f.id} w={w} index={i} />)}
       <SlashRibbons pool={w.slashes} />
+      <ImpactFlashes pool={w.impacts} />
       <DashGhosts pool={w.ghosts} />
       {w.ragdolls.map((r) => <RagdollView key={r.id} w={w} rag={r} />)}
       {w.debris.map((d) => <SeveredPieceView key={d.id} w={w} piece={d} />)}

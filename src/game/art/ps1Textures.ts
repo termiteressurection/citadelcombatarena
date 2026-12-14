@@ -28,7 +28,13 @@ export type Ps1TexKind =
   | 'ps1_outfit_exec'
   | 'ps1_outfit_arch'
   | 'ps1_outfit_media'
-  | 'ps1_outfit_scratch';
+  | 'ps1_outfit_scratch'
+  | 'weapon_steel'
+  | 'weapon_circuit'
+  | 'weapon_gold'
+  | 'weapon_obsidian'
+  | 'weapon_grip'
+  | 'shield_boss';
 
 const BAYER4 = [
   0, 8, 2, 10,
@@ -469,7 +475,120 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           return weave ? [192, 202, 198] : [148, 158, 154];
         });
       });
+
+    case 'weapon_steel':
+      return buildCanvas(32, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const dCenter = Math.abs(x - 15.5);
+          // Razor-bright outer cutting edges
+          if (dCenter >= 11.5) return bayerPick(x, y, 0.78) ? [248, 252, 255] : [214, 228, 246];
+          // Chamfer shoulder highlight
+          if (dCenter >= 7.5 && dCenter < 9.5) return [188, 204, 228];
+          // Recessed dark fuller channel in center
+          if (dCenter <= 3.5 && y >= 6 && y <= h - 8) {
+            const groove = y % 8 === 0 ? 0.35 : 0.12;
+            return bayerPick(x, y, groove) ? [68, 78, 108] : [42, 48, 72];
+          }
+          // Forged grain mid-bevel
+          const grain = Math.sin(y * 0.35 + hash2(x >> 1, y >> 2, 41) * 1.4) * 0.22;
+          const pick = bayerPick(x, y, 0.46 + grain + hash2(x, y, 17) * 0.18);
+          return pick ? [164, 178, 206] : [122, 136, 166];
+        });
+      });
+
+    case 'weapon_circuit':
+      return buildCanvas(32, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const dCenter = Math.abs(x - 15.5);
+          if (dCenter >= 11.5) return bayerPick(x, y, 0.82) ? [242, 254, 255] : [178, 240, 252];
+          // Etched circuit bus trace down the fuller
+          const trace = (dCenter >= 1.5 && dCenter <= 3.5 && y >= 6 && y <= h - 6) ||
+            (y % 12 === 0 && dCenter <= 7.5 && hash2(x >> 1, y, 303) > 0.35);
+          if (trace) return [84, 242, 255];
+          const vent = y % 16 >= 13 && dCenter >= 6.5 && dCenter <= 9.5;
+          if (vent) return [28, 34, 52];
+          if (dCenter <= 5.5) return bayerPick(x, y, 0.32) ? [58, 66, 98] : [36, 40, 66];
+          const pick = bayerPick(x, y, 0.45 + hash2(x, y, 91) * 0.2);
+          return pick ? [136, 154, 192] : [96, 112, 148];
+        });
+      });
+
+    case 'weapon_gold':
+      return buildCanvas(32, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const dCenter = Math.abs(x - 15.5);
+          // Ivory-gold razor edge
+          if (dCenter >= 11.5) return bayerPick(x, y, 0.8) ? [255, 248, 214] : [248, 218, 126];
+          // Roman chevron filigree along central spine
+          const chev = ((Math.abs(y % 10 - 5) + Math.floor(dCenter)) === 4) && dCenter <= 5;
+          if (chev) return [255, 232, 152];
+          if (dCenter <= 4.0 && y >= 5 && y <= h - 6) {
+            return bayerPick(x, y, 0.35) ? [138, 92, 34] : [92, 58, 22];
+          }
+          const gleam = Math.sin((x + y * 0.4) * 0.35) * 0.22;
+          return bayerPick(x, y, 0.48 + gleam + hash2(x, y, 67) * 0.18)
+            ? [236, 186, 84]
+            : [176, 128, 48];
+        });
+      });
+
+    case 'weapon_obsidian':
+      return buildCanvas(32, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const dCenter = Math.abs(x - 15.5);
+          if (dCenter >= 11.5) return bayerPick(x, y, 0.72) ? [244, 196, 255] : [188, 118, 236];
+          const crack = Math.abs((x - 15.5) - Math.sin(y * 0.28) * 3.5) < 1.0 && y % 14 < 9;
+          if (crack) return [246, 98, 222];
+          if (dCenter <= 5.0) return bayerPick(x, y, 0.25) ? [42, 30, 64] : [22, 16, 38];
+          const facet = bayerPick(x, y, 0.42 + hash2(x >> 1, y >> 2, 515) * 0.32);
+          return facet ? [84, 64, 116] : [54, 40, 82];
+        });
+      });
+
+    case 'weapon_grip':
+      return buildCanvas(32, 32, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          if (y <= 2 || y >= h - 3) return [224, 178, 86];
+          const wrapA = (x + y) % 8 === 0;
+          const wrapB = (x - y + 32) % 8 === 0;
+          if (wrapA || wrapB) return [36, 26, 28];
+          const rivet = (y === 15 || y === 16) && (x === 7 || x === 23);
+          if (rivet) return [236, 188, 94];
+          return bayerPick(x, y, 0.44 + hash2(x, y, 229) * 0.22) ? [102, 72, 56] : [72, 48, 38];
+        });
+      });
+
+    case 'shield_boss':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          const edge = x < 4 || x >= w - 4 || y < 4 || y >= h - 4;
+          if (edge) {
+            const rivet = ((x === 2 || x === w - 3) && y % 10 === 2) || ((y === 2 || y === h - 3) && x % 10 === 2);
+            if (rivet) return [252, 224, 138];
+            return bayerPick(x, y, 0.55) ? [216, 164, 68] : [142, 102, 38];
+          }
+          const dx = Math.abs(x - 31.5), dy = Math.abs(y - 31.5);
+          const crest = (Math.abs(dx - dy) < 2.2 && dx > 7 && dx < 24) || (dx < 2.2 && dy < 26) || (dy < 2.2 && dx < 22);
+          if (crest) return [238, 194, 96];
+          const pick = bayerPick(x, y, 0.42 + hash2(x, y, 733) * 0.25);
+          return pick ? [76, 86, 122] : [48, 54, 84];
+        });
+      });
   }
+}
+
+export function getProceduralTextureStats(): { count: number; estimatedBytes: number } {
+  let count = 0;
+  let estimatedBytes = 0;
+  for (const tex of cache.values()) {
+    if (!tex) continue;
+    count++;
+    const img = tex.image as { width?: number; height?: number } | undefined;
+    const w = img?.width ?? 32;
+    const h = img?.height ?? 32;
+    estimatedBytes += w * h * 4;
+  }
+  return { count, estimatedBytes };
 }
 
 export function getPs1Texture(kind: Ps1TexKind): THREE.CanvasTexture | null {
@@ -502,6 +621,7 @@ export function makePs1Material(opts: {
   curved?: boolean;
   ps1Snap?: boolean;
   flatShading?: boolean;
+  vertexColors?: boolean;
 }): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({
     color: opts.color,
@@ -512,6 +632,7 @@ export function makePs1Material(opts: {
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1,
     flatShading: opts.flatShading ?? true,
+    vertexColors: opts.vertexColors ?? false,
     dithering: true,
   });
   if (opts.curved !== false) patchCurvedMaterial(mat, Boolean(opts.ps1Snap));

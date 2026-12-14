@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import SpriteText from './art/SpriteText';
 import { Brazier } from './art/Ps1Sky';
+import { OffhandMesh, WeaponMesh } from './art/WeaponMesh';
 import { makeCurvedBasicMaterial } from './art/curvature';
 import { cloneTex, getPs1Texture, makePs1Material } from './art/ps1Textures';
 import { JAIL_CELL, STATIONS, type Station } from './world/layout';
@@ -48,7 +49,7 @@ function NeonStrip({ position, args, color }: { position: [number, number, numbe
   );
 }
 
-function Bunk({ s }: { s: Station }) {
+export function Bunk({ s }: { s: Station }) {
   const m = useMemo(getMats, []);
   const belts = useGame((g) => g.championBelts);
   const echoes = useGame((g) => g.claimedEchoes);
@@ -68,8 +69,10 @@ function Bunk({ s }: { s: Station }) {
       {/* Interior Defrag Pod & Wall Weapon Rack */}
       <mesh position={[-1.05, 0.56, -0.45]} material={m.conduit}><boxGeometry args={[1.65, 0.48, 0.95]} /></mesh>
       <mesh position={[-1.05, 0.85, -0.45]} material={m.banner}><boxGeometry args={[1.45, 0.14, 0.85]} /></mesh>
-      <mesh position={[1.15, 1.75, -1.46]} material={m.chrome}><boxGeometry args={[0.14, 1.45, 0.1]} /></mesh>
-      <mesh position={[1.15, 1.25, -1.46]} material={m.gold}><boxGeometry args={[0.38, 0.08, 0.12]} /></mesh>
+      <group position={[1.15, 2.35, -1.42]} rotation={[0.04, 0.18, 0]}>
+        <WeaponMesh weaponId="proto_wire_blade" accentColor="#4dffa0" coreColor="#4dffa0" weaponTier={4} />
+      </group>
+      <mesh position={[1.15, 1.25, -1.46]} material={m.gold}><boxGeometry args={[0.42, 0.08, 0.14]} /></mesh>
       {/* Mounted Sector Champion Belts on Back Wall */}
       {belts.slice(0, 5).map((bId, i) => (
         <mesh key={bId} position={[-1.2 + i * 0.6, 2.55, -1.48]} material={m.gold}>
@@ -88,7 +91,7 @@ function Bunk({ s }: { s: Station }) {
   );
 }
 
-function Locker({ s }: { s: Station }) {
+export function Locker({ s }: { s: Station }) {
   const m = useMemo(getMats, []);
   return (
     <group>
@@ -97,8 +100,12 @@ function Locker({ s }: { s: Station }) {
       <mesh position={[-1.4, 1.6, 0]} material={m.conduit}><boxGeometry args={[0.18, 2.6, 0.18]} /></mesh>
       <mesh position={[1.4, 1.6, 0]} material={m.conduit}><boxGeometry args={[0.18, 2.6, 0.18]} /></mesh>
       <mesh position={[0, 2.95, 0]} material={m.gold}><boxGeometry args={[3.3, 0.28, 1.4]} /></mesh>
-      <mesh position={[-0.75, 1.55, 0.32]} rotation={[Math.PI / 2, 0, 0]} material={m.gold}><cylinderGeometry args={[0.45, 0.45, 0.08, 8]} /></mesh>
-      <mesh position={[0.65, 1.7, 0.3]} material={m.chrome}><boxGeometry args={[0.14, 1.5, 0.1]} /></mesh>
+      <group position={[-0.75, 1.55, 0.34]} rotation={[Math.PI / 2, 0, Math.PI / 2]}>
+        <OffhandMesh offhandId="tower_scutum" visual="scutum" accentColor="#ffc95c" />
+      </group>
+      <group position={[0.68, 2.28, 0.32]} rotation={[0.06, -0.25, 0]}>
+        <WeaponMesh weaponId="steel_gladius" accentColor="#3ff0ff" coreColor="#3ff0ff" weaponTier={3} />
+      </group>
       <NeonStrip position={[0, 0.45, 0.55]} args={[1.1, 0.1, 0.5]} color={s.color} />
     </group>
   );
@@ -133,7 +140,7 @@ function Yard({ s }: { s: Station }) {
   );
 }
 
-function Smith({ s }: { s: Station }) {
+export function Smith({ s }: { s: Station }) {
   const m = useMemo(getMats, []);
   return (
     <group>
@@ -143,18 +150,36 @@ function Smith({ s }: { s: Station }) {
         <mesh key={i} position={[x, 2.0, z]} material={m.conduit}><boxGeometry args={[0.2, 3.4, 0.2]} /></mesh>
       ))}
       <mesh position={[0, 3.9, 0]} rotation={[0, Math.PI / 4, 0]} material={m.circuit}><coneGeometry args={[3.4, 1.3, 4]} /></mesh>
-      <mesh position={[-1.0, 0.56, 0.9]} material={m.chrome}><boxGeometry args={[0.72, 0.5, 0.44]} /></mesh>
-      <NeonStrip position={[0, 1.08, -0.15]} args={[1.2, 0.12, 0.45]} color={s.color} />
-      <mesh position={[0.45, 2.05, 0]} material={m.conduit}><cylinderGeometry args={[0.045, 0.045, 1.7, 5]} /></mesh>
-      <mesh position={[0.45, 2.95, 0]} material={m.gold}><boxGeometry args={[0.3, 0.24, 0.42]} /></mesh>
-      <mesh position={[1.05, 2.1, 0]} material={m.conduit}><cylinderGeometry args={[0.035, 0.035, 2.0, 5]} /></mesh>
-      <mesh position={[1.05, 3.2, 0]} material={m.chrome}><coneGeometry args={[0.08, 0.28, 4]} /></mesh>
+      {/* Forged Iron Anvil + Glowing Heating Blade */}
+      <mesh position={[-1.05, 0.56, 0.92]} material={m.chrome}><boxGeometry args={[0.78, 0.52, 0.48]} /></mesh>
+      <group position={[-1.02, 0.92, 0.96]} rotation={[Math.PI / 2, 0.28, -0.85]}>
+        <WeaponMesh weaponId="gilded_gladius" accentColor="#ffc95c" coreColor="#ffae33" weaponTier={4} staticHeat={0.85} />
+      </group>
+      <NeonStrip position={[0, 1.08, -0.15]} args={[2.6, 0.10, 0.45]} color={s.color} />
+      {/* Sculpted Forged-Iron Weapon Rack Displaying Heroic Tiers */}
+      <mesh position={[0.45, 2.02, -0.12]} material={m.hullDark}><boxGeometry args={[2.75, 0.14, 0.24]} /></mesh>
+      <mesh position={[0.45, 1.24, -0.12]} material={m.hullDark}><boxGeometry args={[2.75, 0.12, 0.22]} /></mesh>
+      <mesh position={[-0.86, 1.85, -0.12]} material={m.gold}><boxGeometry args={[0.14, 1.75, 0.24]} /></mesh>
+      <mesh position={[1.76, 1.85, -0.12]} material={m.gold}><boxGeometry args={[0.14, 1.75, 0.24]} /></mesh>
+      <group position={[-0.38, 2.48, 0.08]} rotation={[0.08, 0.24, -0.05]}>
+        <WeaponMesh weaponId="obsidian_maul" accentColor="#ff4fd8" coreColor="#ff4fd8" weaponTier={4} />
+      </group>
+      <group position={[0.26, 2.38, 0.08]} rotation={[0.08, 0.18, 0.04]}>
+        <WeaponMesh weaponId="gilded_gladius" accentColor="#ffc95c" coreColor="#ffc95c" weaponTier={4} />
+      </group>
+      <group position={[0.84, 2.46, 0.08]} rotation={[0.08, -0.18, 0.03]}>
+        <WeaponMesh weaponId="crimson_sica" accentColor="#ff3b5c" coreColor="#ff3b5c" weaponTier={3} />
+      </group>
+      <group position={[1.38, 2.74, 0.08]} rotation={[0.08, -0.26, 0]}>
+        <WeaponMesh weaponId="hunter_trident" accentColor="#4dffa0" coreColor="#4dffa0" weaponTier={3} />
+      </group>
+      <pointLight position={[0.35, 2.25, 1.35]} color="#ffbe73" intensity={11} distance={10} decay={1.4} />
       <Brazier position={[-1.5, 0, 1.2]} scale={0.72} color={s.color} light />
     </group>
   );
 }
 
-function Armorer({ s }: { s: Station }) {
+export function Armorer({ s }: { s: Station }) {
   const m = useMemo(getMats, []);
   return (
     <group>
@@ -167,7 +192,12 @@ function Armorer({ s }: { s: Station }) {
       <mesh position={[0, 4.2, 0]} rotation={[0, Math.PI / 4, 0]} material={m.gold}><coneGeometry args={[3.1, 1.0, 4]} /></mesh>
       <mesh position={[-0.9, 1.6, 0.1]} material={m.gold}><cylinderGeometry args={[0.24, 0.18, 0.75, 6]} /></mesh>
       <mesh position={[-0.9, 2.25, 0.1]} material={m.chrome}><cylinderGeometry args={[0.16, 0.18, 0.3, 6]} /></mesh>
-      <mesh position={[0.7, 1.7, 0.25]} rotation={[Math.PI / 2, 0, 0]} material={m.banner}><cylinderGeometry args={[0.55, 0.55, 0.1, 8]} /></mesh>
+      <group position={[0.72, 1.75, 0.32]} rotation={[0, -Math.PI / 2, 0]}>
+        <OffhandMesh offhandId="gilded_scutum" visual="scutum" accentColor="#ffc95c" />
+      </group>
+      <group position={[1.45, 1.55, 0.32]} rotation={[Math.PI / 2, 0, 0]}>
+        <OffhandMesh offhandId="bronze_buckler" visual="buckler" accentColor="#ffc95c" />
+      </group>
       <NeonStrip position={[0, 1.05, 0.5]} args={[1.3, 0.1, 0.2]} color={s.color} />
       <pointLight position={[0, 2.3, 0.7]} color={s.color} intensity={7} distance={12} decay={1.6} />
     </group>

@@ -19,7 +19,9 @@ import {
   stepWeaponProps, throwFighterWeapon, tryExecute, tryPickupWeapon, windupOf,
   type ArenaWeaponProp, type Fighter, type HitEvent, type Intent, type StanceHeight,
 } from './arena/combat';
-import { DashGhosts, GhostPool, ShardPool, SlashPool, SlashRibbons } from './arena/effects';
+import { DashGhosts, GhostPool, ImpactFlashes, ImpactPool, ShardPool, SlashPool, SlashRibbons } from './arena/effects';
+import { WeaponMesh } from './art/WeaponMesh';
+import { getWeaponModel } from './art/weaponModels';
 import { type ArmorKey } from './arena/styles';
 import { buildPlayerMods } from './rpg/stats';
 import { gearFromStyle, resolveLoadout } from './rpg/items';
@@ -761,25 +763,13 @@ function StreetReticle({ targetRef }: { targetRef: { current: { visible: boolean
 function StreetWeaponPropView({ prop }: { prop: ArenaWeaponProp }) {
   const grp = useRef<THREE.Group>(null!);
   const ring = useRef<THREE.Mesh>(null!);
+  const shadow = useRef<THREE.Mesh>(null!);
+  const dent = useRef<THREE.Mesh>(null!);
   const mats = useMemo(() => ({
-    wood: makePs1Material({ color: '#383254', map: getPs1Texture('wood') }),
-    bronze: makePs1Material({ color: '#ffd06b', map: getPs1Texture('bronze'), emissive: '#7a5218', emissiveIntensity: 0.25 }),
-    blade: makePs1Material({ color: '#e8fbff', map: getPs1Texture('bronze'), emissive: prop.color, emissiveIntensity: 0.65 }),
-    ring: makeCurvedBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+    ring: makeCurvedBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
+    shadow: makeCurvedBasicMaterial({ color: '#04020a', transparent: true, opacity: 0.72 }),
+    dent: makeCurvedBasicMaterial({ color: prop.color, transparent: true, opacity: 0.42, side: THREE.DoubleSide }),
   }), [prop.color]);
-
-  useFrame((state) => {
-    const g = grp.current;
-    if (!g) return;
-    g.position.set(prop.x, prop.y, prop.z);
-    g.rotation.set(prop.flying ? Math.PI / 2 : 0.18, prop.yaw, prop.flying ? prop.spin : state.clock.elapsedTime * 2.2);
-    if (ring.current) {
-      ring.current.visible = !prop.flying;
-      ring.current.position.set(prop.x, 0.04, prop.z);
-      const pulse = 1 + Math.sin(state.clock.elapsedTime * 8) * 0.14;
-      ring.current.scale.set(pulse, pulse, 1);
-    }
-  });
 
   const fam = prop.gear?.visuals.weapon ?? (
     prop.style === 'executioner' ? 'warhammer'
@@ -788,35 +778,65 @@ function StreetWeaponPropView({ prop }: { prop: ArenaWeaponProp }) {
     : prop.style === 'dimachaerus' ? 'twinSica'
     : 'gladius'
   );
+  const bundle = useMemo(
+    () => getWeaponModel(prop.gear?.visuals.weaponId, fam),
+    [prop.gear?.visuals.weaponId, fam],
+  );
+  const isHammer = fam === 'warhammer';
+
+  useFrame((state) => {
+    const g = grp.current;
+    if (!g) return;
+    if (prop.flying) {
+      g.position.set(prop.x, prop.y, prop.z);
+      g.rotation.set(Math.PI / 2, prop.yaw, prop.spin);
+    } else if (isHammer) {
+      const tilt = 1.18;
+      const liftY = -bundle.tipY * Math.cos(tilt) + 0.16;
+      g.position.set(prop.x, liftY, prop.z);
+      g.rotation.set(0.14, prop.yaw + 0.12, tilt);
+    } else {
+      const tilt = 0.36;
+      const liftY = -bundle.tipY * Math.cos(tilt) - 0.05;
+      g.position.set(prop.x, liftY, prop.z);
+      g.rotation.set(0.14, prop.yaw + state.clock.elapsedTime * 0.45, tilt);
+    }
+    if (ring.current) {
+      ring.current.visible = !prop.flying;
+      ring.current.position.set(prop.x, 0.032, prop.z);
+      const pulse = 1 + Math.sin(state.clock.elapsedTime * 7) * 0.12;
+      ring.current.scale.set(pulse, pulse, 1);
+    }
+    if (shadow.current) {
+      shadow.current.visible = !prop.flying;
+      shadow.current.position.set(prop.x, 0.024, prop.z);
+    }
+    if (dent.current) {
+      dent.current.visible = !prop.flying;
+      dent.current.position.set(prop.x, 0.030, prop.z);
+    }
+  });
 
   return (
     <group>
       <group ref={grp}>
-        {fam === 'warhammer' ? (
-          <group>
-            <mesh material={mats.wood}><cylinderGeometry args={[0.04, 0.04, 1.32, 5]} /></mesh>
-            <mesh position={[0, -0.62, 0]} material={mats.bronze}><boxGeometry args={[0.28, 0.24, 0.48]} /></mesh>
-          </group>
-        ) : fam === 'trident' ? (
-          <group>
-            <mesh material={mats.wood}><cylinderGeometry args={[0.032, 0.032, 1.5, 5]} /></mesh>
-            <mesh position={[0, -0.74, 0]} material={mats.bronze}><boxGeometry args={[0.34, 0.06, 0.06]} /></mesh>
-            <mesh position={[0, -0.88, 0]} rotation={[Math.PI, 0, 0]} material={mats.blade}><coneGeometry args={[0.06, 0.3, 4]} /></mesh>
-          </group>
-        ) : fam === 'spear' ? (
-          <group>
-            <mesh material={mats.wood}><cylinderGeometry args={[0.032, 0.032, 1.6, 5]} /></mesh>
-            <mesh position={[0, -0.85, 0]} rotation={[Math.PI, 0, 0]} material={mats.blade}><coneGeometry args={[0.08, 0.28, 4]} /></mesh>
-          </group>
-        ) : (
-          <group>
-            <mesh position={[0, 0.25, 0]} material={mats.bronze}><boxGeometry args={[0.20, 0.045, 0.07]} /></mesh>
-            <mesh position={[0, -0.15, 0]} material={mats.blade}><boxGeometry args={[0.06, 0.78, 0.075]} /></mesh>
-          </group>
-        )}
+        <WeaponMesh
+          weaponId={prop.gear?.visuals.weaponId}
+          family={fam}
+          accentColor={prop.color}
+          coreColor={prop.gear?.coreColor}
+          weaponTier={prop.gear?.weaponTier ?? 1}
+          ps1Snap
+        />
       </group>
+      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} material={mats.shadow}>
+        <circleGeometry args={[0.36, 8]} />
+      </mesh>
+      <mesh ref={dent} rotation={[-Math.PI / 2, 0, 0]} material={mats.dent}>
+        <ringGeometry args={[0.14, 0.26, 6]} />
+      </mesh>
       <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} material={mats.ring}>
-        <ringGeometry args={[0.34, 0.48, 12]} />
+        <ringGeometry args={[0.42, 0.52, 8]} />
       </mesh>
     </group>
   );
@@ -991,6 +1011,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     shards: new ShardPool(),
     slashes: new SlashPool(),
     ghosts: new GhostPool(),
+    impacts: new ImpactPool(),
     debris: new StreetDebrisPool(),
     shardMat: makeCurvedBasicMaterial({ color: '#ffffff' }),
     debrisMat: makeCurvedBasicMaterial({ color: '#ffffff' }),
@@ -1286,7 +1307,9 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     const triggerHitFeedback = (ev: HitEvent, victimColor: string, isPlayerVictim: boolean, hitNpc?: CityNpc) => {
       const yfx = 1.32 + (isPlayerVictim ? p.airY : hitNpc?.fighter.airY ?? 0);
       const color = ev.type === 'parry' ? '#ffc95c' : ev.type === 'guardBreak' ? '#ff9f43' : ev.riposte ? '#ffc95c' : victimColor;
+      const isHeavyImpact = ev.type === 'kill' || ev.type === 'parry' || ev.type === 'guardBreak' || ev.heavy || ev.riposte || Boolean(ev.severed || ev.decap);
       fx.shards.burst(ev.x, yfx, ev.z, ev.type === 'kill' || ev.decap ? 30 : ev.type === 'parry' ? 22 : 12, ev.type === 'kill' ? 10 : 6.2, color, ev.dx, ev.dz);
+      fx.impacts.spawn(ev.x, yfx, ev.z, color, isHeavyImpact);
       if (ev.weaponDropped) {
         const dropId = ev.type === 'parry' ? ev.attacker : ev.victim;
         const dropFighter = dropId === p.id ? p : activeNpcs.find((n) => n.fighter.id === dropId)?.fighter;
@@ -2099,6 +2122,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     fx.debris.update(vfxDt, debrisMesh.current);
     fx.slashes.update(vfxDt);
     fx.ghosts.update(vfxDt);
+    fx.impacts.update(s.hitstop > 0 ? 0 : vfxDt);
 
     if (propVer !== s.propVersion) setPropVer(s.propVersion);
 
@@ -2312,9 +2336,11 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         auraId={cosmetics.auraId}
         trailColor={playerTrailHex}
         upgradeGlow={upgradeGlow}
+        weaponTier={playerGear.weaponTier}
         scale={playerGear.scale}
       />
       <SlashRibbons pool={fx.slashes} />
+      <ImpactFlashes pool={fx.impacts} />
       <DashGhosts pool={fx.ghosts} />
       {sim.current?.weaponProps.map((pr) => <StreetWeaponPropView key={pr.id} prop={pr} />)}
       <instancedMesh ref={shardMesh} args={[undefined, undefined, ShardPool.CAP]} material={fx.shardMat} frustumCulled={false}>

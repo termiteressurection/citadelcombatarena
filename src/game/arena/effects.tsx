@@ -22,7 +22,7 @@ export class ShardPool {
       this.shards.push({
         x, y, z,
         vx: Math.cos(a) * sp * e + dirX * speed * 0.5, vy: Math.random() * sp * 0.9 + 1.5, vz: Math.sin(a) * sp * e + dirZ * speed * 0.5,
-        life: 0, max: 0.7 + Math.random() * 0.7, s: 0.07 + Math.random() * 0.12, color: Math.random() < 0.25 ? new THREE.Color('#ffffff') : c,
+        life: 0, max: 0.7 + Math.random() * 0.7, s: 0.055 + Math.random() * 0.09, color: Math.random() < 0.25 ? new THREE.Color('#ffffff') : c,
       });
     }
   }
@@ -41,7 +41,7 @@ export class ShardPool {
       const k = 1 - s.life / s.max;
       this.dummy.position.set(s.x, s.y, s.z);
       this.dummy.rotation.set(s.life * 9, s.life * 7, 0);
-      this.dummy.scale.setScalar(s.s * k * 1.6);
+      this.dummy.scale.setScalar(s.s * k * 1.45);
       this.dummy.updateMatrix();
       mesh.setMatrixAt(w, this.dummy.matrix);
       mesh.setColorAt(w, s.color);
@@ -68,6 +68,49 @@ interface SlashSlot {
   color: THREE.Color;
   life: number;
   max: number;
+}
+
+/** Builds a tapered crescent-wedge smear geometry (razor point at tail -> blazing edge at head). */
+function buildTaperedCrescentGeo(rInnerBase: number, rOuterMax: number, sweepRad: number, segs = 22, isCore = false): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const cHeadOuter = new THREE.Color('#ffffff');
+  const cMidOuter = new THREE.Color('#ffffff');
+  const cTail = new THREE.Color('#8ea2d6');
+  const cInner = new THREE.Color('#4a547d');
+
+  const pt = (i: number, edge: 'in' | 'out') => {
+    const t = i / segs; // 0 = tail, 1 = leading razor edge
+    const ang = -sweepRad * 0.55 + t * sweepRad;
+    const widthGrow = Math.pow(t, 0.45) * (1 - Math.pow(Math.max(0, t - 0.94) / 0.06, 2) * 0.35);
+    const span = (rOuterMax - rInnerBase) * (isCore ? 0.42 : 1.0);
+    const rOut = rInnerBase + 0.14 + (rOuterMax - (rInnerBase + 0.14)) * widthGrow;
+    const rIn = isCore ? rOut - Math.max(0.08, span * widthGrow) : THREE.MathUtils.lerp(rOut - 0.04, rInnerBase, Math.pow(t, 0.35));
+    const r = edge === 'out' ? rOut : rIn;
+    const x = Math.sin(ang) * r;
+    const z = Math.cos(ang) * r;
+    const c = edge === 'out'
+      ? cTail.clone().lerp(t > 0.52 ? cHeadOuter : cMidOuter, Math.pow(t, 0.38))
+      : cTail.clone().lerp(cInner, 0.55);
+    return { x, y: 0, z, c };
+  };
+
+  const pushTri = (a: ReturnType<typeof pt>, b: ReturnType<typeof pt>, c: ReturnType<typeof pt>) => {
+    pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    col.push(a.c.r, a.c.g, a.c.b, b.c.r, b.c.g, b.c.b, c.c.r, c.c.g, c.c.b);
+  };
+
+  for (let i = 0; i < segs; i++) {
+    const i0 = pt(i, 'in'), o0 = pt(i, 'out');
+    const i1 = pt(i + 1, 'in'), o1 = pt(i + 1, 'out');
+    pushTri(i0, o0, o1);
+    pushTri(i0, o1, i1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** Curved neon blade ribbons and bash/parry shockwaves, pooled with zero per-frame allocations. */
@@ -106,43 +149,45 @@ export class SlashPool {
 
 export function SlashRibbons({ pool }: { pool: SlashPool }) {
   const roots = useRef<(THREE.Group | null)[]>([]);
+  const inkArcs = useRef<(THREE.Mesh | null)[]>([]);
   const arcs = useRef<(THREE.Mesh | null)[]>([]);
   const coreArcs = useRef<(THREE.Mesh | null)[]>([]);
   const rings = useRef<(THREE.Mesh | null)[]>([]);
   const lances = useRef<(THREE.Mesh | null)[]>([]);
 
-  const { arcGeo, coreArcGeo, ringGeo, lanceGeo, mats, coreMats } = useMemo(() => {
-    const a = new THREE.RingGeometry(0.92, 2.42, 20, 1, -1.12, 2.24);
-    a.rotateX(-Math.PI / 2);
-    a.rotateY(-Math.PI / 2);
-    const ca = new THREE.RingGeometry(1.48, 1.9, 20, 1, -1.0, 2.0);
-    ca.rotateX(-Math.PI / 2);
-    ca.rotateY(-Math.PI / 2);
+  const { arcGeo, coreArcGeo, ringGeo, lanceGeo, inkMats, mats, coreMats } = useMemo(() => {
+    const a = buildTaperedCrescentGeo(0.92, 2.52, 2.38, 22, false);
+    const ca = buildTaperedCrescentGeo(1.38, 2.58, 2.15, 22, true);
     const r = new THREE.RingGeometry(0.45, 0.96, 24);
     r.rotateX(-Math.PI / 2);
     const l = new THREE.ConeGeometry(0.24, 2.8, 5);
     l.translate(0, 1.4, 0);
     l.rotateX(Math.PI / 2);
+    const ims = Array.from({ length: SlashPool.CAP }, () => makeCurvedBasicMaterial({
+      color: '#080612', transparent: true, opacity: 0,
+      depthWrite: false, side: THREE.DoubleSide,
+    }));
     const ms = Array.from({ length: SlashPool.CAP }, () => makeCurvedBasicMaterial({
-      color: '#ffffff', transparent: true, opacity: 0,
+      color: '#ffffff', transparent: true, opacity: 0, vertexColors: true,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     }));
     const cms = Array.from({ length: SlashPool.CAP }, () => makeCurvedBasicMaterial({
-      color: '#ffffff', transparent: true, opacity: 0,
+      color: '#ffffff', transparent: true, opacity: 0, vertexColors: true,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     }));
-    return { arcGeo: a, coreArcGeo: ca, ringGeo: r, lanceGeo: l, mats: ms, coreMats: cms };
+    return { arcGeo: a, coreArcGeo: ca, ringGeo: r, lanceGeo: l, inkMats: ims, mats: ms, coreMats: cms };
   }, []);
 
   useFrame(() => {
     for (let i = 0; i < SlashPool.CAP; i++) {
       const s = pool.slots[i];
       const root = roots.current[i];
+      const ink = inkArcs.current[i];
       const arc = arcs.current[i];
       const core = coreArcs.current[i];
       const ring = rings.current[i];
       const lance = lances.current[i];
-      if (!root || !arc || !core || !ring || !lance) continue;
+      if (!root || !ink || !arc || !core || !ring || !lance) continue;
       if (!s.active) {
         root.visible = false;
         continue;
@@ -153,13 +198,15 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
 
       const p = Math.min(1, s.life / s.max);
       const fade = (1 - p) * (1 - p);
+      inkMats[i].opacity = fade * 0.56;
       const mat = mats[i];
       mat.color.copy(s.color);
-      mat.opacity = fade * 0.95;
-      coreMats[i].opacity = fade * 0.85;
+      mat.opacity = fade * 0.96;
+      coreMats[i].opacity = fade * 0.92;
 
       const motion = s.kind === 'parry' ? 'parry' : s.motion ?? moveOf(s.style, s.kind).motion;
       if (motion === 'bash' || motion === 'parry' || motion === 'netThrow') {
+        ink.visible = false;
         arc.visible = false;
         core.visible = false;
         lance.visible = false;
@@ -167,6 +214,7 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
         const sc = s.kind === 'parry' ? 0.75 + p * 3.1 : motion === 'netThrow' ? 0.9 + p * 3.8 : 0.65 + p * 2.1;
         ring.scale.setScalar(sc);
       } else if (motion === 'thrust') {
+        ink.visible = false;
         arc.visible = false;
         core.visible = false;
         ring.visible = false;
@@ -176,6 +224,7 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
         lance.position.set(0, 0.05, 0.35 + p * 0.85);
         lance.scale.set(heavyThrust ? 1.35 : 0.9, heavyThrust ? 1.35 : 0.9, fwdBoost * (s.kind === 'heavy' ? 1.45 : 1.0));
       } else {
+        ink.visible = true;
         arc.visible = true;
         core.visible = true;
         ring.visible = motion === 'crush' && p > 0.2;
@@ -202,6 +251,9 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
           arc.rotation.set(0, THREE.MathUtils.lerp(-0.55, 0.55, p), 0.24);
           arc.scale.setScalar(1.0 * stScale);
         }
+        ink.position.set(arc.position.x, arc.position.y - 0.012, arc.position.z);
+        ink.rotation.copy(arc.rotation);
+        ink.scale.copy(arc.scale).multiplyScalar(1.04);
         core.position.copy(arc.position);
         core.rotation.copy(arc.rotation);
         core.scale.copy(arc.scale);
@@ -213,10 +265,190 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
     <group>
       {pool.slots.map((_, i) => (
         <group key={i} ref={(el) => { roots.current[i] = el; }} visible={false}>
+          <mesh ref={(el) => { inkArcs.current[i] = el; }} geometry={arcGeo} material={inkMats[i]} />
           <mesh ref={(el) => { arcs.current[i] = el; }} geometry={arcGeo} material={mats[i]} />
           <mesh ref={(el) => { coreArcs.current[i] = el; }} geometry={coreArcGeo} material={coreMats[i]} />
           <mesh ref={(el) => { rings.current[i] = el; }} geometry={ringGeo} material={mats[i]} />
           <mesh ref={(el) => { lances.current[i] = el; }} geometry={lanceGeo} material={mats[i]} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+interface ImpactSlot {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  color: THREE.Color;
+  heavy: boolean;
+  life: number;
+  max: number;
+  decalLife: number;
+  decalMax: number;
+  rot: number;
+}
+
+function buildCrossStarGeo(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const cCenter = new THREE.Color('#ffffff');
+  const cTip = new THREE.Color('#ffd866');
+  const pushTri = (a: [number, number, number], b: [number, number, number], c: [number, number, number], ca: THREE.Color, cb: THREE.Color, cc: THREE.Color) => {
+    pos.push(...a, ...b, ...c);
+    col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b);
+  };
+  const arms: [number, number, number, number][] = [
+    [0, 1.0, -0.14, 0.14],
+    [1.0, 0, 0.14, -0.14],
+    [0, -1.0, 0.14, 0.14],
+    [-1.0, 0, -0.14, -0.14],
+  ];
+  for (const [tx, ty, sx, sy] of arms) {
+    const tip: [number, number, number] = [tx, ty, 0];
+    const p1: [number, number, number] = [sx, sy, 0];
+    const p2: [number, number, number] = [-sx, -sy, 0];
+    pushTri([0, 0, 0], p1, tip, cCenter, cCenter, cTip);
+    pushTri([0, 0, 0], tip, p2, cCenter, cTip, cCenter);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+/** Sector-Stamp Impact: crisp 4-point Cross-Star flash + Hex-Memory fracture ring + ground scorch decal. */
+export class ImpactPool {
+  static readonly CAP = 8;
+  readonly slots: ImpactSlot[] = Array.from({ length: ImpactPool.CAP }, () => ({
+    active: false, x: 0, y: 1.25, z: 0, color: new THREE.Color('#ffc95c'),
+    heavy: false, life: 0, max: 0.24, decalLife: 0, decalMax: 2.4, rot: 0,
+  }));
+
+  spawn(x: number, y: number, z: number, color: string, heavy = false): void {
+    let slot = this.slots.find((s) => !s.active);
+    if (!slot) {
+      slot = this.slots.reduce((a, b) => (a.life / a.max > b.life / b.max ? a : b));
+    }
+    slot.active = true;
+    slot.x = x;
+    slot.y = y;
+    slot.z = z;
+    slot.color.set(color);
+    slot.heavy = heavy;
+    slot.life = 0;
+    slot.max = heavy ? 0.28 : 0.20;
+    slot.decalLife = heavy ? 0 : 99;
+    slot.decalMax = 2.4;
+    slot.rot = Math.random() * Math.PI;
+  }
+
+  update(dt: number): void {
+    for (const s of this.slots) {
+      if (!s.active) continue;
+      s.life += dt;
+      s.decalLife += dt;
+      if (s.life >= s.max && (!s.heavy || s.decalLife >= s.decalMax)) {
+        s.active = false;
+      }
+    }
+  }
+}
+
+export function ImpactFlashes({ pool }: { pool: ImpactPool }) {
+  const starRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const ringRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const decalRefs = useRef<(THREE.Group | null)[]>([]);
+
+  const { starGeo, ringGeo, scorchGeo, crackGeo, starMats, ringMats, scorchMats, crackMats } = useMemo(() => {
+    const sg = buildCrossStarGeo();
+    const rg = new THREE.RingGeometry(0.32, 0.56, 8);
+    const sc = new THREE.CircleGeometry(0.68, 8);
+    sc.rotateX(-Math.PI / 2);
+    const cr = new THREE.RingGeometry(0.55, 0.78, 8);
+    cr.rotateX(-Math.PI / 2);
+
+    const sms = Array.from({ length: ImpactPool.CAP }, () => makeCurvedBasicMaterial({
+      color: '#ffffff', transparent: true, opacity: 0, vertexColors: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    }));
+    const rms = Array.from({ length: ImpactPool.CAP }, () => makeCurvedBasicMaterial({
+      color: '#ffc95c', transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    }));
+    const scms = Array.from({ length: ImpactPool.CAP }, () => makeCurvedBasicMaterial({
+      color: '#06040c', transparent: true, opacity: 0, depthWrite: false,
+    }));
+    const crms = Array.from({ length: ImpactPool.CAP }, () => makeCurvedBasicMaterial({
+      color: '#ffae33', transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    }));
+    return { starGeo: sg, ringGeo: rg, scorchGeo: sc, crackGeo: cr, starMats: sms, ringMats: rms, scorchMats: scms, crackMats: crms };
+  }, []);
+
+  useFrame(({ camera }) => {
+    for (let i = 0; i < ImpactPool.CAP; i++) {
+      const s = pool.slots[i];
+      const star = starRefs.current[i];
+      const ring = ringRefs.current[i];
+      const decal = decalRefs.current[i];
+      if (!star || !ring || !decal) continue;
+
+      if (!s.active) {
+        star.visible = false;
+        ring.visible = false;
+        decal.visible = false;
+        continue;
+      }
+
+      const burstAlive = s.life < s.max;
+      star.visible = burstAlive && s.life < s.max * 0.58;
+      ring.visible = burstAlive;
+
+      if (burstAlive) {
+        const p = Math.min(1, s.life / s.max);
+        const sp = Math.min(1, s.life / (s.max * 0.58));
+        star.position.set(s.x, s.y, s.z);
+        star.quaternion.copy(camera.quaternion);
+        star.rotateZ(s.rot);
+        const starSc = (s.heavy ? 1.15 : 0.72) * (0.45 + Math.sin(sp * Math.PI) * 0.85);
+        star.scale.setScalar(starSc);
+        starMats[i].color.copy(s.color).lerp(new THREE.Color('#ffffff'), 0.45);
+        starMats[i].opacity = (1 - sp) * 0.98;
+
+        ring.position.set(s.x, s.y, s.z);
+        ring.quaternion.copy(camera.quaternion);
+        ring.rotateZ(s.rot * 0.5);
+        ring.scale.setScalar((s.heavy ? 1.0 : 0.65) + p * (s.heavy ? 2.5 : 1.5));
+        ringMats[i].color.copy(s.color);
+        ringMats[i].opacity = (1 - p) * (1 - p) * 0.92;
+      }
+
+      const decalAlive = s.heavy && s.decalLife < s.decalMax;
+      decal.visible = decalAlive;
+      if (decalAlive) {
+        const dp = Math.min(1, s.decalLife / s.decalMax);
+        const fade = dp < 0.25 ? 1 : 1 - (dp - 0.25) / 0.75;
+        decal.position.set(s.x, 0.036, s.z);
+        decal.rotation.set(0, s.rot, 0);
+        scorchMats[i].opacity = fade * 0.72;
+        crackMats[i].color.copy(s.color);
+        crackMats[i].opacity = fade * 0.68;
+      }
+    }
+  });
+
+  return (
+    <group>
+      {pool.slots.map((_, i) => (
+        <group key={i}>
+          <mesh ref={(el) => { starRefs.current[i] = el; }} visible={false} geometry={starGeo} material={starMats[i]} />
+          <mesh ref={(el) => { ringRefs.current[i] = el; }} visible={false} geometry={ringGeo} material={ringMats[i]} />
+          <group ref={(el) => { decalRefs.current[i] = el; }} visible={false}>
+            <mesh geometry={scorchGeo} material={scorchMats[i]} />
+            <mesh position={[0, 0.004, 0]} geometry={crackGeo} material={crackMats[i]} />
+          </group>
         </group>
       ))}
     </group>
