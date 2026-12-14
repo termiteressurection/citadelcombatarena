@@ -23,6 +23,15 @@ import { ArmorMeshHandle, BodyArmorMesh, HelmMesh } from './art/ArmorMesh';
 import { getLimbArmorGeos } from './art/armorModels';
 import { getWeaponModel } from './art/weaponModels';
 import { OffhandMesh, WeaponMesh, type WeaponMeshHandle } from './art/WeaponMesh';
+import {
+  createDefaultRigPose,
+  createGladiatorAnimRuntime,
+  evaluateGladiatorPose,
+  resolveStyleFromGear,
+  solveLeftArmTwoHandIK,
+  stepSpringChain,
+  type ArmIKResult,
+} from './art/gladiatorAnim';
 
 export type LimbPose = Record<LimbKey, { ratio: number; severed: boolean }>;
 
@@ -97,6 +106,17 @@ export interface Pose {
   cycleSpeed01?: number;
   cycleTurbo?: boolean;
   cycleDrift?: boolean;
+  /** Real horizontal ground speed (m/s) for velocity-coupled gait */
+  speedMps?: number;
+  /** Fighter-local horizontal acceleration for start-up lean & hard-brake skid */
+  accelLocalX?: number;
+  accelLocalZ?: number;
+  /** Remaining global hitstop seconds for pose-lock + micro impact recoil */
+  hitstop?: number;
+  /** Remaining active parry deflect choreography seconds */
+  parryDeflectT?: number;
+  /** Vertical airborne velocity for cape/ribbon air drag */
+  airVy?: number;
 }
 
 export interface GladiatorHandle { group: THREE.Group; pose: Pose; setMoving: (speed01: number) => void }
@@ -169,26 +189,34 @@ export const Gladiator = forwardRef<GladiatorHandle, {
     corruptedShell = false,
     seed = 0,
     scale = 1,
-    style = 'murmillo',
+    style,
     gear,
     civilian = false,
     sheathed = false,
     appearance,
   }, ref) {
     const armed = !civilian && !sheathed;
-    const v = civilian ? CIVILIAN_VISUALS : (gear ?? gearFromStyle(style).visuals);
+    const v = civilian ? CIVILIAN_VISUALS : (gear ?? gearFromStyle(style ?? 'murmillo').visuals);
+    const activeStyle = resolveStyleFromGear(style, v.weapon);
     const weaponBundle = useMemo(() => getWeaponModel(v.weaponId, v.weapon), [v.weaponId, v.weapon]);
     const limbArmors = useMemo(getLimbArmorGeos, []);
     const charGeos = useMemo(getPs1CharGeos, []);
     const group = useRef<THREE.Group>(null!);
     const root = useRef<THREE.Group>(null!);
-    const upper = useRef<THREE.Group>(null!);
+    const waist = useRef<THREE.Group>(null!);
+    const chest = useRef<THREE.Group>(null!);
     const head = useRef<THREE.Group>(null!);
     const hipL = useRef<THREE.Group>(null!), hipR = useRef<THREE.Group>(null!);
     const kneeL = useRef<THREE.Group>(null!), kneeR = useRef<THREE.Group>(null!);
     const footL = useRef<THREE.Group>(null!), footR = useRef<THREE.Group>(null!);
+    const clavL = useRef<THREE.Group>(null!), clavR = useRef<THREE.Group>(null!);
     const shL = useRef<THREE.Group>(null!), shR = useRef<THREE.Group>(null!);
     const elL = useRef<THREE.Group>(null!), elR = useRef<THREE.Group>(null!);
+    const wristL = useRef<THREE.Group>(null!), wristR = useRef<THREE.Group>(null!);
+    const haftTargetRef = useRef<THREE.Group>(null!);
+    const ponytailRef = useRef<THREE.Group>(null!);
+    const accScarfRef = useRef<THREE.Mesh>(null!);
+    const accHalfCapeRef = useRef<THREE.Group>(null!);
     const helmGroup = useRef<THREE.Group>(null!);
     const pauldronGroup = useRef<THREE.Group>(null!);
     const shieldTrim = useRef<THREE.Group>(null!);
@@ -214,10 +242,15 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       { life: 0, x: 0, z: 0 },
     ]);
     const dustIdx = useRef(0);
-    const prevSinL = useRef(0);
+
+    const animRuntime = useRef(createGladiatorAnimRuntime());
+    const targetPose = useRef(createDefaultRigPose());
+    const ikResult = useRef<ArmIKResult>({ shLX: 0, shLY: 0, shLZ: 0, elLX: 0, valid: false });
+    const ikWorldPos = useRef(new THREE.Vector3());
+    const ikInvClavL = useRef(new THREE.Matrix4());
+    const ikLocalPos = useRef(new THREE.Vector3());
 
     const speed = useRef(0);
-    const phase = useRef(0);
     const pose = useRef<Pose>({
       state: 'idle', atk: null, progress: 0,
       block: 0, telegraph: 0, hurt: 0, stance: 0,
@@ -421,516 +454,80 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       const spr = THREE.MathUtils.clamp(p.sprint ?? 0, 0, 1);
       const turn = THREE.MathUtils.clamp(p.turnRate ?? 0, -1.5, 1.5);
       const squash = THREE.MathUtils.clamp(p.landSquash ?? 0, 0, 1);
-
-      phase.current += dt * (moveMag > 0.03 ? (5.2 + moveMag * 5.6 + spr * 2.4) : 2.1);
-      const legPhaseL = phase.current;
-      const legPhaseR = phase.current + Math.PI;
-      const sinL = Math.sin(legPhaseL);
-      const cosL = Math.cos(legPhaseL);
-      const sinR = -sinL;
-      const cosR = -cosL;
-      const sw = sinL * moveMag;
-      const breath = Math.sin(phase.current);
-
-      // 2-peak knee biomechanics: swing-through knee fold + stance load-absorption flex
-      const swingFlex = (arg: number) => Math.pow(Math.max(0, Math.cos(arg - 0.35)), 1.35);
-      const loadFlex = (arg: number) => Math.pow(Math.max(0, -Math.cos(arg + 0.55)), 1.6);
-
-      const strideAmp = (0.58 + spr * 0.36) * moveMag;
-
-      // Athletic 7.5-head ready stance (boots grounded cleanly on y = 0)
-      let pelvisY =
-        1.015
-        - 0.11 * st
-        - spr * 0.08 * moveMag
-        - squash * 0.24
-        + Math.abs(cosL) * 0.055 * moveMag * (1 - squash)
-        + (1 - moveMag) * (breath * 0.012 - 0.012);
-      let rootZ = 0;
-      let rootPitch = (0.07 + spr * 0.16) * lvz;
-      let rootYaw = -sw * (0.11 + spr * 0.08) + turn * 0.14 * (0.4 + 0.6 * moveMag);
-      let rootRoll = -lvx * 0.14 - turn * 0.24 * (0.35 + 0.65 * moveMag) + sw * 0.045;
-
-      let upperX = 0.14 * st + (0.14 + spr * 0.20) * lvz + squash * 0.28 + (1 - moveMag) * breath * 0.018;
-      let upperY = -0.28 * st + 0.08 * (1 - st) - rootYaw * 0.85;
-      let upperZ = turn * 0.08 * moveMag;
-      let headX = -upperX * 0.48;
-      let headY: number | undefined;
-
-      // Left leg (+X), Right leg (-X): articulated hips, 2-peak knees & heel/toe ankles
-      let hipLX = (-0.22 * st - 0.06 * (1 - st)) * (1 - moveMag * 0.35) - sw * strideAmp - squash * 0.52;
-      let hipRX = (0.20 * st + 0.08 * (1 - st)) * (1 - moveMag * 0.35) + sw * strideAmp - squash * 0.48;
-      let hipLZ = 0.08 * st + sinL * Math.abs(lvx) * 0.32;
-      let hipRZ = -0.08 * st - sinL * Math.abs(lvx) * 0.32;
-      let kneeLX =
-        (0.17 + 0.20 * st + (1 - st) * breath * 0.03) * (1 - moveMag * 0.45)
-        + (swingFlex(legPhaseL) * (0.94 + spr * 0.42) + loadFlex(legPhaseL) * 0.30) * moveMag
-        + squash * 0.88;
-      let kneeRX =
-        (0.15 + 0.14 * st - (1 - st) * breath * 0.02) * (1 - moveMag * 0.45)
-        + (swingFlex(legPhaseR) * (0.94 + spr * 0.42) + loadFlex(legPhaseR) * 0.30) * moveMag
-        + squash * 0.82;
-      let footLX = (-sinL * 0.34 + Math.max(0, cosL) * 0.18) * moveMag - squash * 0.34;
-      let footRX = (-sinR * 0.34 + Math.max(0, cosR) * 0.18) * moveMag - squash * 0.34;
-
-      // Left arm (+X): contralateral sprint/walk swing against Left Leg
       const parryStance = p.state === 'idle' ? (p.parryReady ?? 0) : 0;
-      const idleArmSwingL = sw * (0.44 + spr * 0.38) * (1 - st * 0.45);
-      let shLX = THREE.MathUtils.lerp(-0.32 * st + idleArmSwingL, -0.92, p.block);
-      let shLY = THREE.MathUtils.lerp(0, -0.35, p.block);
-      let shLZ = THREE.MathUtils.lerp(0.22, 0.05, p.block);
-      let elLX = THREE.MathUtils.lerp(-0.44 - 0.46 * st - (spr * 0.62 + Math.max(0, -sinL) * 0.42) * moveMag, -1.25, p.block);
-      if (parryStance > 0.1) {
-        shLX = THREE.MathUtils.lerp(shLX, -1.22, parryStance);
-        shLY = THREE.MathUtils.lerp(shLY, -0.58, parryStance);
-        elLX = THREE.MathUtils.lerp(elLX, -0.92, parryStance);
+      const isHitstop = (p.hitstop ?? 0) > 0.001;
+
+      if (!isHitstop) {
+        evaluateGladiatorPose(
+          {
+            dt,
+            elapsedTime: clock.elapsedTime,
+            style: activeStyle,
+            species: activeSpecies,
+            elfOrcMorph: activeMorph,
+            weapon: v.weapon,
+            state: p.state,
+            atk: p.atk,
+            motion: p.motion ?? (p.atk ? moveOf(activeStyle, p.atk).motion : undefined),
+            progress: p.progress,
+            block: p.block,
+            telegraph: p.telegraph,
+            hurt: p.hurt,
+            stance: st,
+            localVx: lvx,
+            localVz: lvz,
+            speedMps: p.speedMps ?? moveMag * 5.2,
+            accelLocalX: p.accelLocalX ?? 0,
+            accelLocalZ: p.accelLocalZ ?? 0,
+            dodgeLocalX: p.dodgeLocalX,
+            dodgeLocalZ: p.dodgeLocalZ,
+            sprint: spr,
+            turnRate: turn,
+            landSquash: squash,
+            parryReady: parryStance,
+            parryDeflectT: p.parryDeflectT ?? 0,
+            riposte: p.riposte ?? 0,
+            dazed: p.dazed ?? 0,
+            guardHeight: p.guardHeight ?? 'mid',
+            weaponDisarmed: Boolean(p.weaponDisarmed),
+            airY: p.airY ?? 0,
+            airVy: p.airVy ?? 0,
+            diveKicking: Boolean(p.diveKicking),
+            wallSplat: p.wallSplat ?? 0,
+            hitReaction: p.hitReaction,
+            hitReactionT: p.hitReactionT ?? 0,
+            finisherChoreo: p.finisherChoreo,
+            finisherT: p.finisherT ?? 0,
+            taunting: p.taunting ?? 0,
+            ridingCycle: Boolean(p.ridingCycle),
+            cycleLean: p.cycleLean ?? 0,
+            cycleSpeed01: p.cycleSpeed01 ?? 0,
+            cycleTurbo: Boolean(p.cycleTurbo),
+            cycleDrift: Boolean(p.cycleDrift),
+            legLBroken: (limbs?.legL.ratio ?? 1) <= 0,
+            legRBroken: (limbs?.legR.ratio ?? 1) <= 0,
+            armRCrippled: (limbs?.armR.ratio ?? 1) <= 0 && !(limbs?.armR.severed),
+            hasTwinWeapon: v.weapon === 'twinSica',
+          },
+          animRuntime.current,
+          targetPose.current,
+        );
       }
 
-      // Right arm (-X): contralateral sprint/walk swing against Right Leg
-      const idleArmSwingR = -sw * (0.44 + spr * 0.38) * (1 - st * 0.45);
-      let shRX = -0.38 * st + idleArmSwingR;
-      let shRY = 0;
-      let shRZ = -0.22 - 0.08 * st;
-      let elRX = -0.44 - 0.36 * st - (spr * 0.62 + Math.max(0, sinL) * 0.42) * moveMag;
+      const tp = targetPose.current;
+      const rt = animRuntime.current;
+      const sinL = Math.sin(rt.phase);
 
-      if (st > 0.3 && p.state === 'idle') {
-        const gh = p.guardHeight ?? 'mid';
-        if (gh === 'high') {
-          shRX -= 0.72; shRZ += 0.12; elRX -= 0.25; upperX -= 0.08;
-          if (v.weapon === 'twinSica') { shLX -= 0.68; shLZ -= 0.12; }
-        } else if (gh === 'low') {
-          pelvisY -= 0.24; kneeLX += 0.38; kneeRX += 0.38; upperX += 0.26; shRX += 0.36;
-          if (v.weapon === 'twinSica') { shLX += 0.34; }
-        }
-      }
-
-      const legLBroken = (limbs?.legL.ratio ?? 1) <= 0;
-      const legRBroken = (limbs?.legR.ratio ?? 1) <= 0;
-      const armRCrippled = (limbs?.armR.ratio ?? 1) <= 0 && !(limbs?.armR.severed);
-
-      if (legLBroken || legRBroken) {
-        if (legLBroken && !legRBroken) rootRoll += 0.16;
-        else if (legRBroken && !legLBroken) rootRoll -= 0.16;
-        pelvisY -= 0.12 * Math.max(0, Math.sin(phase.current));
-        if (legLBroken) { hipLX *= 0.38; kneeLX = 0.18; }
-        if (legRBroken) { hipRX *= 0.38; kneeRX = 0.18; }
-      }
-      if (armRCrippled && p.state === 'idle') {
-        shRX += 0.32 + Math.sin(clock.elapsedTime * 18) * 0.04;
-        elRX += 0.25;
-      }
-
-      let blend = parryStance > 0.1 ? 26 : 14;
-      const k = Math.max(0, Math.min(1, p.progress));
-
-      if (p.state === 'dodge') {
-        const arc = Math.sin(Math.PI * k);
-        pelvisY = 0.92 - 0.36 * arc;
-        rootRoll = -p.dodgeLocalX * 0.55 * arc;
-        rootPitch = p.dodgeLocalZ * 0.65 * arc;
-        upperX = 0.48 * arc;
-        hipLX = -0.82 * arc; hipRX = -0.82 * arc;
-        kneeLX = 1.25 * arc; kneeRX = 1.25 * arc;
-        shLX = -0.85; elLX = -1.45;
-        shRX = -0.85; elRX = -1.45;
-        blend = 22;
-      } else if (p.diveKicking) {
-        rootPitch = -0.95;
-        hipRX = -1.35; kneeRX = 0.05; footRX = 0.45;
-        hipLX = 0.55; kneeLX = 1.15; footLX = 0.35;
-        shLX = -0.5; shRX = 0.45;
-        blend = 26;
-      } else if ((p.airY ?? 0) > 0.14 && p.state === 'idle') {
-        // Athletic airborne knee-tuck jump
-        rootPitch = 0.14 * lvz;
-        upperX = 0.20;
-        hipLX = -0.78; kneeLX = 1.12; footLX = 0.25;
-        hipRX = -0.32; kneeRX = 1.28; footRX = 0.36;
-        shLX = -0.68; elLX = -0.85;
-        shRX = 0.28; elRX = -0.75;
-        blend = 18;
-      } else if ((p.airY ?? 0) > 0.12 && p.state === 'stagger') {
-        rootPitch = -0.75;
-        upperX = -0.35;
-        shLZ = 0.9; shRZ = -0.9;
-        hipLX = -0.55; hipRX = -0.3;
-        kneeLX = 0.8; kneeRX = 0.9;
-        blend = 22;
-      } else if (p.state === 'stagger') {
-        const h = p.hurt;
-        upperX = -0.42 * h;
-        headX = -0.35 * h;
-        shLZ = 0.65 * h + 0.18;
-        shRZ = -0.65 * h - 0.18;
-        shLX = -0.2; shRX = -0.2;
-        blend = 20;
-      } else if (p.atk && (p.state === 'windup' || p.state === 'strike' || p.state === 'recover')) {
-        const motion = p.motion ?? moveOf(style, p.atk).motion;
-        blend = p.state === 'strike' ? 30 : 18;
-        switch (motion) {
-          case 'thrust': {
-            const hvy = p.atk === 'heavy';
-            if (p.state === 'windup') {
-              pelvisY -= (hvy ? 0.18 : 0.08) * k;
-              upperY = THREE.MathUtils.lerp(-0.28, -1.08, k);
-              upperX = THREE.MathUtils.lerp(0.14, hvy ? -0.15 : 0.05, k);
-              shRX = THREE.MathUtils.lerp(-0.38, 0.58, k);
-              shRZ = -0.14;
-              elRX = THREE.MathUtils.lerp(-0.6, -1.65, k);
-              shLX = THREE.MathUtils.lerp(-0.35, -0.85, k);
-            } else if (p.state === 'strike') {
-              pelvisY -= hvy ? 0.16 : 0.08;
-              upperY = THREE.MathUtils.lerp(-1.08, 0.62, k);
-              upperX = hvy ? 0.48 : 0.32;
-              shRX = THREE.MathUtils.lerp(0.58, -1.55, k);
-              shRZ = THREE.MathUtils.lerp(-0.14, 0.08, k);
-              elRX = THREE.MathUtils.lerp(-1.65, -0.02, k);
-              shLX = 0.25;
-            } else {
-              upperX = THREE.MathUtils.lerp(hvy ? 0.48 : 0.32, 0.14, k);
-              upperY = THREE.MathUtils.lerp(0.62, -0.28, k);
-              shRX = THREE.MathUtils.lerp(-1.55, -0.38, k);
-              elRX = THREE.MathUtils.lerp(-0.02, -0.78, k);
-            }
-            break;
-          }
-          case 'sweep': {
-            if (p.state === 'windup') {
-              pelvisY -= 0.12 * k;
-              upperY = THREE.MathUtils.lerp(-0.28, -1.35, k);
-              shRX = -1.25;
-              shRZ = THREE.MathUtils.lerp(-0.3, -1.35, k);
-              elRX = -0.35;
-              shLX = -1.05; shLZ = -0.45;
-            } else if (p.state === 'strike') {
-              upperY = THREE.MathUtils.lerp(-1.35, 1.35, k);
-              upperX = 0.36;
-              shRX = -1.35;
-              shRZ = THREE.MathUtils.lerp(-1.35, 1.15, k);
-              elRX = -0.12;
-              shLX = -0.9; shLZ = 0.65;
-            } else {
-              upperY = THREE.MathUtils.lerp(1.35, -0.28, k);
-              shRX = THREE.MathUtils.lerp(-1.35, -0.38, k);
-              shRZ = THREE.MathUtils.lerp(1.15, -0.26, k);
-              elRX = THREE.MathUtils.lerp(-0.12, -0.8, k);
-            }
-            break;
-          }
-          case 'crush': {
-            if (p.state === 'windup') {
-              pelvisY += 0.06 * k;
-              upperX = THREE.MathUtils.lerp(0.14, -0.35, k);
-              upperY = THREE.MathUtils.lerp(-0.28, -0.3, k);
-              shRX = THREE.MathUtils.lerp(-0.4, -3.0, k);
-              shLX = THREE.MathUtils.lerp(-0.35, -2.65, k);
-              shRZ = -0.1; shLZ = 0.25;
-              elRX = -0.28; elLX = -0.35;
-            } else if (p.state === 'strike') {
-              pelvisY -= 0.24 * k;
-              upperX = THREE.MathUtils.lerp(-0.35, 0.62, k);
-              upperY = THREE.MathUtils.lerp(-0.3, 0.25, k);
-              shRX = THREE.MathUtils.lerp(-3.0, 0.25, k);
-              shLX = THREE.MathUtils.lerp(-2.65, 0.15, k);
-              elRX = -0.08; elLX = -0.15;
-            } else {
-              pelvisY -= 0.24 * (1 - k);
-              upperX = THREE.MathUtils.lerp(0.62, 0.14, k);
-              upperY = THREE.MathUtils.lerp(0.25, -0.28, k);
-              shRX = THREE.MathUtils.lerp(0.25, -0.38, k);
-              elRX = THREE.MathUtils.lerp(-0.08, -0.8, k);
-            }
-            break;
-          }
-          case 'twinCross': {
-            if (p.state === 'windup') {
-              pelvisY -= 0.14 * k;
-              shRX = -1.25; shLX = -1.25;
-              shRZ = THREE.MathUtils.lerp(-0.3, -1.25, k);
-              shLZ = THREE.MathUtils.lerp(0.3, 1.25, k);
-              elRX = -0.25; elLX = -0.25;
-            } else if (p.state === 'strike') {
-              pelvisY -= 0.08 * (1 - k);
-              upperX = 0.42;
-              shRX = -1.35; shLX = -1.35;
-              shRZ = THREE.MathUtils.lerp(-1.25, 0.9, k);
-              shLZ = THREE.MathUtils.lerp(1.25, -0.9, k);
-              elRX = -0.15; elLX = -0.15;
-            } else {
-              upperX = THREE.MathUtils.lerp(0.42, 0.14, k);
-              shRX = THREE.MathUtils.lerp(-1.35, -0.38, k);
-              shLX = THREE.MathUtils.lerp(-1.35, -0.32, k);
-              shRZ = THREE.MathUtils.lerp(0.9, -0.26, k);
-              shLZ = THREE.MathUtils.lerp(-0.9, 0.18, k);
-            }
-            break;
-          }
-          case 'twinSlash': {
-            if (p.state === 'windup') {
-              upperX = THREE.MathUtils.lerp(0.14, -0.22, k);
-              shRX = THREE.MathUtils.lerp(-0.4, -2.75, k);
-              shLX = THREE.MathUtils.lerp(-0.35, -2.7, k);
-              shRZ = -0.45; shLZ = 0.5;
-              elRX = -0.35; elLX = -0.35;
-            } else if (p.state === 'strike') {
-              pelvisY -= 0.16 * k;
-              upperX = THREE.MathUtils.lerp(-0.22, 0.5, k);
-              shRX = THREE.MathUtils.lerp(-2.75, -0.15, k);
-              shLX = THREE.MathUtils.lerp(-2.7, -0.15, k);
-              shRZ = 0.35; shLZ = -0.45;
-              elRX = -0.1; elLX = -0.1;
-            } else {
-              pelvisY -= 0.16 * (1 - k);
-              upperX = THREE.MathUtils.lerp(0.5, 0.14, k);
-              shRX = THREE.MathUtils.lerp(-0.15, -0.38, k);
-              shLX = THREE.MathUtils.lerp(-0.15, -0.32, k);
-            }
-            break;
-          }
-          case 'netThrow': {
-            if (p.state === 'windup') {
-              upperY = THREE.MathUtils.lerp(-0.28, 1.05, k);
-              shLX = THREE.MathUtils.lerp(-0.4, -1.65, k);
-              shLZ = THREE.MathUtils.lerp(0.2, 1.15, k);
-              elLX = -0.55;
-            } else if (p.state === 'strike') {
-              upperY = THREE.MathUtils.lerp(1.05, -1.05, k);
-              upperX = 0.34;
-              shLX = -1.25;
-              shLZ = THREE.MathUtils.lerp(1.15, -0.75, k);
-              elLX = -0.15;
-            } else {
-              upperY = THREE.MathUtils.lerp(-1.05, -0.28, k);
-              shLX = THREE.MathUtils.lerp(-1.25, -0.32, k);
-              shLZ = THREE.MathUtils.lerp(-0.75, 0.18, k);
-            }
-            break;
-          }
-          case 'backhand': {
-            if (p.state === 'windup') {
-              upperY = THREE.MathUtils.lerp(0.45, 0.88, k);
-              shRX = -1.15;
-              shRZ = THREE.MathUtils.lerp(0.4, 0.9, k);
-              elRX = -0.5;
-              if (v.weapon === 'twinSica') { shLX = -1.1; shLZ = 0.85; elLX = -0.4; }
-            } else if (p.state === 'strike') {
-              upperY = THREE.MathUtils.lerp(0.88, -0.88, k);
-              upperX = 0.28;
-              shRX = -1.35;
-              shRZ = THREE.MathUtils.lerp(0.9, -1.05, k);
-              elRX = -0.2;
-              if (v.weapon === 'twinSica') { shLX = -1.35; shLZ = THREE.MathUtils.lerp(0.85, -0.95, k); elLX = -0.2; }
-            } else {
-              upperY = THREE.MathUtils.lerp(-0.88, -0.28, k);
-              shRX = THREE.MathUtils.lerp(-1.35, -0.38, k);
-              shRZ = THREE.MathUtils.lerp(-1.05, -0.26, k);
-              elRX = THREE.MathUtils.lerp(-0.2, -0.8, k);
-            }
-            break;
-          }
-          case 'overhead': {
-            if (p.state === 'windup') {
-              upperX = THREE.MathUtils.lerp(0.14, -0.22, k);
-              upperY = THREE.MathUtils.lerp(-0.28, -0.45, k);
-              shRX = THREE.MathUtils.lerp(-0.4, -2.85, k);
-              shRZ = -0.1;
-              elRX = -0.35;
-            } else if (p.state === 'strike') {
-              pelvisY -= 0.16 * k;
-              upperX = THREE.MathUtils.lerp(-0.22, 0.48, k);
-              upperY = THREE.MathUtils.lerp(-0.45, 0.35, k);
-              shRX = THREE.MathUtils.lerp(-2.85, -0.15, k);
-              elRX = -0.1;
-            } else {
-              pelvisY -= 0.16 * (1 - k);
-              upperX = THREE.MathUtils.lerp(0.48, 0.14, k);
-              upperY = THREE.MathUtils.lerp(0.35, -0.28, k);
-              shRX = THREE.MathUtils.lerp(-0.15, -0.38, k);
-              elRX = THREE.MathUtils.lerp(-0.1, -0.8, k);
-            }
-            break;
-          }
-          case 'bash': {
-            if (p.state === 'windup') {
-              upperY = THREE.MathUtils.lerp(-0.28, 0.45, k);
-              shLX = -0.65; shLY = 0.2; elLX = -1.45;
-            } else if (p.state === 'strike') {
-              upperY = THREE.MathUtils.lerp(0.45, -0.82, k);
-              upperX = 0.34;
-              shLX = -1.45; shLY = -0.25; elLX = -0.38;
-              shRX = 0.45;
-            } else {
-              upperY = THREE.MathUtils.lerp(-0.82, -0.28, k);
-              upperX = THREE.MathUtils.lerp(0.34, 0.14, k);
-              shLX = THREE.MathUtils.lerp(-1.45, -0.32, k);
-              elLX = THREE.MathUtils.lerp(-0.38, -0.9, k);
-            }
-            break;
-          }
-          default: {
-            // slash
-            if (p.state === 'windup') {
-              upperY = THREE.MathUtils.lerp(-0.28, -0.78, k);
-              shRX = THREE.MathUtils.lerp(-0.38, -1.12, k);
-              shRZ = THREE.MathUtils.lerp(-0.26, -0.95, k);
-              elRX = -0.75;
-            } else if (p.state === 'strike') {
-              upperY = THREE.MathUtils.lerp(-0.78, 0.85, k);
-              upperX = 0.28;
-              shRX = THREE.MathUtils.lerp(-1.12, -1.35, k);
-              shRZ = THREE.MathUtils.lerp(-0.95, 0.92, k);
-              elRX = -0.22;
-            } else {
-              upperY = THREE.MathUtils.lerp(0.85, -0.28, k);
-              shRX = THREE.MathUtils.lerp(-1.35, -0.38, k);
-              shRZ = THREE.MathUtils.lerp(0.92, -0.26, k);
-              elRX = THREE.MathUtils.lerp(-0.22, -0.8, k);
-            }
-          }
-        }
-      }
-
-      if ((p.dazed ?? 0) > 0 && p.state === 'idle') {
-        upperX = 0.34;
-        upperZ = Math.sin(clock.elapsedTime * 7.5) * 0.22;
-        headX = 0.3;
-        shLX = -0.18; shRX = -0.18;
-      }
-      if ((p.wallSplat ?? 0) > 0) {
-        upperX = 0.48;
-        headX = 0.35;
-        shLX = -0.25; shRX = -0.25;
-      }
-      // Directional 4-step Hit Reactions (head_snap, gut_crunch, chest_recoil, leg_trip)
-      if ((p.hitReactionT ?? 0) > 0 && p.state === 'stagger') {
-        const rk = Math.min(1, (p.hitReactionT ?? 0) / 0.42);
-        if (p.hitReaction === 'head_snap') {
-          headX = -0.78 * rk;
-          upperX = -0.46 * rk;
-          shLZ = 0.55; shRZ = -0.55;
-        } else if (p.hitReaction === 'gut_crunch') {
-          pelvisY -= 0.20 * rk;
-          upperX = 0.68 * rk;
-          headX = 0.42 * rk;
-          shLX = 0.35; shRX = 0.35;
-          elLX = -1.45; elRX = -1.45;
-        } else if (p.hitReaction === 'leg_trip') {
-          pelvisY -= 0.26 * rk;
-          rootRoll = 0.44 * rk;
-          hipLX = -0.78 * rk; kneeLX = 1.15 * rk;
-          hipRX = 0.42 * rk; kneeRX = 0.85 * rk;
-        } else {
-          upperX = -0.52 * rk;
-          upperY = 0.32 * rk;
-          shLZ = 0.68; shRZ = -0.68;
-        }
-      }
-      // 5 Unique Weapon-Family [E] Finisher Choreographies
-      if ((p.finisherT ?? 0) > 0 && p.finisherChoreo) {
-        const fk = 1 - Math.min(1, (p.finisherT ?? 0) / 0.65);
-        blend = 28;
-        switch (p.finisherChoreo) {
-          case 'spear_impale':
-            pelvisY -= 0.14;
-            upperX = THREE.MathUtils.lerp(-0.18, 0.52, fk);
-            shRX = THREE.MathUtils.lerp(0.65, -2.05, fk);
-            elRX = THREE.MathUtils.lerp(-1.55, -0.04, fk);
-            shLX = -1.25;
-            break;
-          case 'twin_scissor':
-            upperX = 0.45;
-            shRX = -1.45; shLX = -1.45;
-            shRZ = THREE.MathUtils.lerp(-1.3, 1.05, fk);
-            shLZ = THREE.MathUtils.lerp(1.3, -1.05, fk);
-            elRX = -0.15; elLX = -0.15;
-            break;
-          case 'hammer_flatten':
-            pelvisY -= 0.28 * fk;
-            upperX = THREE.MathUtils.lerp(-0.42, 0.72, fk);
-            shRX = THREE.MathUtils.lerp(-3.1, 0.32, fk);
-            shLX = THREE.MathUtils.lerp(-2.9, 0.28, fk);
-            elRX = -0.1; elLX = -0.1;
-            break;
-          case 'trident_pin':
-            pelvisY -= 0.16;
-            upperY = THREE.MathUtils.lerp(-0.85, 0.75, fk);
-            shRX = THREE.MathUtils.lerp(0.45, -1.65, fk);
-            shLX = -1.1; shLZ = -0.55;
-            break;
-          default: // gladius_throat
-            pelvisY -= 0.1;
-            upperY = THREE.MathUtils.lerp(-0.6, 0.95, fk);
-            upperX = 0.38;
-            shRX = -1.52; shRZ = THREE.MathUtils.lerp(-0.9, 0.85, fk);
-            elRX = -0.1;
-            break;
-        }
-      }
-      // [T] Crowd Favor Victory Roar Taunt
-      if ((p.taunting ?? 0) > 0 && p.state === 'idle') {
-        const tk = Math.min(1, (p.taunting ?? 0) / 0.9);
-        upperX = -0.22 * tk;
-        headX = -0.28 * tk;
-        shLX = -2.45 * tk; shLZ = 0.58; elLX = -0.25;
-        shRX = -2.45 * tk; shRZ = -0.58; elRX = -0.25;
-      }
-
-      // Authentic Akira / Tron Hard-Light Cycle seated sportbike pose
-      if (p.ridingCycle) {
-        const spd01 = THREE.MathUtils.clamp(p.cycleSpeed01 ?? 0, 0, 1);
-        const lean = THREE.MathUtils.clamp(p.cycleLean ?? 0, -0.6, 0.6);
-        const turbo = Boolean(p.cycleTurbo);
-        const drift = Boolean(p.cycleDrift);
-        const vib = Math.sin(clock.elapsedTime * (22 + spd01 * 20)) * (0.004 + spd01 * 0.006);
-
-        pelvisY = 0.74 - spd01 * 0.04 - (turbo ? 0.04 : 0) + vib;
-        rootZ = -0.24 - (turbo ? 0.03 : 0);
-        rootRoll = lean * 1.12;
-        rootPitch = turbo ? 0.06 : -0.02 + spd01 * 0.04;
-        rootYaw = -lean * 0.14;
-
-        upperX = 0.56 + spd01 * 0.28 + (turbo ? 0.18 : 0);
-        upperY = -lean * 0.22;
-        upperZ = lean * 0.16;
-        headX = -upperX * 0.78;
-        headY = -lean * 0.52;
-
-        // Straddle chassis onto rearset footpegs, dropping left boot down when stopped
-        const stopBlend = spd01 < 0.08 ? 1 - spd01 / 0.08 : 0;
-        const leftHang = drift && lean < -0.18 ? 1 : 0;
-        const rightHang = drift && lean > 0.18 ? 1 : 0;
-        hipLX = THREE.MathUtils.lerp(-1.18 - leftHang * 0.14, -0.54, stopBlend);
-        hipRX = -1.18 - rightHang * 0.14;
-        hipLZ = THREE.MathUtils.lerp(0.36 + leftHang * 0.22, 0.54, stopBlend);
-        hipRZ = -0.36 - rightHang * 0.22;
-        kneeLX = THREE.MathUtils.lerp(2.15, 0.78, stopBlend);
-        kneeRX = 2.15;
-        footLX = THREE.MathUtils.lerp(0.28, -0.08, stopBlend);
-        footRX = 0.28;
-
-        // Arms reach forward onto clip-on handlebars with counter-steering flex
-        const steer = THREE.MathUtils.clamp(-lean * 1.4, -0.6, 0.6);
-        shLX = -1.16 - spd01 * 0.12 - (turbo ? 0.10 : 0) + steer * 0.16;
-        shRX = -1.16 - spd01 * 0.12 - (turbo ? 0.10 : 0) - steer * 0.16;
-        shLY = -0.14;
-        shRY = 0.14;
-        shLZ = 0.24 + (turbo ? 0.08 : 0);
-        shRZ = -0.24 - (turbo ? 0.08 : 0);
-        elLX = -0.68 - (turbo ? 0.26 : 0) - steer * 0.12;
-        elRX = -0.68 - (turbo ? 0.26 : 0) + steer * 0.12;
-        blend = 18;
-      }
-
-      // Heel-strike footstep dust/spark puffs (suppressed while seated on Light-Cycle)
-      const crossedPos = prevSinL.current <= 0 && sinL > 0;
-      const crossedNeg = prevSinL.current >= 0 && sinL < 0;
-      prevSinL.current = sinL;
-      if (!p.ridingCycle && ((moveMag > 0.22 && (crossedPos || crossedNeg) && (p.airY ?? 0) < 0.08) || squash > 0.72)) {
+      // Heel-strike & hard-brake skid footstep dust/spark puffs (suppressed while seated on Light-Cycle)
+      const crossedPos = rt.prevSinL <= 0 && sinL > 0;
+      const crossedNeg = rt.prevSinL >= 0 && sinL < 0;
+      rt.prevSinL = sinL;
+      if (!isHitstop && !p.ridingCycle && ((moveMag > 0.22 && (crossedPos || crossedNeg) && (p.airY ?? 0) < 0.08) || squash > 0.72 || rt.skidDust)) {
         const slot = dustState.current[dustIdx.current % 4];
         dustIdx.current++;
         slot.life = 0.26;
         slot.x = crossedPos ? 0.14 : -0.14;
-        slot.z = -0.06;
+        slot.z = rt.skidDust ? 0.08 : -0.06;
       }
       for (let i = 0; i < 4; i++) {
         const dMesh = dustRefs[i].current;
@@ -948,7 +545,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
         }
       }
 
-      // Clock-Heat Kinetic Burn + Weapon Counterweight Follow-Through
+      // Clock-Heat Kinetic Burn
       if ((p.weaponHeat ?? 0) > heatRef.current) {
         heatRef.current = Math.min(1, p.weaponHeat ?? 0);
       } else if (p.state === 'strike' && (p.atk === 'heavy' || p.atk === 'light3' || (p.riposte ?? 0) > 0.2)) {
@@ -956,87 +553,247 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       } else {
         heatRef.current = Math.max(0, heatRef.current * Math.exp(-1.15 * dt));
       }
-      if (weaponGroupR.current) {
-        const massLag = weaponBundle.massClass === 'heavy' ? 0.22 : weaponBundle.massClass === 'medium' ? 0.10 : 0.05;
-        let tiltX = 0;
-        if (p.state === 'windup') tiltX = -massLag * k;
-        else if (p.state === 'strike') tiltX = massLag * 1.15 * k;
-        else if (p.state === 'recover') tiltX = massLag * 0.85 * (1 - k);
-        weaponGroupR.current.rotation.x = smooth(weaponGroupR.current.rotation.x, tiltX, 18, dt);
-      }
 
-      // Apply smooth damping + micro impact jitter on hurt
-      const impactJitter = p.hurt > 0.25 ? Math.sin(clock.elapsedTime * 68) * 0.04 * p.hurt : 0;
-      upper.current.position.x = impactJitter;
-      root.current.position.y = smooth(root.current.position.y, pelvisY + (p.airY ?? 0), blend, dt);
-      root.current.position.z = smooth(root.current.position.z, rootZ, blend, dt);
-      root.current.rotation.x = smooth(root.current.rotation.x, rootPitch, blend, dt);
-      root.current.rotation.y = smooth(root.current.rotation.y, rootYaw, blend, dt);
-      root.current.rotation.z = smooth(root.current.rotation.z, rootRoll, blend, dt);
+      // Apply micro impact recoil jitter during hurt/hitstop, or smooth/snap rig channels
+      const impactJitter = (p.hurt > 0.2 || (isHitstop && (p.hurt > 0.05 || p.state === 'strike')))
+        ? Math.sin(clock.elapsedTime * 76) * 0.045 * Math.max(0.45, p.hurt)
+        : 0;
+      chest.current.position.x = impactJitter;
 
-      upper.current.rotation.x = smooth(upper.current.rotation.x, upperX, blend, dt);
-      upper.current.rotation.y = smooth(upper.current.rotation.y, upperY, blend, dt);
-      upper.current.rotation.z = smooth(upper.current.rotation.z, upperZ, blend, dt);
+      if (!isHitstop) {
+        const blend = tp.blendRate;
+        const snapStrike = blend >= 90;
+        const applyChannel = (cur: number, tgt: number) => (snapStrike ? tgt : smooth(cur, tgt, blend, dt));
 
-      head.current.rotation.y = headY !== undefined
-        ? smooth(head.current.rotation.y, headY, blend, dt)
-        : -(upper.current.rotation.y + root.current.rotation.y * 0.45);
-      head.current.rotation.x = smooth(head.current.rotation.x, headX, blend, dt);
+        if (weaponGroupR.current) {
+          weaponGroupR.current.rotation.x = snapStrike
+            ? tp.weaponTiltX
+            : smooth(weaponGroupR.current.rotation.x, tp.weaponTiltX, 22, dt);
+        }
 
-      hipL.current.rotation.x = smooth(hipL.current.rotation.x, hipLX, blend, dt);
-      hipR.current.rotation.x = smooth(hipR.current.rotation.x, hipRX, blend, dt);
-      hipL.current.rotation.z = smooth(hipL.current.rotation.z, hipLZ, blend, dt);
-      hipR.current.rotation.z = smooth(hipR.current.rotation.z, hipRZ, blend, dt);
-      kneeL.current.rotation.x = smooth(kneeL.current.rotation.x, kneeLX, blend, dt);
-      kneeR.current.rotation.x = smooth(kneeR.current.rotation.x, kneeRX, blend, dt);
-      footL.current.rotation.x = smooth(footL.current.rotation.x, footLX, blend, dt);
-      footR.current.rotation.x = smooth(footR.current.rotation.x, footRX, blend, dt);
+        root.current.position.x = applyChannel(root.current.position.x, tp.rootX);
+        root.current.position.y = applyChannel(root.current.position.y, tp.pelvisY + (p.airY ?? 0));
+        root.current.position.z = applyChannel(root.current.position.z, tp.rootZ);
+        if (tp.directRootPitch) {
+          root.current.rotation.x = tp.rootPitch;
+        } else {
+          // Wrap root.rotation.x back into [-PI, PI] after 360° roll so it never unwinds backward
+          if (Math.abs(root.current.rotation.x) > Math.PI) {
+            root.current.rotation.x = Math.atan2(Math.sin(root.current.rotation.x), Math.cos(root.current.rotation.x));
+          }
+          root.current.rotation.x = applyChannel(root.current.rotation.x, tp.rootPitch);
+        }
+        root.current.rotation.y = applyChannel(root.current.rotation.y, tp.rootYaw);
+        root.current.rotation.z = applyChannel(root.current.rotation.z, tp.rootRoll);
 
-      shL.current.rotation.x = smooth(shL.current.rotation.x, shLX, blend, dt);
-      shL.current.rotation.y = smooth(shL.current.rotation.y, shLY, blend, dt);
-      shL.current.rotation.z = smooth(shL.current.rotation.z, shLZ, blend, dt);
-      elL.current.rotation.x = smooth(elL.current.rotation.x, elLX, blend, dt);
+        waist.current.rotation.x = applyChannel(waist.current.rotation.x, tp.waistX);
+        waist.current.rotation.y = applyChannel(waist.current.rotation.y, tp.waistY);
+        waist.current.rotation.z = applyChannel(waist.current.rotation.z, tp.waistZ);
 
-      shR.current.rotation.x = smooth(shR.current.rotation.x, shRX, blend, dt);
-      shR.current.rotation.y = smooth(shR.current.rotation.y, shRY, blend, dt);
-      shR.current.rotation.z = smooth(shR.current.rotation.z, shRZ, blend, dt);
-      elR.current.rotation.x = smooth(elR.current.rotation.x, elRX, blend, dt);
+        chest.current.rotation.x = applyChannel(chest.current.rotation.x, tp.chestX);
+        chest.current.rotation.y = applyChannel(chest.current.rotation.y, tp.chestY);
+        chest.current.rotation.z = applyChannel(chest.current.rotation.z, tp.chestZ);
 
-      // Flowing Hoplomachus cape flutter + high-speed Light-Cycle slipstream trail
-      if (cape0.current && cape1.current && cape2.current) {
-        const flow = p.ridingCycle
-          ? 0.92 + (p.cycleSpeed01 ?? 0) * 0.58 + (p.cycleTurbo ? 0.26 : 0)
-          : 0.22 + Math.max(0, lvz) * 0.55 + (p.state === 'dodge' ? 0.6 : 0);
-        const flutter = p.ridingCycle
-          ? Math.sin(clock.elapsedTime * (16 + (p.cycleSpeed01 ?? 0) * 14)) * (0.1 + (p.cycleSpeed01 ?? 0) * 0.12)
-          : Math.sin(clock.elapsedTime * 7 + moveMag * 4) * (0.08 + moveMag * 0.16);
-        cape0.current.rotation.x = smooth(cape0.current.rotation.x, flow + flutter, 10, dt);
-        cape1.current.rotation.x = smooth(cape1.current.rotation.x, flow * 0.45 - flutter * 0.8, 10, dt);
-        cape2.current.rotation.x = smooth(cape2.current.rotation.x, flow * 0.25 + flutter * 1.1, 10, dt);
-        cape0.current.rotation.z = smooth(
-          cape0.current.rotation.z,
-          p.ridingCycle ? -(p.cycleLean ?? 0) * 0.45 : -lvx * 0.25 - upper.current.rotation.y * 0.3,
-          p.ridingCycle ? 12 : 10,
-          dt,
-        );
-      }
+        const autoHeadY = -(chest.current.rotation.y + waist.current.rotation.y + root.current.rotation.y * 0.45);
+        const targetHeadY = THREE.MathUtils.lerp(autoHeadY, tp.headY, tp.headYWeight);
+        head.current.rotation.y = applyChannel(head.current.rotation.y, targetHeadY);
+        head.current.rotation.x = applyChannel(head.current.rotation.x, tp.headX);
+        head.current.rotation.z = applyChannel(head.current.rotation.z, tp.headZ);
 
-      // Scratch-Kin (.TMP) articulated fiber-optic data-cable tail sway
-      if (tail0.current && tail1.current && tail2.current) {
-        const tailSpd = p.ridingCycle ? Math.max(0.35, p.cycleSpeed01 ?? 0) : moveMag;
-        const rate = 4.2 + tailSpd * 9.5;
-        tail0.current.rotation.x = smooth(tail0.current.rotation.x, 0.48 + tailSpd * 0.42, 10, dt);
-        tail0.current.rotation.y = smooth(tail0.current.rotation.y, Math.sin(clock.elapsedTime * rate) * 0.28, 10, dt);
-        tail1.current.rotation.y = smooth(tail1.current.rotation.y, Math.sin(clock.elapsedTime * rate - 0.85) * 0.36, 10, dt);
-        tail2.current.rotation.y = smooth(tail2.current.rotation.y, Math.sin(clock.elapsedTime * rate - 1.7) * 0.44, 10, dt);
-      }
+        clavL.current.rotation.y = applyChannel(clavL.current.rotation.y, tp.clavLY);
+        clavL.current.rotation.z = applyChannel(clavL.current.rotation.z, tp.clavLZ);
+        clavR.current.rotation.y = applyChannel(clavR.current.rotation.y, tp.clavRY);
+        clavR.current.rotation.z = applyChannel(clavR.current.rotation.z, tp.clavRZ);
 
-      // Media-Born (.PNG) flowing prism shoulder ribbon sway
-      if (mediaRibbonL.current && mediaRibbonR.current) {
-        const lift = p.ridingCycle ? 0.9 : 0.28 + moveMag * 0.4;
-        const sway = Math.sin(clock.elapsedTime * (5 + moveMag * 7)) * 0.16;
-        mediaRibbonL.current.rotation.x = smooth(mediaRibbonL.current.rotation.x, lift + sway, 10, dt);
-        mediaRibbonR.current.rotation.x = smooth(mediaRibbonR.current.rotation.x, lift - sway, 10, dt);
+        hipL.current.rotation.x = applyChannel(hipL.current.rotation.x, tp.hipLX);
+        hipL.current.rotation.y = applyChannel(hipL.current.rotation.y, tp.hipLY);
+        hipL.current.rotation.z = applyChannel(hipL.current.rotation.z, tp.hipLZ);
+        hipR.current.rotation.x = applyChannel(hipR.current.rotation.x, tp.hipRX);
+        hipR.current.rotation.y = applyChannel(hipR.current.rotation.y, tp.hipRY);
+        hipR.current.rotation.z = applyChannel(hipR.current.rotation.z, tp.hipRZ);
+        kneeL.current.rotation.x = applyChannel(kneeL.current.rotation.x, tp.kneeLX);
+        kneeR.current.rotation.x = applyChannel(kneeR.current.rotation.x, tp.kneeRX);
+        footL.current.rotation.x = applyChannel(footL.current.rotation.x, tp.footLX);
+        footL.current.rotation.z = applyChannel(footL.current.rotation.z, tp.footLZ);
+        footR.current.rotation.x = applyChannel(footR.current.rotation.x, tp.footRX);
+        footR.current.rotation.z = applyChannel(footR.current.rotation.z, tp.footRZ);
+
+        shR.current.rotation.x = applyChannel(shR.current.rotation.x, tp.shRX);
+        shR.current.rotation.y = applyChannel(shR.current.rotation.y, tp.shRY);
+        shR.current.rotation.z = applyChannel(shR.current.rotation.z, tp.shRZ);
+        elR.current.rotation.x = applyChannel(elR.current.rotation.x, tp.elRX);
+        wristR.current.rotation.x = applyChannel(wristR.current.rotation.x, tp.wristRX);
+        wristR.current.rotation.y = applyChannel(wristR.current.rotation.y, tp.wristRY);
+        wristR.current.rotation.z = applyChannel(wristR.current.rotation.z, tp.wristRZ);
+
+        let targetShLX = tp.shLX;
+        let targetShLY = tp.shLY;
+        let targetShLZ = tp.shLZ;
+        let targetElLX = tp.elLX;
+
+        // Exact 2-bone analytical IK for two-handed grip on warhammer / spear / trident
+        const twoHandW = tp.twoHandWeight;
+        if (
+          twoHandW > 0.02
+          && armed
+          && !p.weaponDisarmed
+          && !(limbs?.armL.severed)
+          && !(limbs?.armR.severed)
+          && !p.ridingCycle
+          && haftTargetRef.current
+          && clavL.current
+        ) {
+          chest.current.updateMatrixWorld(true);
+          haftTargetRef.current.getWorldPosition(ikWorldPos.current);
+          ikInvClavL.current.copy(clavL.current.matrixWorld).invert();
+          ikLocalPos.current.copy(ikWorldPos.current).applyMatrix4(ikInvClavL.current);
+          const solved = solveLeftArmTwoHandIK(ikLocalPos.current, ikResult.current);
+          if (solved.valid) {
+            targetShLX = THREE.MathUtils.lerp(targetShLX, solved.shLX, twoHandW);
+            targetShLY = THREE.MathUtils.lerp(targetShLY, solved.shLY, twoHandW);
+            targetShLZ = THREE.MathUtils.lerp(targetShLZ, solved.shLZ, twoHandW);
+            targetElLX = THREE.MathUtils.lerp(targetElLX, solved.elLX, twoHandW);
+          }
+        }
+
+        shL.current.rotation.x = applyChannel(shL.current.rotation.x, targetShLX);
+        shL.current.rotation.y = applyChannel(shL.current.rotation.y, targetShLY);
+        shL.current.rotation.z = applyChannel(shL.current.rotation.z, targetShLZ);
+        elL.current.rotation.x = applyChannel(elL.current.rotation.x, targetElLX);
+        wristL.current.rotation.x = applyChannel(wristL.current.rotation.x, tp.wristLX);
+        wristL.current.rotation.y = applyChannel(wristL.current.rotation.y, tp.wristLY);
+        wristL.current.rotation.z = applyChannel(wristL.current.rotation.z, tp.wristLZ);
+
+        // Velocity- & angular-momentum-driven spring chains for capes, scarves, ribbons, tails & ponytails
+        const effVz = p.ridingCycle ? (p.cycleSpeed01 ?? 0) * 1.45 : lvz;
+        const effVx = p.ridingCycle ? (p.cycleLean ?? 0) * 0.75 : lvx;
+        const effTurn = p.ridingCycle ? (p.cycleLean ?? 0) * 1.1 : turn;
+        const effAirVy = p.airVy ?? 0;
+
+        if (cape0.current || accScarfRef.current || accHalfCapeRef.current) {
+          stepSpringChain(rt.capeChain, {
+            dt,
+            localVx: effVx,
+            localVz: effVz + (p.state === 'dodge' ? 0.8 : 0) + (p.ridingCycle && p.cycleTurbo ? 0.45 : 0),
+            airVy: effAirVy,
+            turnRate: effTurn,
+            chestYawVel: rt.chestYawVel,
+            restPitch: p.ridingCycle ? 0.65 : 0.14,
+            stiffness: 52,
+            damping: 9.5,
+            velGain: 0.68,
+            angGain: 0.085,
+            flutterAmp: p.ridingCycle ? 0.075 : 0.045,
+            flutterFreq: p.ridingCycle ? 18 : 8.5,
+            elapsedTime: clock.elapsedTime,
+          });
+          if (cape0.current) {
+            cape0.current.rotation.x = rt.capeChain[0].pitch;
+            cape0.current.rotation.z = rt.capeChain[0].roll + rt.capeChain[0].yaw * 0.35;
+          }
+          if (cape1.current) {
+            cape1.current.rotation.x = rt.capeChain[1].pitch * 0.65;
+            cape1.current.rotation.z = rt.capeChain[1].roll * 0.55;
+          }
+          if (cape2.current) {
+            cape2.current.rotation.x = rt.capeChain[2].pitch * 0.55;
+            cape2.current.rotation.z = rt.capeChain[2].roll * 0.65;
+          }
+          if (accScarfRef.current) {
+            accScarfRef.current.rotation.x = 0.18 + rt.capeChain[0].pitch * 0.85;
+            accScarfRef.current.rotation.z = -0.12 + rt.capeChain[0].roll * 0.75;
+          }
+          if (accHalfCapeRef.current) {
+            accHalfCapeRef.current.rotation.x = 0.16 + rt.capeChain[0].pitch * 0.82;
+            accHalfCapeRef.current.rotation.z = -0.22 + rt.capeChain[0].roll * 0.72;
+          }
+        }
+
+        if (tail0.current && tail1.current && tail2.current) {
+          const tailSpd = p.ridingCycle ? Math.max(0.35, p.cycleSpeed01 ?? 0) : moveMag;
+          stepSpringChain(rt.tailChain, {
+            dt,
+            localVx: effVx,
+            localVz: tailSpd,
+            airVy: effAirVy,
+            turnRate: effTurn,
+            chestYawVel: rt.chestYawVel,
+            restPitch: 0.48,
+            stiffness: 64,
+            damping: 10.5,
+            velGain: 0.52,
+            angGain: 0.11,
+            flutterAmp: 0.14,
+            flutterFreq: 4.5 + tailSpd * 8.5,
+            elapsedTime: clock.elapsedTime,
+          });
+          tail0.current.rotation.x = rt.tailChain[0].pitch;
+          tail0.current.rotation.y = rt.tailChain[0].yaw + rt.tailChain[0].roll * 0.5;
+          tail1.current.rotation.y = rt.tailChain[1].yaw * 1.15;
+          tail2.current.rotation.y = rt.tailChain[2].yaw * 1.25;
+        }
+
+        if (mediaRibbonL.current && mediaRibbonR.current) {
+          stepSpringChain(rt.ribbonLChain, {
+            dt,
+            localVx: effVx,
+            localVz: effVz,
+            airVy: effAirVy,
+            turnRate: effTurn,
+            chestYawVel: rt.chestYawVel,
+            restPitch: 0.24,
+            restRoll: 0.14,
+            stiffness: 62,
+            damping: 10.2,
+            velGain: 0.65,
+            angGain: 0.095,
+            flutterAmp: 0.08,
+            flutterFreq: 6.5 + moveMag * 6,
+            elapsedTime: clock.elapsedTime,
+          });
+          stepSpringChain(rt.ribbonRChain, {
+            dt,
+            localVx: effVx,
+            localVz: effVz,
+            airVy: effAirVy,
+            turnRate: effTurn,
+            chestYawVel: rt.chestYawVel,
+            restPitch: 0.24,
+            restRoll: -0.14,
+            stiffness: 60,
+            damping: 10.0,
+            velGain: 0.65,
+            angGain: 0.095,
+            flutterAmp: 0.08,
+            flutterFreq: 6.5 + moveMag * 6,
+            elapsedTime: clock.elapsedTime + 0.9,
+          });
+          mediaRibbonL.current.rotation.x = rt.ribbonLChain[0].pitch;
+          mediaRibbonL.current.rotation.z = rt.ribbonLChain[0].roll;
+          mediaRibbonR.current.rotation.x = rt.ribbonRChain[0].pitch;
+          mediaRibbonR.current.rotation.z = rt.ribbonRChain[0].roll;
+        }
+
+        if (ponytailRef.current) {
+          stepSpringChain(rt.ponytailChain, {
+            dt,
+            localVx: effVx,
+            localVz: effVz,
+            airVy: effAirVy,
+            turnRate: effTurn,
+            chestYawVel: rt.chestYawVel + (head.current.rotation.y * 0.4),
+            restPitch: 0.08,
+            stiffness: 74,
+            damping: 11.5,
+            velGain: 0.58,
+            angGain: 0.09,
+            flutterAmp: 0.05,
+            flutterFreq: 8.5,
+            elapsedTime: clock.elapsedTime,
+          });
+          ponytailRef.current.rotation.x = rt.ponytailChain[0].pitch;
+          ponytailRef.current.rotation.z = rt.ponytailChain[0].roll + rt.ponytailChain[0].yaw * 0.45;
+        }
       }
 
       // Per-limb colors & emissive damage hints + cyber-limb prosthetics + Version 0.1 wireframe boss override
@@ -1163,6 +920,9 @@ export const Gladiator = forwardRef<GladiatorHandle, {
     const calfBare = charStyle.bottomStyle === 'shorts' || charStyle.bottomStyle === 'kilt';
     const bootGeo = charStyle.bootStyle === 'hightops' ? charGeos.hightopBoot : charGeos.boot;
 
+    const offhandGripY = v.weapon === 'warhammer' ? -0.38 : -0.44;
+    const isTwoHandWeapon = v.weapon === 'warhammer' || v.weapon === 'spear' || v.weapon === 'trident';
+
     return (
       <group ref={group} scale={[scale * speciesScale.x, scale * speciesScale.y, scale * speciesScale.z]}>
         {/* Grounded low-poly PS1 two-ring contact shadow + heel-strike dust puffs */}
@@ -1257,25 +1017,10 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             <group ref={kneeL} position={[0, -0.48, 0]}>
               <mesh geometry={shinGeo} material={calfBare ? mats.skin : mats.legL} castShadow />
               {!civilian && charStyle.bottomStyle !== 'cargo' && <mesh geometry={charGeos.outlines.shinTrouser} material={mats.inkOutline} />}
-              {charStyle.bootStyle !== 'sandals' && (
-                <>
-                  <mesh geometry={bootGeo} material={mats.boot} />
-                  {!civilian && charStyle.bootStyle !== 'hightops' && <mesh geometry={charGeos.outlines.boot} material={mats.inkOutline} />}
-                </>
-              )}
-              {charStyle.bootStyle === 'hightops' && (
-                <mesh position={[0, -0.51, 0.036]} material={mats.trim}><boxGeometry args={[0.145, 0.024, 0.24]} /></mesh>
-              )}
               {charStyle.bootStyle === 'greaves' && (
                 <>
                   <mesh position={[0, -0.02, 0.062]} material={mats.bronze}><boxGeometry args={[0.092, 0.082, 0.040]} /></mesh>
                   <mesh position={[0, -0.22, 0.064]} material={mats.bronze}><boxGeometry args={[0.072, 0.28, 0.032]} /></mesh>
-                </>
-              )}
-              {charStyle.bootStyle === 'sandals' && (
-                <>
-                  <mesh position={[0, -0.505, 0.035]} material={mats.boot}><boxGeometry args={[0.115, 0.035, 0.21]} /></mesh>
-                  <mesh position={[0, -0.44, 0.015]} material={mats.leather}><cylinderGeometry args={[0.060, 0.060, 0.085, 6]} /></mesh>
                 </>
               )}
               {!civilian && (
@@ -1284,7 +1029,29 @@ export const Gladiator = forwardRef<GladiatorHandle, {
                   <mesh geometry={limbArmors.kneeGreaveOutline} material={mats.inkOutline} />
                 </>
               )}
-              <group ref={footL} position={[0, -0.50, 0]} />
+              {/* Ankle joint: all boots, sandals, hightops & sabatons rotate cleanly around the ankle */}
+              <group ref={footL} position={[0, -0.41, 0]}>
+                <group position={[0, 0.41, 0]}>
+                  {charStyle.bootStyle !== 'sandals' && (
+                    <>
+                      <mesh geometry={bootGeo} material={mats.boot} />
+                      {!civilian && charStyle.bootStyle !== 'hightops' && <mesh geometry={charGeos.outlines.boot} material={mats.inkOutline} />}
+                    </>
+                  )}
+                  {charStyle.bootStyle === 'hightops' && (
+                    <mesh position={[0, -0.51, 0.036]} material={mats.trim}><boxGeometry args={[0.145, 0.024, 0.24]} /></mesh>
+                  )}
+                  {charStyle.bootStyle === 'greaves' && (
+                    <mesh position={[0, -0.47, 0.052]} material={mats.bronze}><boxGeometry args={[0.098, 0.048, 0.14]} /></mesh>
+                  )}
+                  {charStyle.bootStyle === 'sandals' && (
+                    <>
+                      <mesh position={[0, -0.505, 0.035]} material={mats.boot}><boxGeometry args={[0.115, 0.035, 0.21]} /></mesh>
+                      <mesh position={[0, -0.44, 0.015]} material={mats.leather}><cylinderGeometry args={[0.060, 0.060, 0.085, 6]} /></mesh>
+                    </>
+                  )}
+                </group>
+              </group>
             </group>
           </group>
 
@@ -1298,25 +1065,10 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             <group ref={kneeR} position={[0, -0.48, 0]}>
               <mesh geometry={shinGeo} material={calfBare ? mats.skin : mats.legR} castShadow />
               {!civilian && charStyle.bottomStyle !== 'cargo' && <mesh geometry={charGeos.outlines.shinTrouser} material={mats.inkOutline} />}
-              {charStyle.bootStyle !== 'sandals' && (
-                <>
-                  <mesh geometry={bootGeo} material={mats.boot} />
-                  {!civilian && charStyle.bootStyle !== 'hightops' && <mesh geometry={charGeos.outlines.boot} material={mats.inkOutline} />}
-                </>
-              )}
-              {charStyle.bootStyle === 'hightops' && (
-                <mesh position={[0, -0.51, 0.036]} material={mats.trim}><boxGeometry args={[0.145, 0.024, 0.24]} /></mesh>
-              )}
               {charStyle.bootStyle === 'greaves' && (
                 <>
                   <mesh position={[0, -0.02, 0.062]} material={mats.bronze}><boxGeometry args={[0.092, 0.082, 0.040]} /></mesh>
                   <mesh position={[0, -0.22, 0.064]} material={mats.bronze}><boxGeometry args={[0.072, 0.28, 0.032]} /></mesh>
-                </>
-              )}
-              {charStyle.bootStyle === 'sandals' && (
-                <>
-                  <mesh position={[0, -0.505, 0.035]} material={mats.boot}><boxGeometry args={[0.115, 0.035, 0.21]} /></mesh>
-                  <mesh position={[0, -0.44, 0.015]} material={mats.leather}><cylinderGeometry args={[0.060, 0.060, 0.085, 6]} /></mesh>
                 </>
               )}
               {!civilian && (
@@ -1325,7 +1077,28 @@ export const Gladiator = forwardRef<GladiatorHandle, {
                   <mesh geometry={limbArmors.kneeGreaveOutline} material={mats.inkOutline} />
                 </>
               )}
-              <group ref={footR} position={[0, -0.50, 0]} />
+              <group ref={footR} position={[0, -0.41, 0]}>
+                <group position={[0, 0.41, 0]}>
+                  {charStyle.bootStyle !== 'sandals' && (
+                    <>
+                      <mesh geometry={bootGeo} material={mats.boot} />
+                      {!civilian && charStyle.bootStyle !== 'hightops' && <mesh geometry={charGeos.outlines.boot} material={mats.inkOutline} />}
+                    </>
+                  )}
+                  {charStyle.bootStyle === 'hightops' && (
+                    <mesh position={[0, -0.51, 0.036]} material={mats.trim}><boxGeometry args={[0.145, 0.024, 0.24]} /></mesh>
+                  )}
+                  {charStyle.bootStyle === 'greaves' && (
+                    <mesh position={[0, -0.47, 0.052]} material={mats.bronze}><boxGeometry args={[0.098, 0.048, 0.14]} /></mesh>
+                  )}
+                  {charStyle.bootStyle === 'sandals' && (
+                    <>
+                      <mesh position={[0, -0.505, 0.035]} material={mats.boot}><boxGeometry args={[0.115, 0.035, 0.21]} /></mesh>
+                      <mesh position={[0, -0.44, 0.015]} material={mats.leather}><cylinderGeometry args={[0.060, 0.060, 0.085, 6]} /></mesh>
+                    </>
+                  )}
+                </group>
+              </group>
             </group>
           </group>
 
@@ -1334,8 +1107,12 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             <cylinderGeometry args={[0.52, 0.62, 1.85, 8, 3, true]} />
           </mesh>
 
-          {/* Upper torso: Customizable Tops (Jacket / Trench / Vest / Tunic / Hoodie / Doublet) + Accessories */}
-          <group ref={upper} position={[0, 0.04, 0]}>
+          {/* Split Torso: Waist/Abdomen -> Upper Chest -> Clavicles/Head/Arms */}
+          <group ref={waist} position={[0, 0.04, 0]}>
+            {/* Lower abdomen core connector so deep twists never expose seams */}
+            <mesh position={[0, 0.11, 0]} scale={[1.05, 1, 0.72]} material={mats.torso}>
+              <cylinderGeometry args={[0.132, 0.128, 0.22, 8]} />
+            </mesh>
             {/* Tailored lower hem / long trench / war kilt */}
             {charStyle.bottomStyle === 'kilt' && (
               <mesh geometry={charGeos.kiltSkirt} position={[0, -0.02, 0]} material={mats.legL} />
@@ -1350,161 +1127,186 @@ export const Gladiator = forwardRef<GladiatorHandle, {
                 material={mats.outfit}
               />
             )}
-            {/* Upper torso */}
-            <mesh geometry={charGeos.torso} position={[0, 0.01, 0]} material={mats.torso} castShadow />
-            {!civilian && <mesh geometry={charGeos.outlines.torso} position={[0, 0.01, 0]} material={mats.inkOutline} />}
-            {charStyle.topStyle === 'jacket' || charStyle.topStyle === 'trench' ? (
-              <mesh
-                geometry={charGeos.highCollar}
-                position={[0, 0.50, 0]}
-                scale={charStyle.topStyle === 'trench' ? [1.18, 1.28, 1.15] : race === 'archives' ? [1.15, 1.2, 1.12] : [1, 1, 1]}
-                material={race === 'archives' && charStyle.topStyle === 'jacket' ? mats.bronze : mats.outfit}
-              />
-            ) : null}
-            {charStyle.topStyle === 'tunic' && (
-              <mesh position={[0, 0.30, 0.015]} rotation={[0, 0, -0.55]} material={mats.trim}>
-                <boxGeometry args={[0.055, 0.46, 0.24]} />
-              </mesh>
-            )}
-            {charStyle.topStyle === 'hoodie' && (
-              <mesh position={[0, 0.51, -0.04]} scale={[1.12, 0.95, 1.05]} material={mats.outfit}>
-                <cylinderGeometry args={[0.135, 0.145, 0.10, 8]} />
-              </mesh>
-            )}
-            {charStyle.topStyle === 'doublet' && (
-              <group>
-                {[0.18, 0.28, 0.38].map((by) => (
-                  <mesh key={`dbl-${by}`} position={[0, by, 0.128]} material={mats.bronze}>
-                    <boxGeometry args={[0.16, 0.022, 0.028]} />
-                  </mesh>
-                ))}
-                <mesh position={[0, 0.50, 0]} scale={[1.05, 0.9, 1]} material={mats.bronze}>
-                  <cylinderGeometry args={[0.125, 0.145, 0.06, 8]} />
-                </mesh>
-              </group>
-            )}
-            {charStyle.topStyle === 'vest' && (
-              <mesh position={[0, 0.44, 0.115]} material={mats.trim}>
-                <boxGeometry args={[0.20, 0.04, 0.04]} />
-              </mesh>
-            )}
 
-            {/* Accessory Layer: Scarf / Bandolier / Data Pack / Half-Cape */}
-            {charStyle.accessoryStyle === 'scarf' && (
-              <group position={[0, 0.51, 0.01]}>
-                <mesh scale={[1.08, 1, 0.9]} material={mats.trim}><cylinderGeometry args={[0.14, 0.15, 0.095, 8]} /></mesh>
-                <mesh position={[0.06, -0.15, -0.13]} rotation={[0.22, 0, -0.12]} material={mats.trim}>
-                  <boxGeometry args={[0.085, 0.34, 0.022]} />
-                </mesh>
-              </group>
-            )}
-            {charStyle.accessoryStyle === 'bandolier' && (
-              <group position={[0, 0.31, 0.01]} rotation={[0, 0, 0.58]}>
-                <mesh material={mats.leather}><boxGeometry args={[0.055, 0.50, 0.24]} /></mesh>
-                {[-0.12, 0, 0.12].map((py) => (
-                  <mesh key={`pouch-${py}`} position={[0, py, 0.125]} material={mats.bronze}>
-                    <boxGeometry args={[0.065, 0.055, 0.032]} />
+            <group ref={chest} position={[0, 0.20, 0]}>
+              <group position={[0, -0.20, 0]}>
+                {/* Upper torso */}
+                <mesh geometry={charGeos.torso} position={[0, 0.01, 0]} material={mats.torso} castShadow />
+                {!civilian && <mesh geometry={charGeos.outlines.torso} position={[0, 0.01, 0]} material={mats.inkOutline} />}
+                {charStyle.topStyle === 'jacket' || charStyle.topStyle === 'trench' ? (
+                  <mesh
+                    geometry={charGeos.highCollar}
+                    position={[0, 0.50, 0]}
+                    scale={charStyle.topStyle === 'trench' ? [1.18, 1.28, 1.15] : race === 'archives' ? [1.15, 1.2, 1.12] : [1, 1, 1]}
+                    material={race === 'archives' && charStyle.topStyle === 'jacket' ? mats.bronze : mats.outfit}
+                  />
+                ) : null}
+                {charStyle.topStyle === 'tunic' && (
+                  <mesh position={[0, 0.30, 0.015]} rotation={[0, 0, -0.55]} material={mats.trim}>
+                    <boxGeometry args={[0.055, 0.46, 0.24]} />
                   </mesh>
-                ))}
-              </group>
-            )}
-            {charStyle.accessoryStyle === 'pack' && (
-              <group position={[0, 0.31, -0.175]}>
-                <mesh material={mats.iron}><boxGeometry args={[0.24, 0.30, 0.12]} /></mesh>
-                <mesh position={[0, 0.06, -0.065]} material={mats.trim}><boxGeometry args={[0.16, 0.05, 0.02]} /></mesh>
-                <mesh position={[0.08, 0.18, -0.02]} material={mats.trim}><cylinderGeometry args={[0.012, 0.012, 0.14, 5]} /></mesh>
-              </group>
-            )}
-            {charStyle.accessoryStyle === 'halfcape' && (
-              <group position={[0.16, 0.52, -0.09]} rotation={[0.24, 0, -0.22]}>
-                <mesh geometry={charGeos.capeSeg} scale={[0.68, 1.55, 1]} material={mats.cape} />
-              </group>
-            )}
-
-            {/* RACE 1: EXECUTABLES (.EXE) — Broad Iron Shoulder Vents + 3-Fin CPU Heat-Sink Spine */}
-            {race === 'executables' && (
-              <group>
-                {([0.245, -0.245] as const).map((sx) => (
-                  <group key={`exe-sh-${sx}`} position={[sx, 0.50, 0]} rotation={[0, 0, sx > 0 ? -0.22 : 0.22]}>
-                    <mesh material={mats.iron}><boxGeometry args={[0.14, 0.11, 0.18]} /></mesh>
-                    <mesh position={[sx > 0 ? 0.05 : -0.05, 0.02, 0]} material={mats.raceGlow}><boxGeometry args={[0.05, 0.07, 0.14]} /></mesh>
-                  </group>
-                ))}
-                <group position={[0, 0.34, -0.145]}>
-                  <mesh material={mats.iron}><boxGeometry args={[0.16, 0.30, 0.08]} /></mesh>
-                  {([-0.05, 0, 0.05] as const).map((fx) => (
-                    <mesh key={fx} position={[fx, 0, -0.045]} material={fx === 0 ? mats.raceGlow : mats.bronze}>
-                      <boxGeometry args={[0.022, 0.28, 0.05]} />
+                )}
+                {charStyle.topStyle === 'hoodie' && (
+                  <mesh position={[0, 0.51, -0.04]} scale={[1.12, 0.95, 1.05]} material={mats.outfit}>
+                    <cylinderGeometry args={[0.135, 0.145, 0.10, 8]} />
+                  </mesh>
+                )}
+                {charStyle.topStyle === 'doublet' && (
+                  <group>
+                    {[0.18, 0.28, 0.38].map((by) => (
+                      <mesh key={`dbl-${by}`} position={[0, by, 0.128]} material={mats.bronze}>
+                        <boxGeometry args={[0.16, 0.022, 0.028]} />
+                      </mesh>
+                    ))}
+                    <mesh position={[0, 0.50, 0]} scale={[1.05, 0.9, 1]} material={mats.bronze}>
+                      <cylinderGeometry args={[0.125, 0.145, 0.06, 8]} />
                     </mesh>
-                  ))}
+                  </group>
+                )}
+                {charStyle.topStyle === 'vest' && (
+                  <mesh position={[0, 0.44, 0.115]} material={mats.trim}>
+                    <boxGeometry args={[0.20, 0.04, 0.04]} />
+                  </mesh>
+                )}
+
+                {/* Accessory Layer: Scarf / Bandolier / Data Pack / Half-Cape */}
+                {charStyle.accessoryStyle === 'scarf' && (
+                  <group position={[0, 0.51, 0.01]}>
+                    <mesh scale={[1.08, 1, 0.9]} material={mats.trim}><cylinderGeometry args={[0.14, 0.15, 0.095, 8]} /></mesh>
+                    <mesh ref={accScarfRef} position={[0.06, -0.15, -0.13]} rotation={[0.22, 0, -0.12]} material={mats.trim}>
+                      <boxGeometry args={[0.085, 0.34, 0.022]} />
+                    </mesh>
+                  </group>
+                )}
+                {charStyle.accessoryStyle === 'bandolier' && (
+                  <group position={[0, 0.31, 0.01]} rotation={[0, 0, 0.58]}>
+                    <mesh material={mats.leather}><boxGeometry args={[0.055, 0.50, 0.24]} /></mesh>
+                    {[-0.12, 0, 0.12].map((py) => (
+                      <mesh key={`pouch-${py}`} position={[0, py, 0.125]} material={mats.bronze}>
+                        <boxGeometry args={[0.065, 0.055, 0.032]} />
+                      </mesh>
+                    ))}
+                  </group>
+                )}
+                {charStyle.accessoryStyle === 'pack' && (
+                  <group position={[0, 0.31, -0.175]}>
+                    <mesh material={mats.iron}><boxGeometry args={[0.24, 0.30, 0.12]} /></mesh>
+                    <mesh position={[0, 0.06, -0.065]} material={mats.trim}><boxGeometry args={[0.16, 0.05, 0.02]} /></mesh>
+                    <mesh position={[0.08, 0.18, -0.02]} material={mats.trim}><cylinderGeometry args={[0.012, 0.012, 0.14, 5]} /></mesh>
+                  </group>
+                )}
+                {charStyle.accessoryStyle === 'halfcape' && (
+                  <group ref={accHalfCapeRef} position={[0.16, 0.52, -0.09]} rotation={[0.24, 0, -0.22]}>
+                    <mesh geometry={charGeos.capeSeg} scale={[0.68, 1.55, 1]} material={mats.cape} />
+                  </group>
+                )}
+
+                {/* RACE 1: EXECUTABLES (.EXE) — Broad Iron Shoulder Vents + 3-Fin CPU Heat-Sink Spine */}
+                {race === 'executables' && (
+                  <group>
+                    {([0.245, -0.245] as const).map((sx) => (
+                      <group key={`exe-sh-${sx}`} position={[sx, 0.50, 0]} rotation={[0, 0, sx > 0 ? -0.22 : 0.22]}>
+                        <mesh material={mats.iron}><boxGeometry args={[0.14, 0.11, 0.18]} /></mesh>
+                        <mesh position={[sx > 0 ? 0.05 : -0.05, 0.02, 0]} material={mats.raceGlow}><boxGeometry args={[0.05, 0.07, 0.14]} /></mesh>
+                      </group>
+                    ))}
+                    <group position={[0, 0.34, -0.145]}>
+                      <mesh material={mats.iron}><boxGeometry args={[0.16, 0.30, 0.08]} /></mesh>
+                      {([-0.05, 0, 0.05] as const).map((fx) => (
+                        <mesh key={fx} position={[fx, 0, -0.045]} material={fx === 0 ? mats.raceGlow : mats.bronze}>
+                          <boxGeometry args={[0.022, 0.28, 0.05]} />
+                        </mesh>
+                      ))}
+                    </group>
+                  </group>
+                )}
+
+                {/* RACE 2: ARCHIVES (.ZIP) — Heavy Brass Zipper Clasp + Octagonal .ZIP Compression Drum Pack */}
+                {race === 'archives' && (
+                  <group>
+                    {[0.14, 0.22, 0.30, 0.38].map((zy) => (
+                      <mesh key={zy} position={[0, zy, 0.132]} material={mats.bronze}>
+                        <boxGeometry args={[0.075, 0.028, 0.032]} />
+                      </mesh>
+                    ))}
+                    <group position={[0, 0.29, -0.185]}>
+                      <mesh material={mats.iron}><cylinderGeometry args={[0.14, 0.14, 0.34, 8]} /></mesh>
+                      <mesh position={[0, 0.04, 0]} material={mats.raceGlow}><cylinderGeometry args={[0.15, 0.15, 0.05, 8]} /></mesh>
+                      <mesh position={[0, 0.18, 0]} material={mats.raceSub}><cylinderGeometry args={[0.12, 0.12, 0.04, 8]} /></mesh>
+                    </group>
+                  </group>
+                )}
+
+                {/* RACE 3: MEDIA-BORN (.PNG) — Twin Flowing Prism Shoulder Ribbons */}
+                {race === 'media' && (
+                  <group>
+                    <mesh ref={mediaRibbonL} position={[0.18, 0.50, -0.09]} rotation={[0.28, 0, 0.14]} material={mats.raceGlow}>
+                      <boxGeometry args={[0.055, 0.56, 0.018]} />
+                    </mesh>
+                    <mesh ref={mediaRibbonR} position={[-0.18, 0.48, -0.09]} rotation={[0.28, 0, -0.14]} material={mats.raceSub}>
+                      <boxGeometry args={[0.055, 0.50, 0.018]} />
+                    </mesh>
+                  </group>
+                )}
+
+                {/* RACE 4: SCRATCH-KIN (.TMP) — Glowing Emerald Runner Throat Scarf */}
+                {race === 'scratch' && (
+                  <group position={[0, 0.50, 0.02]}>
+                    <mesh scale={[1.08, 1, 0.85]} material={mats.leather}><cylinderGeometry args={[0.145, 0.155, 0.085, 8]} /></mesh>
+                    <mesh position={[0, -0.02, 0.12]} material={mats.raceGlow}><boxGeometry args={[0.08, 0.05, 0.02]} /></mesh>
+                  </group>
+                )}
+
+                {/* DRAGONBORN: Spinal Dorsal Scale Ridge along back */}
+                {activeSpecies === 'dragon' && (
+                  <group position={[0, 0, -0.155]}>
+                    {[0.46, 0.34, 0.22, 0.11].map((dy, i) => (
+                      <mesh key={`dplate-${i}`} position={[0, dy, -0.015]} rotation={[-0.4, 0, 0]} material={mats.horn}>
+                        <boxGeometry args={[0.034, 0.082, 0.068]} />
+                      </mesh>
+                    ))}
+                  </group>
+                )}
+
+                {/* GIANT: Broad Towering Muscle & Iron Shoulder Slabs */}
+                {activeSpecies === 'giant' && (
+                  <group>
+                    {([0.245, -0.245] as const).map((sx) => (
+                      <mesh key={`giant-sh-${sx}`} position={[sx, 0.49, 0]} rotation={[0, 0, sx > 0 ? -0.28 : 0.28]} material={mats.skin}>
+                        <icosahedronGeometry args={[0.115, 0]} />
+                      </mesh>
+                    ))}
+                  </group>
+                )}
+
+                {race === 'executables' && !civilian && (
+                  <mesh geometry={charGeos.shoulderMantle} material={mats.gearPaint} />
+                )}
+
+                {/* Layer 3: Breakable Sculpted Relic Pauldrons / Cuirass */}
+                <group ref={pauldronGroup}>
+                  {!civilian && (
+                    <BodyArmorMesh
+                      ref={bodyMesh}
+                      visual={v.body}
+                      accentColor={accent}
+                      gearColor={trailColor ?? color}
+                      upgradeGlow={upgradeGlow}
+                      ps1Snap
+                    />
+                  )}
                 </group>
+
+                {v.cape !== 'none' && (
+                  <>
+                    <mesh geometry={limbArmors.capeClaspGeo} material={mats.bronze} />
+                    <mesh geometry={limbArmors.capeClaspOutline} material={mats.inkOutline} />
+                  </>
+                )}
               </group>
-            )}
 
-            {/* RACE 2: ARCHIVES (.ZIP) — Heavy Brass Zipper Clasp + Octagonal .ZIP Compression Drum Pack */}
-            {race === 'archives' && (
-              <group>
-                {[0.14, 0.22, 0.30, 0.38].map((zy) => (
-                  <mesh key={zy} position={[0, zy, 0.132]} material={mats.bronze}>
-                    <boxGeometry args={[0.075, 0.028, 0.032]} />
-                  </mesh>
-                ))}
-                <group position={[0, 0.29, -0.185]}>
-                  <mesh material={mats.iron}><cylinderGeometry args={[0.14, 0.14, 0.34, 8]} /></mesh>
-                  <mesh position={[0, 0.04, 0]} material={mats.raceGlow}><cylinderGeometry args={[0.15, 0.15, 0.05, 8]} /></mesh>
-                  <mesh position={[0, 0.18, 0]} material={mats.raceSub}><cylinderGeometry args={[0.12, 0.12, 0.04, 8]} /></mesh>
-                </group>
-              </group>
-            )}
-
-            {/* RACE 3: MEDIA-BORN (.PNG) — Twin Flowing Prism Shoulder Ribbons */}
-            {race === 'media' && (
-              <group>
-                <mesh ref={mediaRibbonL} position={[0.18, 0.50, -0.09]} rotation={[0.28, 0, 0.14]} material={mats.raceGlow}>
-                  <boxGeometry args={[0.055, 0.56, 0.018]} />
-                </mesh>
-                <mesh ref={mediaRibbonR} position={[-0.18, 0.48, -0.09]} rotation={[0.28, 0, -0.14]} material={mats.raceSub}>
-                  <boxGeometry args={[0.055, 0.50, 0.018]} />
-                </mesh>
-              </group>
-            )}
-
-            {/* RACE 4: SCRATCH-KIN (.TMP) — Glowing Emerald Runner Throat Scarf */}
-            {race === 'scratch' && (
-              <group position={[0, 0.50, 0.02]}>
-                <mesh scale={[1.08, 1, 0.85]} material={mats.leather}><cylinderGeometry args={[0.145, 0.155, 0.085, 8]} /></mesh>
-                <mesh position={[0, -0.02, 0.12]} material={mats.raceGlow}><boxGeometry args={[0.08, 0.05, 0.02]} /></mesh>
-              </group>
-            )}
-
-            {/* DRAGONBORN: Spinal Dorsal Scale Ridge along back */}
-            {activeSpecies === 'dragon' && (
-              <group position={[0, 0, -0.155]}>
-                {[0.46, 0.34, 0.22, 0.11].map((dy, i) => (
-                  <mesh key={`dplate-${i}`} position={[0, dy, -0.015]} rotation={[-0.4, 0, 0]} material={mats.horn}>
-                    <boxGeometry args={[0.034, 0.082, 0.068]} />
-                  </mesh>
-                ))}
-              </group>
-            )}
-
-            {/* GIANT: Broad Towering Muscle & Iron Shoulder Slabs */}
-            {activeSpecies === 'giant' && (
-              <group>
-                {([0.245, -0.245] as const).map((sx) => (
-                  <mesh key={`giant-sh-${sx}`} position={[sx, 0.49, 0]} rotation={[0, 0, sx > 0 ? -0.28 : 0.28]} material={mats.skin}>
-                    <icosahedronGeometry args={[0.115, 0]} />
-                  </mesh>
-                ))}
-              </group>
-            )}
-
-            {race === 'executables' && !civilian && (
-              <mesh geometry={charGeos.shoulderMantle} material={mats.gearPaint} />
-            )}
-
-            {/* Head: 1998 Painted PS1 Face + Hair + 7 Unmistakable Fantasy Species Features */}
-            <group ref={head} position={[0, 0.54, 0]} scale={[speciesScale.headScale, speciesScale.headScale, speciesScale.headScale]}>
+              {/* Head: 1998 Painted PS1 Face + Hair + 7 Unmistakable Fantasy Species Features */}
+              <group ref={head} position={[0, 0.34, 0]} scale={[speciesScale.headScale, speciesScale.headScale, speciesScale.headScale]}>
               <mesh geometry={charGeos.head} material={mats.head} castShadow />
               {!civilian && <mesh geometry={charGeos.outlines.head} material={mats.inkOutline} />}
               {/* Cyber-optic visor glow on armed fighters, PLUS infernal ember eyes on Demon Tieflings */}
@@ -1670,7 +1472,12 @@ export const Gladiator = forwardRef<GladiatorHandle, {
                 <mesh geometry={charGeos.hood} material={mats.outfit} />
               )}
               {v.helm === 'none' && charStyle.hairKind === 'ponytail' && (
-                <mesh geometry={charGeos.hairPonytail} material={mats.hair} />
+                <>
+                  <mesh geometry={charGeos.hairPonytailCap} material={mats.hair} />
+                  <group ref={ponytailRef} position={[0, 0.19, -0.095]}>
+                    <mesh geometry={charGeos.hairPonytailBraid} material={mats.hair} />
+                  </group>
+                </>
               )}
               {v.helm === 'none' && charStyle.hairKind === 'spikes' && (
                 <mesh geometry={charGeos.hairSpikes} material={mats.hair} />
@@ -1704,34 +1511,14 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               </group>
             </group>
 
-            {/* Layer 3: Breakable Sculpted Relic Pauldrons / Cuirass */}
-            <group ref={pauldronGroup}>
-              {!civilian && (
-                <BodyArmorMesh
-                  ref={bodyMesh}
-                  visual={v.body}
-                  accentColor={accent}
-                  gearColor={trailColor ?? color}
-                  upgradeGlow={upgradeGlow}
-                  ps1Snap
-                />
-              )}
-            </group>
-
-            {/* Layer 4: Tapered PS1 Cloth Capes with Forged Bus-Gold Shoulder Brooches */}
-            {v.cape !== 'none' && (
-              <>
-                <mesh geometry={limbArmors.capeClaspGeo} material={mats.bronze} />
-                <mesh geometry={limbArmors.capeClaspOutline} material={mats.inkOutline} />
-              </>
-            )}
+            {/* Layer 4: Tapered PS1 Cloth Capes */}
             {v.cape === 'scarf' && (
-              <group ref={cape0} position={[0, 0.55, -0.10]}>
+              <group ref={cape0} position={[0, 0.35, -0.10]}>
                 <mesh geometry={charGeos.capeSegBot} scale={[0.76, 1.0, 1]} material={mats.cape} castShadow />
               </group>
             )}
             {(v.cape === 'cloak' || v.cape === 'mantle') && (
-              <group ref={cape0} position={[0, 0.55, -0.10]}>
+              <group ref={cape0} position={[0, 0.35, -0.10]}>
                 <mesh geometry={charGeos.capeSegTop} scale={[v.cape === 'mantle' ? 1.12 : 0.96, 1, 1]} material={mats.cape} castShadow />
                 <group ref={cape1} position={[0, -0.35, -0.02]}>
                   <mesh geometry={charGeos.capeSegMid} scale={[v.cape === 'mantle' ? 1.16 : 1.0, 1, 1]} material={mats.cape} castShadow />
@@ -1747,114 +1534,131 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               </group>
             )}
 
-            {/* Left arm (+X): Configurable sleeve (Full / Short / Bare) + forearm + hand */}
-            <group ref={shL} position={[0.215, 0.49, 0]} rotation={[0, 0, 0.16]}>
-              <mesh geometry={charGeos.upperArm} material={upperArmMat} castShadow />
-              {!civilian && <mesh geometry={charGeos.outlines.upperArm} material={mats.inkOutline} />}
-              <group ref={elL} position={[0, -0.31, 0]}>
-                <mesh geometry={charGeos.forearmSleeve} material={forearmMatL} castShadow />
-                {!civilian && <mesh geometry={charGeos.outlines.forearmSleeve} material={mats.inkOutline} />}
-                <mesh geometry={armed ? charGeos.fist : charGeos.hand} material={!civilian ? mats.leather : mats.skin} castShadow />
-                {race === 'media' && (
-                  <mesh position={[0, -0.22, 0]} material={mats.raceGlow}><cylinderGeometry args={[0.056, 0.052, 0.05, 8]} /></mesh>
-                )}
-                {activeSpecies === 'giant' && (
-                  <mesh position={[0, -0.17, 0]} material={mats.bronze}><cylinderGeometry args={[0.068, 0.056, 0.14, 6]} /></mesh>
-                )}
-                {!civilian && (
-                  <>
-                    <mesh geometry={limbArmors.vambraceGeo} material={v.body === 'cuirass' ? mats.bronze : v.body === 'tunic' ? mats.leather : mats.iron} castShadow />
-                    <mesh geometry={limbArmors.vambraceOutline} material={mats.inkOutline} />
-                  </>
-                )}
-                {armed && v.offhand === 'scutum' && (
-                  <group position={[0.06, -0.22, 0.14]}>
-                    <group ref={shieldTrim}>
-                      <OffhandMesh ref={offhandMesh} offhandId={v.offhandId} visual={v.offhand} accentColor={accent} ps1Snap />
+            {/* Left clavicle + arm (+X): Configurable sleeve + forearm + wrist + hand */}
+            <group ref={clavL} position={[0.065, 0.29, 0]}>
+              <group ref={shL} position={[0.150, 0, 0]} rotation={[0, 0, 0.16]}>
+                <mesh geometry={charGeos.upperArm} material={upperArmMat} castShadow />
+                {!civilian && <mesh geometry={charGeos.outlines.upperArm} material={mats.inkOutline} />}
+                <group ref={elL} position={[0, -0.31, 0]}>
+                  <mesh geometry={charGeos.forearmSleeve} material={forearmMatL} castShadow />
+                  {!civilian && <mesh geometry={charGeos.outlines.forearmSleeve} material={mats.inkOutline} />}
+                  {race === 'media' && (
+                    <mesh position={[0, -0.22, 0]} material={mats.raceGlow}><cylinderGeometry args={[0.056, 0.052, 0.05, 8]} /></mesh>
+                  )}
+                  {activeSpecies === 'giant' && (
+                    <mesh position={[0, -0.17, 0]} material={mats.bronze}><cylinderGeometry args={[0.068, 0.056, 0.14, 6]} /></mesh>
+                  )}
+                  {!civilian && (
+                    <>
+                      <mesh geometry={limbArmors.vambraceGeo} material={v.body === 'cuirass' ? mats.bronze : v.body === 'tunic' ? mats.leather : mats.iron} castShadow />
+                      <mesh geometry={limbArmors.vambraceOutline} material={mats.inkOutline} />
+                    </>
+                  )}
+                  {armed && v.offhand === 'scutum' && (
+                    <group position={[0.06, -0.22, 0.14]}>
+                      <group ref={shieldTrim}>
+                        <OffhandMesh ref={offhandMesh} offhandId={v.offhandId} visual={v.offhand} accentColor={accent} ps1Snap />
+                      </group>
                     </group>
-                  </group>
-                )}
-                {armed && v.offhand === 'buckler' && (
-                  <group position={[0.08, -0.26, 0.12]} rotation={[0, 0, Math.PI / 2]}>
-                    <group ref={shieldTrim}>
-                      <OffhandMesh ref={offhandMesh} offhandId={v.offhandId} visual={v.offhand} accentColor={accent} ps1Snap />
+                  )}
+                  {armed && v.offhand === 'buckler' && (
+                    <group position={[0.08, -0.26, 0.12]} rotation={[0, 0, Math.PI / 2]}>
+                      <group ref={shieldTrim}>
+                        <OffhandMesh ref={offhandMesh} offhandId={v.offhandId} visual={v.offhand} accentColor={accent} ps1Snap />
+                      </group>
                     </group>
+                  )}
+                  <group ref={wristL} position={[0, -0.25, 0]}>
+                    <group position={[0, 0.25, 0]}>
+                      <mesh geometry={armed ? charGeos.fist : charGeos.hand} material={!civilian ? mats.leather : mats.skin} castShadow />
+                    </group>
+                    {armed && v.weapon === 'twinSica' && (
+                      <group ref={weaponGroupL} position={[0, -0.05, 0.012]} rotation={[-0.42, 0, 0]}>
+                        <WeaponMesh
+                          ref={weaponMeshL}
+                          weaponId={v.weaponId}
+                          family={v.weapon}
+                          accentColor={trailColor ?? color}
+                          upgradeGlow={upgradeGlow}
+                          weaponTier={weaponTier}
+                          ps1Snap
+                        />
+                      </group>
+                    )}
+                    {armed && v.offhand === 'net' && v.weapon !== 'twinSica' && (
+                      <group position={[0.04, -0.07, 0.08]}>
+                        <OffhandMesh ref={offhandMesh} offhandId={v.offhandId} visual={v.offhand} accentColor={accent} ps1Snap />
+                      </group>
+                    )}
                   </group>
-                )}
-                {armed && v.weapon === 'twinSica' && (
-                  <group ref={weaponGroupL} position={[0, -0.30, 0.012]} rotation={[-0.42, 0, 0]}>
-                    <WeaponMesh
-                      ref={weaponMeshL}
-                      weaponId={v.weaponId}
-                      family={v.weapon}
-                      accentColor={trailColor ?? color}
-                      upgradeGlow={upgradeGlow}
-                      weaponTier={weaponTier}
-                      ps1Snap
-                    />
-                  </group>
-                )}
-                {armed && v.offhand === 'net' && v.weapon !== 'twinSica' && (
-                  <group position={[0.04, -0.32, 0.08]}>
-                    <OffhandMesh ref={offhandMesh} offhandId={v.offhandId} visual={v.offhand} accentColor={accent} ps1Snap />
-                  </group>
-                )}
+                </group>
               </group>
             </group>
 
-            {/* Right arm (-X): Configurable sleeve (Full / Short / Bare) + forearm + hand */}
-            <group ref={shR} position={[-0.215, 0.49, 0]} rotation={[0, 0, -0.16]}>
-              <mesh geometry={charGeos.upperArm} material={upperArmMatR} castShadow />
-              {!civilian && <mesh geometry={charGeos.outlines.upperArm} material={mats.inkOutline} />}
-              <group ref={elR} position={[0, -0.31, 0]}>
-                <mesh geometry={charGeos.forearmSleeve} material={forearmMatR} castShadow />
-                {!civilian && <mesh geometry={charGeos.outlines.forearmSleeve} material={mats.inkOutline} />}
-                <mesh geometry={armed ? charGeos.fist : charGeos.hand} material={!civilian ? mats.leather : mats.skin} castShadow />
-                {race === 'media' && (
-                  <mesh position={[0, -0.22, 0]} material={mats.raceSub}><cylinderGeometry args={[0.056, 0.052, 0.05, 8]} /></mesh>
-                )}
-                {activeSpecies === 'giant' && (
-                  <mesh position={[0, -0.17, 0]} material={mats.bronze}><cylinderGeometry args={[0.068, 0.056, 0.14, 6]} /></mesh>
-                )}
-                {!civilian && (
-                  <>
-                    <mesh geometry={limbArmors.vambraceGeo} material={v.body === 'cuirass' ? mats.bronze : v.body === 'tunic' ? mats.leather : mats.iron} castShadow />
-                    <mesh geometry={limbArmors.vambraceOutline} material={mats.inkOutline} />
-                  </>
-                )}
-                <group ref={weaponGroupR}>
-                  {armed && (
-                    <group position={[0, -0.30, 0.012]} rotation={[-0.42, 0, 0]}>
-                      <WeaponMesh
-                        ref={weaponMeshR}
-                        weaponId={v.weaponId}
-                        family={v.weapon}
-                        accentColor={trailColor ?? color}
-                        upgradeGlow={upgradeGlow}
-                        weaponTier={weaponTier}
-                        ps1Snap
-                      />
-                    </group>
+            {/* Right clavicle + arm (-X): Configurable sleeve + forearm + wrist + hand */}
+            <group ref={clavR} position={[-0.065, 0.29, 0]}>
+              <group ref={shR} position={[-0.150, 0, 0]} rotation={[0, 0, -0.16]}>
+                <mesh geometry={charGeos.upperArm} material={upperArmMatR} castShadow />
+                {!civilian && <mesh geometry={charGeos.outlines.upperArm} material={mats.inkOutline} />}
+                <group ref={elR} position={[0, -0.31, 0]}>
+                  <mesh geometry={charGeos.forearmSleeve} material={forearmMatR} castShadow />
+                  {!civilian && <mesh geometry={charGeos.outlines.forearmSleeve} material={mats.inkOutline} />}
+                  {race === 'media' && (
+                    <mesh position={[0, -0.22, 0]} material={mats.raceSub}><cylinderGeometry args={[0.056, 0.052, 0.05, 8]} /></mesh>
                   )}
+                  {activeSpecies === 'giant' && (
+                    <mesh position={[0, -0.17, 0]} material={mats.bronze}><cylinderGeometry args={[0.068, 0.056, 0.14, 6]} /></mesh>
+                  )}
+                  {!civilian && (
+                    <>
+                      <mesh geometry={limbArmors.vambraceGeo} material={v.body === 'cuirass' ? mats.bronze : v.body === 'tunic' ? mats.leather : mats.iron} castShadow />
+                      <mesh geometry={limbArmors.vambraceOutline} material={mats.inkOutline} />
+                    </>
+                  )}
+                  <group ref={wristR} position={[0, -0.25, 0]}>
+                    <group position={[0, 0.25, 0]}>
+                      <mesh geometry={armed ? charGeos.fist : charGeos.hand} material={!civilian ? mats.leather : mats.skin} castShadow />
+                    </group>
+                    <group ref={weaponGroupR}>
+                      {armed && (
+                        <group position={[0, -0.05, 0.012]} rotation={[-0.42, 0, 0]}>
+                          <WeaponMesh
+                            ref={weaponMeshR}
+                            weaponId={v.weaponId}
+                            family={v.weapon}
+                            accentColor={trailColor ?? color}
+                            upgradeGlow={upgradeGlow}
+                            weaponTier={weaponTier}
+                            ps1Snap
+                          />
+                          {isTwoHandWeapon && <group ref={haftTargetRef} position={[0, offhandGripY, 0]} />}
+                          <mesh
+                            ref={glintMesh}
+                            position={[0, weaponBundle.tipY, 0]}
+                            visible={false}
+                            material={mats.glint}
+                          >
+                            <octahedronGeometry args={[0.16, 0]} />
+                          </mesh>
+                        </group>
+                      )}
+                    </group>
+                  </group>
                 </group>
-                <mesh
-                  ref={glintMesh}
-                  position={[0, weaponBundle.tipY, 0]}
-                  visible={false}
-                  material={mats.glint}
-                >
-                  <octahedronGeometry args={[0.16, 0]} />
-                </mesh>
               </group>
             </group>
           </group>
+        </group>
         </group>
 
         {!civilian && auraId !== 'none' && (
           <group ref={auraGroup}>
             {auraId === 'ember_spark' && [0, 1, 2].map((i) => {
               const a = (i / 3) * Math.PI * 2;
-              return (
+              const offhandGripY = v.weapon === 'warhammer' ? -0.38 : -0.44;
+    const isTwoHandWeapon = v.weapon === 'warhammer' || v.weapon === 'spear' || v.weapon === 'trident';
+
+    return (
                 <mesh key={i} position={[Math.cos(a) * 0.60, 1.38 + (i % 2) * 0.16, Math.sin(a) * 0.60]} material={mats.aura}>
                   <octahedronGeometry args={[0.045, 0]} />
                 </mesh>
@@ -1877,7 +1681,10 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             )}
             {auraId === 'glitch_orbit' && [0, 1, 2].map((i) => {
               const a = (i / 3) * Math.PI * 2;
-              return (
+              const offhandGripY = v.weapon === 'warhammer' ? -0.38 : -0.44;
+    const isTwoHandWeapon = v.weapon === 'warhammer' || v.weapon === 'spear' || v.weapon === 'trident';
+
+    return (
                 <mesh key={i} position={[Math.cos(a) * 0.68, 1.32 + ((i % 2) * 0.2), Math.sin(a) * 0.68]} material={mats.aura}>
                   <octahedronGeometry args={[0.045, 0]} />
                 </mesh>
@@ -1890,7 +1697,10 @@ export const Gladiator = forwardRef<GladiatorHandle, {
                 </mesh>
                 {[0, 1, 2, 3].map((i) => {
                   const a = (i / 4) * Math.PI * 2;
-                  return (
+                  const offhandGripY = v.weapon === 'warhammer' ? -0.38 : -0.44;
+    const isTwoHandWeapon = v.weapon === 'warhammer' || v.weapon === 'spear' || v.weapon === 'trident';
+
+    return (
                     <mesh key={i} position={[Math.cos(a) * 0.22, 0.06, Math.sin(a) * 0.22]} material={mats.aura}>
                       <coneGeometry args={[0.032, 0.09, 4]} />
                     </mesh>

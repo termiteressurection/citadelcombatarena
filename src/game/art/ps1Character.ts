@@ -175,6 +175,8 @@ export interface Ps1CharGeos {
   hood: THREE.BufferGeometry;
   hairCrop: THREE.BufferGeometry;
   hairPonytail: THREE.BufferGeometry;
+  hairPonytailCap: THREE.BufferGeometry;
+  hairPonytailBraid: THREE.BufferGeometry;
   hairSpikes: THREE.BufferGeometry;
   hairBob: THREE.BufferGeometry;
   hairLong: THREE.BufferGeometry;
@@ -323,7 +325,9 @@ export function getPs1CharGeos(): Ps1CharGeos {
     { y: -0.22, rx: 0.008, rz: 0.008, oz: -0.145 },
   ], 5);
   const hairPonytail = mergeLoftParts([{ geo: ponytCap }, { geo: braid }]);
-  ponytCap.dispose();
+  const hairPonytailCap = ponytCap;
+  const hairPonytailBraid = braid.clone();
+  hairPonytailBraid.translate(0, -0.19, 0.095);
   braid.dispose();
 
   // 12. Iconic Multi-Spike PS1 Hero Hair (6 distinct angular low-poly spikes)
@@ -513,6 +517,8 @@ export function getPs1CharGeos(): Ps1CharGeos {
     hood,
     hairCrop,
     hairPonytail,
+    hairPonytailCap,
+    hairPonytailBraid,
     hairSpikes,
     hairBob,
     hairLong,

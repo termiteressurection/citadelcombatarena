@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Atk } from './combat';
 import { moveOf, type MoveMotion, type StyleId } from './styles';
 import { makeCurvedBasicMaterial } from '../art/curvature';
+import { evalEase } from '../art/gladiatorAnim';
 
 interface Shard { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; s: number; color: THREE.Color }
 
@@ -152,6 +153,8 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
   const inkArcs = useRef<(THREE.Mesh | null)[]>([]);
   const arcs = useRef<(THREE.Mesh | null)[]>([]);
   const coreArcs = useRef<(THREE.Mesh | null)[]>([]);
+  const arcs2 = useRef<(THREE.Mesh | null)[]>([]);
+  const coreArcs2 = useRef<(THREE.Mesh | null)[]>([]);
   const rings = useRef<(THREE.Mesh | null)[]>([]);
   const lances = useRef<(THREE.Mesh | null)[]>([]);
 
@@ -185,9 +188,11 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
       const ink = inkArcs.current[i];
       const arc = arcs.current[i];
       const core = coreArcs.current[i];
+      const arc2 = arcs2.current[i];
+      const core2 = coreArcs2.current[i];
       const ring = rings.current[i];
       const lance = lances.current[i];
-      if (!root || !ink || !arc || !core || !ring || !lance) continue;
+      if (!root || !ink || !arc || !core || !arc2 || !core2 || !ring || !lance) continue;
       if (!s.active) {
         root.visible = false;
         continue;
@@ -197,7 +202,8 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
       root.rotation.set(0, s.yaw, 0);
 
       const p = Math.min(1, s.life / s.max);
-      const fade = (1 - p) * (1 - p);
+      const whip = evalEase('easeOutExpo', Math.min(1, p * 1.45));
+      const fade = Math.pow(1 - p, 1.65);
       inkMats[i].opacity = fade * 0.56;
       const mat = mats[i];
       mat.color.copy(s.color);
@@ -205,13 +211,16 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
       coreMats[i].opacity = fade * 0.92;
 
       const motion = s.kind === 'parry' ? 'parry' : s.motion ?? moveOf(s.style, s.kind).motion;
+      arc2.visible = false;
+      core2.visible = false;
+
       if (motion === 'bash' || motion === 'parry' || motion === 'netThrow') {
         ink.visible = false;
         arc.visible = false;
         core.visible = false;
         lance.visible = false;
         ring.visible = true;
-        const sc = s.kind === 'parry' ? 0.75 + p * 3.1 : motion === 'netThrow' ? 0.9 + p * 3.8 : 0.65 + p * 2.1;
+        const sc = s.kind === 'parry' ? 0.78 + whip * 3.15 : motion === 'netThrow' ? 0.92 + whip * 3.85 : 0.68 + whip * 2.15;
         ring.scale.setScalar(sc);
       } else if (motion === 'thrust') {
         ink.visible = false;
@@ -220,36 +229,51 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
         ring.visible = false;
         lance.visible = true;
         const heavyThrust = s.kind === 'heavy' || s.kind === 'light3';
-        const fwdBoost = 0.65 + p * (heavyThrust ? 1.1 : 0.6);
-        lance.position.set(0, 0.05, 0.35 + p * 0.85);
-        lance.scale.set(heavyThrust ? 1.35 : 0.9, heavyThrust ? 1.35 : 0.9, fwdBoost * (s.kind === 'heavy' ? 1.45 : 1.0));
+        const fwdBoost = 0.65 + whip * (heavyThrust ? 1.25 : 0.72);
+        lance.position.set(0, 0.04, 0.35 + whip * 0.92);
+        lance.scale.set(heavyThrust ? 1.38 : 0.92, heavyThrust ? 1.38 : 0.92, fwdBoost * (s.kind === 'heavy' ? 1.45 : 1.0));
       } else {
         ink.visible = true;
         arc.visible = true;
         core.visible = true;
-        ring.visible = motion === 'crush' && p > 0.2;
+        ring.visible = motion === 'crush' && p > 0.14;
         lance.visible = motion === 'twinCross';
         arc.position.set(0, 0, 0);
-        const stScale = s.style === 'executioner' ? 1.38 : s.style === 'dimachaerus' ? 0.95 : 1.0;
+        const stScale = s.style === 'executioner' ? 1.40 : s.style === 'dimachaerus' ? 0.96 : 1.0;
+
         if (motion === 'sweep') {
-          arc.rotation.set(0, THREE.MathUtils.lerp(-0.85, 0.85, p), 0.16);
+          arc.rotation.set(0, THREE.MathUtils.lerp(-0.98, 0.98, whip), 0.14);
           arc.scale.setScalar(1.38 * stScale);
-        } else if (motion === 'crush' || motion === 'overhead' || motion === 'twinSlash') {
-          arc.rotation.set(THREE.MathUtils.lerp(-0.45, 0.38, p), 0, Math.PI / 2);
-          arc.position.set(0, 0.18, 0);
-          arc.scale.setScalar((motion === 'crush' ? 1.3 : 1.18) * stScale);
-          if (ring.visible) ring.scale.setScalar(0.9 + p * 2.7);
+        } else if (motion === 'crush' || motion === 'overhead') {
+          arc.rotation.set(THREE.MathUtils.lerp(-0.56, 0.44, whip), 0, Math.PI / 2);
+          arc.position.set(0, 0.20, 0);
+          arc.scale.setScalar((motion === 'crush' ? 1.32 : 1.18) * stScale);
+          if (ring.visible) ring.scale.setScalar(0.92 + whip * 2.8);
+        } else if (motion === 'twinSlash') {
+          arc.rotation.set(THREE.MathUtils.lerp(-0.52, 0.42, whip), 0, Math.PI / 2);
+          arc.position.set(0.22, 0.18, 0);
+          arc.scale.setScalar(1.16 * stScale);
+          arc2.visible = true;
+          core2.visible = true;
+          arc2.rotation.copy(arc.rotation);
+          arc2.position.set(-0.22, 0.18, 0);
+          arc2.scale.copy(arc.scale);
         } else if (motion === 'twinCross') {
-          arc.rotation.set(0, THREE.MathUtils.lerp(-0.65, 0.7, p), 0.45);
+          arc.rotation.set(0, THREE.MathUtils.lerp(-0.72, 0.78, whip), 0.52);
           arc.scale.setScalar(1.22 * stScale);
-          lance.position.set(0, 0.05, 0.3);
-          lance.scale.set(1.2, 0.7, 0.8 + p * 0.5);
+          arc2.visible = true;
+          core2.visible = true;
+          arc2.rotation.set(0, THREE.MathUtils.lerp(0.72, -0.78, whip), -0.52);
+          arc2.position.set(0, 0, 0);
+          arc2.scale.copy(arc.scale);
+          lance.position.set(0, 0.05, 0.34);
+          lance.scale.set(1.2, 0.7, 0.8 + whip * 0.55);
         } else if (motion === 'backhand') {
-          arc.rotation.set(0, THREE.MathUtils.lerp(0.55, -0.55, p), -0.24);
-          arc.scale.setScalar(1.04 * stScale);
+          arc.rotation.set(0, THREE.MathUtils.lerp(0.68, -0.68, whip), -0.26);
+          arc.scale.setScalar(1.06 * stScale);
         } else {
-          arc.rotation.set(0, THREE.MathUtils.lerp(-0.55, 0.55, p), 0.24);
-          arc.scale.setScalar(1.0 * stScale);
+          arc.rotation.set(0, THREE.MathUtils.lerp(-0.68, 0.68, whip), 0.26);
+          arc.scale.setScalar(1.04 * stScale);
         }
         ink.position.set(arc.position.x, arc.position.y - 0.012, arc.position.z);
         ink.rotation.copy(arc.rotation);
@@ -257,6 +281,11 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
         core.position.copy(arc.position);
         core.rotation.copy(arc.rotation);
         core.scale.copy(arc.scale);
+        if (arc2.visible) {
+          core2.position.copy(arc2.position);
+          core2.rotation.copy(arc2.rotation);
+          core2.scale.copy(arc2.scale);
+        }
       }
     }
   });
@@ -268,6 +297,8 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
           <mesh ref={(el) => { inkArcs.current[i] = el; }} geometry={arcGeo} material={inkMats[i]} />
           <mesh ref={(el) => { arcs.current[i] = el; }} geometry={arcGeo} material={mats[i]} />
           <mesh ref={(el) => { coreArcs.current[i] = el; }} geometry={coreArcGeo} material={coreMats[i]} />
+          <mesh ref={(el) => { arcs2.current[i] = el; }} geometry={arcGeo} material={mats[i]} visible={false} />
+          <mesh ref={(el) => { coreArcs2.current[i] = el; }} geometry={coreArcGeo} material={coreMats[i]} visible={false} />
           <mesh ref={(el) => { rings.current[i] = el; }} geometry={ringGeo} material={mats[i]} />
           <mesh ref={(el) => { lances.current[i] = el; }} geometry={lanceGeo} material={mats[i]} />
         </group>

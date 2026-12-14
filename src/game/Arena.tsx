@@ -724,11 +724,13 @@ function FighterView({ w, index }: { w: ArenaWorld; index: number }) {
   const g = useRef<GladiatorHandle>(null!);
   const limbPose = useRef<LimbPose>(makeLimbPose());
   const armorPose = useRef<Record<ArmorKey, boolean>>({ helm: true, pauldron: true, shield: true });
+  const prevKin = useRef({ vx: 0, vz: 0, yaw: 0, turn: 0, ax: 0, az: 0 });
   const f = w.fighters[index];
   const fg = gearOf(f);
-  useFrame(() => {
+  useFrame((_, delta) => {
     const h = g.current;
     if (!h) return;
+    const dt = Math.max(0.001, Math.min(0.05, delta));
     h.group.visible = f.state !== 'dead';
     h.group.position.set(f.x, 0, f.z);
     h.group.rotation.y = f.yaw;
@@ -758,6 +760,7 @@ function FighterView({ w, index }: { w: ArenaWorld; index: number }) {
     p.telegraph = tele;
     p.parryFlash = parryFlash;
     p.parryReady = f.blocking && f.blockT <= parryWindowOf(f) ? 1 : 0;
+    p.parryDeflectT = f.parryDeflectT ?? 0;
     p.riposte = f.riposte > 0 || f.riposteActive ? 1 : 0;
     p.block += ((f.blocking ? 1 : 0) - p.block) * 0.35;
     p.hurt = f.state === 'stagger' ? Math.max(0, 1 - f.t / 0.25) : Math.max(0, p.hurt - 0.12);
@@ -766,6 +769,26 @@ function FighterView({ w, index }: { w: ArenaWorld; index: number }) {
     p.localVz = f.localVz;
     p.dodgeLocalX = f.dodgeLocalX;
     p.dodgeLocalZ = f.dodgeLocalZ;
+    const pk = prevKin.current;
+    if (w.hitstop <= 0.001) {
+      const rawAx = THREE.MathUtils.clamp((f.localVx - pk.vx) / dt * 0.28, -1.6, 1.6);
+      const rawAz = THREE.MathUtils.clamp((f.localVz - pk.vz) / dt * 0.28, -1.6, 1.6);
+      const dYaw = Math.atan2(Math.sin(f.yaw - pk.yaw), Math.cos(f.yaw - pk.yaw));
+      const rawTurn = THREE.MathUtils.clamp((dYaw / dt) / 7.5, -1.2, 1.2);
+      const sm = 1 - Math.exp(-14 * dt);
+      pk.ax = THREE.MathUtils.lerp(pk.ax, rawAx, sm);
+      pk.az = THREE.MathUtils.lerp(pk.az, rawAz, sm);
+      pk.turn = THREE.MathUtils.lerp(pk.turn, rawTurn, sm);
+      pk.vx = f.localVx;
+      pk.vz = f.localVz;
+      pk.yaw = f.yaw;
+    }
+    p.speedMps = Math.hypot(f.vx, f.vz);
+    p.accelLocalX = pk.ax;
+    p.accelLocalZ = pk.az;
+    p.turnRate = pk.turn;
+    p.hitstop = w.hitstop;
+    p.airVy = f.airVy;
     for (const k of LIMB_KEYS) {
       limbPose.current[k].ratio = f.limbs[k].hp / (f.limbs[k].max || 1);
       limbPose.current[k].severed = f.limbs[k].severed;
@@ -798,6 +821,7 @@ function FighterView({ w, index }: { w: ArenaWorld; index: number }) {
   return (
     <Gladiator
       ref={g}
+      style={f.style}
       gear={fg.visuals}
       race={isPlayer ? w.playerRace : undefined}
       species={isPlayer ? w.playerSpecies : undefined}

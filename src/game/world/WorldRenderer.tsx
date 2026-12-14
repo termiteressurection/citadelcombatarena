@@ -187,7 +187,7 @@ function WildBossShrine({ boss, defeated }: { boss: DerelictBossDef; defeated: b
       </mesh>
       {!defeated && (
         <group ref={figRef} position={[0, 0.25, 0]}>
-          <Gladiator gear={gear.visuals} color={boss.color} accent="#ffd866" scale={1.22} />
+          <Gladiator style={boss.style} gear={gear.visuals} color={boss.color} accent="#ffd866" scale={1.22} />
         </group>
       )}
       <SpriteText

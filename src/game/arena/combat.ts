@@ -165,7 +165,7 @@ export interface Fighter {
   finisherT?: number;
   state: State; atk: Atk | null; t: number; stagger: number;
   blocking: boolean; blockT: number; iframes: number;
-  parryHold: number; parryCd: number; riposte: number; riposteActive: boolean;
+  parryHold: number; parryCd: number; parryDeflectT?: number; riposte: number; riposteActive: boolean;
   dodgeX: number; dodgeZ: number; kx: number; kz: number;
   comboStep: 0 | 1 | 2 | 3; comboTimer: number; queuedAtk: Atk | null;
   localVx: number; localVz: number; facingTarget: boolean;
@@ -358,6 +358,7 @@ export function stepFighter(f: Fighter, i: Intent, dt: number, target: Fighter |
   }
   f.parryHold = Math.max(0, f.parryHold - dt);
   f.parryCd = Math.max(0, f.parryCd - dt);
+  f.parryDeflectT = Math.max(0, (f.parryDeflectT ?? 0) - dt);
   f.riposte = Math.max(0, f.riposte - dt);
   f.staminaDelay = Math.max(0, f.staminaDelay - dt);
   if (f.staminaDelay === 0) f.stamina = Math.min(f.maxStamina, f.stamina + (f.blocking ? 11 : 22) * f.mods.stamRegen * dt);
@@ -640,6 +641,7 @@ export function resolveStrike(a: Fighter, victims: Fighter[]): HitEvent[] {
         a.staminaDelay = 1.2;
         v.stamina = Math.min(v.maxStamina, v.stamina + 25);
         v.riposte = RIPOSTE_WINDOW;
+        v.parryDeflectT = 0.34;
         v.parryCd = 0;
         v.parryHold = 0;
         let weaponDropped = false;
@@ -897,6 +899,7 @@ export function stepWeaponProps(props: ArenaWeaponProp[], fighters: Fighter[], d
           prop.vy = 4.2;
           prop.flying = false;
           f.riposte = RIPOSTE_WINDOW;
+          f.parryDeflectT = 0.34;
           out.push({
             type: 'parry', attacker: prop.ownerId, victim: f.id, dmg: 0, heavy: true, atk: 'heavy',
             dx: ux, dz: uz, x: prop.x, z: prop.z, zone: 'armL', thrownHit: true,

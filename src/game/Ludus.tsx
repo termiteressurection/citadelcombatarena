@@ -456,11 +456,13 @@ function syncGladiatorView(h: GladiatorHandle, f: Fighter, stanceTarget: number,
   p.telegraph = tele;
   p.parryFlash = parryFlash;
   p.parryReady = f.blocking && f.blockT <= parryWindowOf(f) ? 1 : 0;
+  p.parryDeflectT = f.parryDeflectT ?? 0;
   p.riposte = f.riposte > 0 || f.riposteActive ? 1 : 0;
   p.dazed = f.dazed;
   p.guardHeight = f.guardHeight;
   p.weaponDisarmed = f.weaponDisarmed;
   p.airY = f.airY;
+  p.airVy = f.airVy;
   p.diveKicking = f.diveKicking;
   p.wallSplat = f.wallSplat;
   p.hitReaction = f.hitReaction;
@@ -477,6 +479,7 @@ function syncGladiatorView(h: GladiatorHandle, f: Fighter, stanceTarget: number,
   p.dodgeLocalZ = f.dodgeLocalZ;
   p.snared = f.snared;
   const sp = Math.hypot(f.vx, f.vz);
+  p.speedMps = sp;
   h.setMoving(f.state === 'dodge' ? 1 : Math.min(1, sp / (Math.max(1, f.stats.speed * fgSpeedMul))));
 }
 
@@ -614,6 +617,7 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
         ref={g}
         civilian={npc.civilian}
         sheathed={!armed}
+        style={npc.style}
         race={npc.race}
         species={npc.species}
         seed={npc.id}
@@ -958,7 +962,7 @@ function WingmanActor({
   return (
     <group>
       <LightCycle stateRef={cycleState} color={comp.cycleColor} />
-      <Gladiator ref={g} sheathed={false} gear={gear.visuals} color={comp.color} accent="#ffc95c" scale={gear.scale} />
+      <Gladiator ref={g} sheathed={false} style={comp.style} gear={gear.visuals} color={comp.color} accent="#ffc95c" scale={gear.scale} />
       <SpriteText position={[fighter.x, 2.55, fighter.z]} fontSize={0.26} color={comp.color} outlineWidth={0.04} outlineColor="#05030a">
         {`${comp.name} · WINGMAN`}
       </SpriteText>
@@ -1039,6 +1043,11 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     sprintHold: number;
     sprintBlend: number;
     turnRate: number;
+    prevLocalVx: number;
+    prevLocalVz: number;
+    prevPlayerYaw: number;
+    accelLocalX: number;
+    accelLocalZ: number;
     wasInAir: boolean;
     landSquash: number;
     boostT: number;
@@ -1093,6 +1102,11 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       sprintHold: 0,
       sprintBlend: 0,
       turnRate: 0,
+      prevLocalVx: 0,
+      prevLocalVz: 0,
+      prevPlayerYaw: 0,
+      accelLocalX: 0,
+      accelLocalZ: 0,
       wasInAir: false,
       landSquash: 0,
       boostT: 0,
@@ -2154,8 +2168,25 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       g.current.pose.armor = armorPose.current;
       syncGladiatorView(g.current, p, curGame.weaponDrawn ? 1 : curGame.onCycle ? 0.65 : showcaseOpen ? 0.06 : 0, playerGear.speedMul);
       const ridingCycleNow = curGame.onCycle && !curGame.inJail;
+      if (rawDt > 0.0001 && s.hitstop <= 0.001) {
+        const rawAx = THREE.MathUtils.clamp((p.localVx - s.prevLocalVx) / rawDt * 0.26, -1.6, 1.6);
+        const rawAz = THREE.MathUtils.clamp((p.localVz - s.prevLocalVz) / rawDt * 0.26, -1.6, 1.6);
+        const sm = 1 - Math.exp(-14 * rawDt);
+        s.accelLocalX = THREE.MathUtils.lerp(s.accelLocalX, rawAx, sm);
+        s.accelLocalZ = THREE.MathUtils.lerp(s.accelLocalZ, rawAz, sm);
+        s.prevLocalVx = p.localVx;
+        s.prevLocalVz = p.localVz;
+        if (curGame.weaponDrawn && !ridingCycleNow) {
+          const dYaw = Math.atan2(Math.sin(p.yaw - s.prevPlayerYaw), Math.cos(p.yaw - s.prevPlayerYaw));
+          s.turnRate = THREE.MathUtils.lerp(s.turnRate, THREE.MathUtils.clamp((dYaw / rawDt) / 7.5, -1.2, 1.2), sm);
+        }
+        s.prevPlayerYaw = p.yaw;
+      }
       g.current.pose.sprint = curGame.weaponDrawn || curGame.onCycle ? 0 : s.sprintBlend;
-      g.current.pose.turnRate = curGame.weaponDrawn || curGame.onCycle ? 0 : s.turnRate;
+      g.current.pose.turnRate = ridingCycleNow ? 0 : s.turnRate;
+      g.current.pose.accelLocalX = ridingCycleNow ? 0 : s.accelLocalX;
+      g.current.pose.accelLocalZ = ridingCycleNow ? 0 : s.accelLocalZ;
+      g.current.pose.hitstop = s.hitstop;
       g.current.pose.landSquash = s.landSquash;
       g.current.pose.ridingCycle = ridingCycleNow;
       g.current.pose.cycleLean = ridingCycleNow ? cycleState.current.lean : 0;
@@ -2324,6 +2355,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         key={`${playerRace}-${playerSpecies}-${cosmetics.demonHorns}-${Math.round(cosmetics.elfOrcMorph * 20)}-${corruptedShell ? 1 : 0}-${cosmetics.skinColor}-${cosmetics.facePreset}-${cosmetics.hairKind}-${cosmetics.hairColor}-${cosmetics.topStyle}-${cosmetics.bottomStyle}-${cosmetics.pantsColor}-${cosmetics.bootStyle}-${cosmetics.bootColor}-${cosmetics.accessoryStyle}-${playerDyeHex}-${playerTrimHex}-${cosmetics.visorColor}-${cosmetics.auraId}-${cosmetics.trailId}-${loadout.weaponId}-${loadout.offhandId}-${loadout.helmId}-${loadout.bodyId}-${loadout.capeId}`}
         ref={g}
         sheathed={!weaponDrawn || inJail}
+        style={style}
         race={playerRace}
         species={playerSpecies}
         demonHorns={cosmetics.demonHorns}
