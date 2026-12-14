@@ -188,6 +188,9 @@ export interface Ps1CharGeos {
   highCollar: THREE.BufferGeometry;
   shoulderMantle: THREE.BufferGeometry;
   capeSeg: THREE.BufferGeometry;
+  capeSegTop: THREE.BufferGeometry;
+  capeSegMid: THREE.BufferGeometry;
+  capeSegBot: THREE.BufferGeometry;
   crowdWalker: THREE.BufferGeometry;
   crowdTrim: THREE.BufferGeometry;
   outlines: {
@@ -451,16 +454,23 @@ export function getPs1CharGeos(): Ps1CharGeos {
     { y: 0.55, rx: 0.128, rz: 0.096 },
   ], 8, false, false);
 
-  // 16. Tapered Trapezoidal Cloth Panel
-  const capeSeg = new THREE.BufferGeometry();
-  const cVerts = new Float32Array([
-    -0.17, 0, 0,   0.17, 0, 0,   0.23, -0.38, -0.03,
-    -0.17, 0, 0,   0.23, -0.38, -0.03,  -0.23, -0.38, -0.03,
-  ]);
-  const cUvs = new Float32Array([0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0]);
-  capeSeg.setAttribute('position', new THREE.BufferAttribute(cVerts, 3));
-  capeSeg.setAttribute('uv', new THREE.BufferAttribute(cUvs, 2));
-  capeSeg.computeVertexNormals();
+  // 16. Tapered Trapezoidal Cloth Panels (compatible capeSeg + continuous UV 3-tier drape)
+  const makeCapeSeg = (wTop: number, wBot: number, h: number, zBot: number, vTop: number, vBot: number) => {
+    const geo = new THREE.BufferGeometry();
+    const v = new Float32Array([
+      -wTop, 0, 0,   wTop, 0, 0,   wBot, -h, zBot,
+      -wTop, 0, 0,   wBot, -h, zBot,  -wBot, -h, zBot,
+    ]);
+    const uv = new Float32Array([0, vTop, 1, vTop, 1, vBot, 0, vTop, 1, vBot, 0, vBot]);
+    geo.setAttribute('position', new THREE.BufferAttribute(v, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const capeSeg = makeCapeSeg(0.17, 0.23, 0.38, -0.03, 1, 0);
+  const capeSegTop = makeCapeSeg(0.17, 0.20, 0.36, -0.02, 1.0, 0.67);
+  const capeSegMid = makeCapeSeg(0.20, 0.24, 0.36, -0.025, 0.67, 0.33);
+  const capeSegBot = makeCapeSeg(0.24, 0.28, 0.38, -0.03, 0.33, 0.0);
 
   // 17. Fallback static silhouette matching new 7.5-head Silent Hill proportions
   const crowdWalker = mergeLoftParts([
@@ -516,6 +526,9 @@ export function getPs1CharGeos(): Ps1CharGeos {
     highCollar,
     shoulderMantle,
     capeSeg,
+    capeSegTop,
+    capeSegMid,
+    capeSegBot,
     crowdWalker,
     crowdTrim,
     outlines: {

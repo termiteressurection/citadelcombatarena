@@ -26,12 +26,12 @@ export function Ps1Sky({
     const isPurge = mood === 'city_purge';
     const isCity = mood === 'city_cycle' || isPurge;
 
-    const zenith = new THREE.Color(isMorning ? '#263669' : isCity ? '#0c0b22' : '#121028');
+    const zenith = new THREE.Color(isMorning ? '#131b36' : isPurge ? '#120e24' : isCity ? '#131b36' : '#120f24');
     const mid = new THREE.Color(
-      isMorning ? '#5f74b3' : isPurge ? '#361454' : isCity ? '#162862' : mood === 'arena' ? '#321c4a' : '#261e4c',
+      isMorning ? '#445d8c' : isPurge ? '#2e2248' : isCity ? '#2b416e' : mood === 'arena' ? '#281e3e' : '#241e3c',
     );
     const horizon = new THREE.Color(
-      isMorning ? '#e69f73' : isPurge ? '#b42468' : isCity ? '#207ca3' : mood === 'arena' ? '#7a3b3d' : '#432e6e',
+      isMorning ? '#cfa082' : isPurge ? '#8c4c5a' : isCity ? '#8e7b86' : mood === 'arena' ? '#7a4648' : '#584468',
     );
     const tmp = new THREE.Color();
 
@@ -39,7 +39,7 @@ export function Ps1Sky({
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i);
       const t = THREE.MathUtils.clamp(y / rScale, 0, 1);
-      const q = Math.floor(t * 7) / 7;
+      const q = Math.floor(t * 16) / 16;
       if (q < 0.35) tmp.copy(horizon).lerp(mid, q / 0.35);
       else tmp.copy(mid).lerp(zenith, (q - 0.35) / 0.65);
       colors[i * 3] = tmp.r;
@@ -60,10 +60,10 @@ export function Ps1Sky({
   const isPurge = mood === 'city_purge';
   const isCity = mood === 'city_cycle' || isPurge;
 
-  const silColor = isPurge ? '#1f0e33' : isCity ? '#111c3d' : mood === 'arena' ? '#24132b' : '#1b1436';
-  const rimColor = isPurge ? '#ff4fd8' : isCity ? '#3ff0ff' : '#a78bfa';
-  const coreColor = isMorning ? '#ffe9a6' : isPurge ? '#ff6b8b' : isCity ? '#8cf6ff' : '#f4ecd2';
-  const haloColor = isPurge ? '#ff4fd8' : isCity ? '#3ff0ff' : '#ffc95c';
+  const silColor = isPurge ? '#241936' : isCity ? '#1c2038' : mood === 'arena' ? '#22182b' : '#1d1832';
+  const rimColor = isPurge ? '#c9627a' : isCity ? '#5cb4c2' : '#9482c4';
+  const coreColor = isMorning ? '#ffe8b8' : isPurge ? '#ffd0a0' : isCity ? '#d8eff5' : '#f4ecd2';
+  const haloColor = isPurge ? '#d47c8c' : isCity ? '#7ac0cc' : '#dfb76a';
 
   const towers = useMemo(() => {
     const items: { x: number; z: number; ry: number; h: number; w: number; spire: boolean }[] = [];
@@ -133,20 +133,20 @@ export function Ps1Sky({
             <group key={`mt-${i}`} position={[m.x, -42, m.z]} rotation={[0, m.ry, 0]}>
               <mesh position={[0, m.h * 0.42, 0]} frustumCulled={false}>
                 <coneGeometry args={[m.w * 0.78, m.h, 5]} />
-                <meshBasicMaterial color={silColor} fog={false} />
+                <meshBasicMaterial color={silColor} />
               </mesh>
               <mesh position={[m.w * 0.28, m.h * 0.28, 4]} frustumCulled={false}>
                 <boxGeometry args={[m.w * 0.46, m.h * 0.62, m.d * 0.55]} />
-                <meshBasicMaterial color={silColor} fog={false} />
+                <meshBasicMaterial color={silColor} />
               </mesh>
               <mesh position={[0, m.h * 0.88, 0]} frustumCulled={false}>
                 <octahedronGeometry args={[m.spire ? 2.4 : 1.5, 0]} />
-                <meshBasicMaterial color={m.col} transparent opacity={0.72} fog={false} />
+                <meshBasicMaterial color={m.col} transparent opacity={0.34} />
               </mesh>
               {m.spire && (
                 <mesh position={[m.w * 0.28, m.h * 0.61, 4]} frustumCulled={false}>
                   <boxGeometry args={[m.w * 0.42, 0.75, m.d * 0.52]} />
-                  <meshBasicMaterial color={m.col} transparent opacity={0.68} fog={false} />
+                  <meshBasicMaterial color={m.col} transparent opacity={0.34} />
                 </mesh>
               )}
             </group>
@@ -199,44 +199,44 @@ export function Brazier({
   const pt = useRef<THREE.PointLight>(null!);
 
   const mats = useMemo(() => ({
-    stone: makeRelicMaterial({ color: '#b6c5e6', map: getPs1Texture('marble_silicon'), matcap: 'obsidian', matcapStrength: 0.48, emissive: '#0c1528', emissiveIntensity: 0.2 }),
-    bronze: makeRelicMaterial({ color: '#ffd67a', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.82, emissive: '#6e450c', emissiveIntensity: 0.25 }),
-    coal: makePs1Material({ color: '#16384d', emissive: color, emissiveIntensity: 0.95 }),
-    flameOuter: makeCurvedBasicMaterial({ color }),
-    flameMid: makeCurvedBasicMaterial({ color: color === '#3ff0ff' ? '#ff4fd8' : '#ffc95c' }),
-    flameCore: makeCurvedBasicMaterial({ color: '#ffffff' }),
-  }), [color]);
+    stone: makeRelicMaterial({ color: '#b6c5e6', map: getPs1Texture('marble_silicon'), matcap: 'obsidian', matcapStrength: 0.48, emissive: '#0c1528', emissiveIntensity: 0.14 }),
+    bronze: makeRelicMaterial({ color: '#dfb76a', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.82, emissive: '#4d320c', emissiveIntensity: 0.18 }),
+    coal: makePs1Material({ color: '#2b160e', emissive: '#d86228', emissiveIntensity: 0.85 }),
+    flameOuter: makeCurvedBasicMaterial({ color: '#e85c28', transparent: true, opacity: 0.78 }),
+    flameMid: makeCurvedBasicMaterial({ color: '#ffaa3b' }),
+    flameCore: makeCurvedBasicMaterial({ color: '#fff2c2' }),
+  }), []);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime + position[0] * 0.37 + position[2] * 0.21;
-    const flick = 0.88 + Math.sin(t * 14) * 0.1 + Math.cos(t * 23) * 0.08;
-    if (f1.current) { f1.current.scale.set(1, flick, 1); f1.current.rotation.y = t * 1.4; }
-    if (f2.current) { f2.current.scale.set(1, 0.92 + Math.cos(t * 19) * 0.14, 1); f2.current.rotation.y = -t * 1.9; }
-    if (f3.current) { f3.current.scale.set(1, 0.9 + Math.sin(t * 27) * 0.16, 1); }
-    if (pt.current) pt.current.intensity = 18 * flick;
+    const flick = 0.88 + Math.sin(t * 12) * 0.1 + Math.cos(t * 19) * 0.08;
+    if (f1.current) { f1.current.scale.set(1, flick * 1.15, 1); f1.current.rotation.y = t * 1.4; f1.current.rotation.z = Math.sin(t * 9) * 0.08; }
+    if (f2.current) { f2.current.scale.set(1, 0.92 + Math.cos(t * 17) * 0.14, 1); f2.current.rotation.y = -t * 1.9; f2.current.rotation.x = Math.cos(t * 11) * 0.08; }
+    if (f3.current) { f3.current.scale.set(1, 0.9 + Math.sin(t * 23) * 0.16, 1); }
+    if (pt.current) pt.current.intensity = 14 * flick;
   });
 
   return (
     <group position={position} scale={scale}>
-      <mesh position={[0, 0.42, 0]} material={mats.stone}>
+      <mesh position={[0, 0.42, 0]} material={mats.stone} castShadow>
         <cylinderGeometry args={[0.38, 0.56, 0.84, 4]} />
       </mesh>
-      <mesh position={[0, 0.94, 0]} material={mats.bronze}>
+      <mesh position={[0, 0.94, 0]} material={mats.bronze} castShadow>
         <cylinderGeometry args={[0.62, 0.34, 0.36, 4]} />
       </mesh>
       <mesh position={[0, 1.12, 0]} material={mats.coal}>
         <cylinderGeometry args={[0.46, 0.44, 0.1, 4]} />
       </mesh>
-      <mesh ref={f1} position={[0, 1.56, 0]} material={mats.flameOuter}>
-        <octahedronGeometry args={[0.38, 0]} />
+      <mesh ref={f1} position={[0, 1.54, 0]} material={mats.flameOuter}>
+        <coneGeometry args={[0.34, 0.86, 5]} />
       </mesh>
-      <mesh ref={f2} position={[0.04, 1.5, -0.04]} material={mats.flameMid}>
-        <octahedronGeometry args={[0.24, 0]} />
+      <mesh ref={f2} position={[0.02, 1.48, -0.02]} material={mats.flameMid}>
+        <coneGeometry args={[0.21, 0.64, 5]} />
       </mesh>
-      <mesh ref={f3} position={[-0.03, 1.42, 0.04]} material={mats.flameCore}>
-        <octahedronGeometry args={[0.14, 0]} />
+      <mesh ref={f3} position={[-0.02, 1.38, 0.02]} material={mats.flameCore}>
+        <coneGeometry args={[0.11, 0.42, 4]} />
       </mesh>
-      {light && <pointLight ref={pt} position={[0, 2.2, 0]} color={color} intensity={18} distance={28} decay={1.4} />}
+      {light && <pointLight ref={pt} position={[0, 2.2, 0]} color="#ff9d47" intensity={14} distance={24} decay={1.5} />}
     </group>
   );
 }

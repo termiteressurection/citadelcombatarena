@@ -319,43 +319,55 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
     case 'grid':
       return buildCanvas(64, 64, (ctx, w, h) => {
         fillDither(ctx, w, h, (x, y) => {
-          const major = x < 2 || y < 2;
-          if (major) return [54, 226, 248];
-          const sub = x % 32 === 0 || y % 32 === 0;
-          if (sub) return [28, 104, 152];
-          const pulse = (x === 16 && y % 8 < 3) || (y === 16 && x % 8 < 3);
-          if (pulse && hash2(x >> 2, y >> 2, 709) > 0.45) return [42, 138, 178];
-          const grit = hash2(x, y, 313);
-          return bayerPick(x, y, 0.25 + grit * 0.35) ? [14, 14, 30] : [8, 8, 20];
+          const row = Math.floor(y / 32);
+          const ox = (row % 2) * 16;
+          const bx = (x + ox) % 32;
+          const by = y % 32;
+          // Delicate antique-brass & muted slate-teal inlay on major 64px courtyard joint
+          if (y === 1 || x === 1) return [168, 132, 70];
+          if ((y === 2 || x === 2) && (x + y) % 4 !== 0) return [62, 116, 133];
+          // Recessed mortar joints
+          if (bx === 0 || by === 0) return [21, 24, 36];
+          // Soft top-left stone chisel bevel highlight
+          if (bx === 1 || by === 1) return [78, 87, 115];
+          if (bx === 31 || by === 31) return [30, 34, 50];
+          const slabHash = hash2(row, Math.floor((x + ox) / 32), 313);
+          const grain = hash2(x, y, 709);
+          const t = 0.28 + slabHash * 0.38 + grain * 0.24;
+          if (bayerPick(x, y, t)) return slabHash > 0.5 ? [58, 65, 89] : [48, 54, 76];
+          return [37, 42, 60];
         });
       });
 
     case 'circuit':
       return buildCanvas(64, 64, (ctx, w, h) => {
         fillDither(ctx, w, h, (x, y) => {
-          const traceX = x % 16;
-          const traceY = y % 16;
-          const slotSeed = hash2(Math.floor(x / 8), Math.floor(y / 6), 443);
-          const litWin = traceY >= 2 && traceY <= 4 && traceX >= 3 && traceX <= 6 && slotSeed > 0.56;
-          if (litWin) {
-            if (slotSeed > 0.86) return [248, 82, 212];
-            if (slotSeed > 0.72) return [250, 198, 84];
-            return [62, 234, 248];
+          const col = Math.floor(x / 16);
+          const fl = Math.floor(y / 16);
+          const fx = x % 16;
+          const fy = y % 16;
+          // Architectural stone & bronze mullions
+          if (fx === 0 || fy === 0) return [70, 62, 56];
+          const winSeed = hash2(col * 3 + Math.floor(fx / 5), fl, 443);
+          // Clustered warm amber interior window slits + muted teal glass
+          const isSlit = fy >= 5 && fy <= 9 && fx >= 4 && fx <= 11 && fx !== 7 && fx !== 8;
+          if (isSlit && winSeed > 0.42) {
+            if (winSeed > 0.88) return [92, 174, 184];
+            return bayerPick(x, y, 0.72) ? [234, 182, 104] : [188, 138, 72];
           }
-          const busLine = traceX === 0 || (traceY === 0 && hash2(Math.floor(x / 16), Math.floor(y / 16), 211) > 0.5);
-          if (busLine) return [28, 78, 118];
-          return bayerPick(x, y, 0.3 + hash2(x, y, 97) * 0.3) ? [18, 18, 36] : [10, 10, 24];
+          const masonry = bayerPick(x, y, 0.34 + hash2(x, y, 97) * 0.28);
+          return masonry ? [38, 43, 66] : [28, 32, 50];
         });
       });
 
     case 'conduit':
       return buildCanvas(64, 64, (ctx, w, h) => {
         fillDither(ctx, w, h, (x, y) => {
-          if (y === 6 || y === 7 || y === h - 7 || y === h - 8) return [56, 232, 248];
-          if (x % 32 === 0 && y > 8 && y < h - 8) return [40, 168, 204];
           const seam = y % 16 === 0 || (x + (Math.floor(y / 16) % 2) * 16) % 32 === 0;
-          if (seam) return [12, 16, 32];
-          return bayerPick(x, y, 0.35 + hash2(x, y, 509) * 0.35) ? [30, 34, 56] : [20, 22, 40];
+          if (seam) return [20, 23, 38];
+          if (y === 6 || y === h - 7) return [168, 130, 70];
+          if (y === 7 || y === h - 8) return [74, 139, 156];
+          return bayerPick(x, y, 0.36 + hash2(x, y, 509) * 0.3) ? [50, 56, 82] : [38, 43, 64];
         });
       });
 
@@ -582,49 +594,54 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
     case 'armor_plate':
       return buildCanvas(64, 64, (ctx, w, h) => {
         fillDither(ctx, w, h, (x, y) => {
-          const lameY = y % 16;
-          // Recessed dark seam between overlapping Roman lorica lames
-          if (lameY === 0 || lameY === 1) return [24, 24, 42];
-          // Razor bevel highlight at top lip of each lame
-          if (lameY === 2 || lameY === 3) return [242, 246, 255];
-          // Rivets near panel seams
-          const rivet = (lameY === 5 || lameY === 13) && (x % 16 === 4 || x % 16 === 12);
-          if (rivet) return [252, 220, 128];
-          // Subtle etched vertical panel border & central circuit trim
-          const border = x === 0 || x === w - 1 || x === 31 || x === 32;
-          if (border) return [192, 146, 62];
-          const shade = Math.sin((lameY / 16) * Math.PI) * 0.3 + hash2(x, y, 617) * 0.22;
-          return bayerPick(x, y, 0.38 + shade) ? [178, 186, 212] : [116, 124, 156];
+          // Thin 1px perimeter border seam
+          if (x === 0 || x === w - 1 || y === 0 || y === h - 1) return [44, 48, 66];
+          // Crisp bright bevel on top 3px edge & grounded shadow along lower 3px edge
+          if (y <= 3) return bayerPick(x, y, 0.78) ? [232, 236, 246] : [206, 212, 226];
+          if (y >= h - 3) return [92, 98, 120];
+          // Subtle corner brass rivets
+          const rivet = (x === 4 || x === w - 5) && (y === 5 || y === h - 6);
+          if (rivet) return [232, 198, 118];
+          // Smooth vertical forged patina & fine brushed highlight (no harsh zebra banding)
+          const vertGrad = 1 - y / h;
+          const sheen = Math.sin((x / w) * Math.PI) * 0.16;
+          const patina = hash2(x >> 1, y >> 1, 617) * 0.16 + hash2(x, y, 271) * 0.1;
+          return bayerPick(x, y, 0.32 + vertGrad * 0.32 + sheen + patina)
+            ? [184, 192, 212]
+            : [142, 151, 176];
         });
       });
 
     case 'armor_leather':
       return buildCanvas(32, 32, (ctx, w, h) => {
         fillDither(ctx, w, h, (x, y) => {
-          if (y === 0 || y === h - 1 || x === 0 || x === w - 1) return [188, 142, 62];
+          if (y === 0 || y === h - 1 || x === 0 || x === w - 1) return [196, 148, 78];
           const diagA = (x + y) % 8 === 0;
           const diagB = (x - y + 32) % 8 === 0;
-          if (diagA || diagB) return [36, 26, 28];
+          if (diagA || diagB) return [69, 44, 32];
           const stud = (x % 8 === 4) && (y % 8 === 4);
-          if (stud) return [228, 184, 92];
-          return bayerPick(x, y, 0.42 + hash2(x, y, 419) * 0.25) ? [116, 84, 68] : [78, 54, 44];
+          if (stud) return [223, 178, 100];
+          return bayerPick(x, y, 0.44 + hash2(x, y, 419) * 0.24) ? [166, 116, 86] : [138, 93, 66];
         });
       });
 
     case 'armor_cape':
-      return buildCanvas(32, 64, (ctx, w, h) => {
+      return buildCanvas(64, 64, (ctx, w, h) => {
         fillDither(ctx, w, h, (x, y) => {
-          // Bold Bus-Gold Greek-key circuit trim along side & bottom hems
-          if (x <= 2 || x >= w - 3 || y >= h - 5) return [242, 198, 86];
-          if (y >= h - 9 && y <= h - 7 && (x % 6 < 4)) return [214, 162, 58];
-          // Central diamond imperial crest
-          const d = Math.abs(x - 15.5) + Math.abs(y - 26);
-          if (d >= 4 && d <= 6.5) return [244, 202, 92];
-          // Vertical pleated cloak folds
-          const fold = Math.sin(x * 0.55) * 0.35 + 0.5;
-          return bayerPick(x, y, 0.28 + fold * 0.48 + hash2(x, y, 271) * 0.14)
-            ? [174, 34, 62]
-            : [108, 18, 38];
+          // Gold shoulder piping & single crisp antique-gold Greek-key border ONLY along bottom hem
+          if (y < 3) return [224, 182, 86];
+          if (y >= h - 4) return [230, 188, 90];
+          if (y >= h - 8) {
+            const keyPattern = (x % 8 < 5 && y === h - 7) || (x % 8 === 0) || (x % 8 >= 3 && y === h - 5);
+            return keyPattern ? [220, 176, 82] : [94, 17, 34];
+          }
+          if (x <= 1 || x >= w - 2) return [196, 152, 68];
+          // Continuous draped vertical wool folds & fine cloth weave (no repeating center diamond)
+          const fold = Math.sin((x / w) * Math.PI * 6) * 0.28 + Math.cos(x * 0.28) * 0.12 + 0.5;
+          const weave = hash2(x, y >> 1, 271) * 0.14;
+          return bayerPick(x, y, 0.26 + fold * 0.48 + weave)
+            ? [143, 31, 52]
+            : [94, 17, 34];
         });
       });
 
@@ -635,15 +652,15 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           const ox = (row % 2) * 16;
           const bx = (x + ox) % 32;
           const by = y % 16;
-          if (by === 0 || bx === 0) return [18, 18, 34];
-          if (by === 1 || bx === 1) return [126, 134, 168];
-          // Subtle metallic Bus-Gold mineral vein running diagonally
-          const vein = Math.abs((x - y * 0.7) % 28 - 14) < 0.85 && hash2(x >> 1, y >> 1, 907) > 0.35;
-          if (vein) return [214, 168, 74];
-          const blockTint = hash2(row, Math.floor((x + ox) / 32), 353) * 0.26;
-          return bayerPick(x, y, 0.32 + blockTint + hash2(x, y, 109) * 0.25)
-            ? [82, 88, 122]
-            : [54, 58, 86];
+          if (by === 0 || bx === 0) return [40, 40, 56];
+          if (by === 1 || bx === 1) return [212, 208, 204];
+          // Delicate warm gold-quartz mineral vein running diagonally
+          const vein = Math.abs((x - y * 0.7) % 28 - 14) < 0.75 && hash2(x >> 1, y >> 1, 907) > 0.35;
+          if (vein) return [207, 176, 110];
+          const blockTint = hash2(row, Math.floor((x + ox) / 32), 353) * 0.24;
+          return bayerPick(x, y, 0.34 + blockTint + hash2(x, y, 109) * 0.24)
+            ? [180, 176, 180]
+            : [150, 148, 156];
         });
       });
   }

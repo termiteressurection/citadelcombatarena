@@ -69,6 +69,13 @@ export function Ps1Overlay() {
         overflow: 'hidden',
       }}
     >
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          boxShadow: 'inset 0 0 115px rgba(5, 4, 12, 0.42)',
+        }}
+      />
       {ps1Mode && (
         <>
           <div

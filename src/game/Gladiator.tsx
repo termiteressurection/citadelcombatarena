@@ -343,17 +343,17 @@ export const Gladiator = forwardRef<GladiatorHandle, {
         blade: makePs1Material({ color: '#e8fbff', map: bronzeTex, emissive: colors.gear, emissiveIntensity: 0.55 + upgradeGlow * 0.7, ps1Snap: true }),
         gearPaint: makeRelicMaterial({ color: colors.gear, map: bronzeTex, matcap: 'steel', matcapStrength: 0.56, emissive: colors.gear, emissiveIntensity: 0.24 + upgradeGlow * 0.35, ps1Snap: true }),
         trim: makeRelicMaterial({ color: colors.trim, map: bronzeTex, matcap: 'gold', matcapStrength: 0.62, emissive: colors.trim, emissiveIntensity: 0.24 + upgradeGlow * 0.28, side: THREE.DoubleSide, ps1Snap: true }),
-        cape: makePs1Material({ color: '#ffffff', map: bannerTex, side: THREE.DoubleSide, emissive: colors.trim, emissiveIntensity: 0.2, ps1Snap: true }),
+        cape: makePs1Material({ color: '#ffffff', map: bannerTex, side: THREE.DoubleSide, emissive: colors.trim, emissiveIntensity: 0.08, ps1Snap: true }),
         inkOutline: makeInkOutlineMaterial({ color: '#080612', width: 0.011, ps1Snap: true }),
         eye: makeCurvedBasicMaterial({ color: colors.eye }),
-        aura: makeCurvedBasicMaterial({ color: auraCol, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
-        auraWire: makeCurvedBasicMaterial({ color: '#3ff0ff', wireframe: true, transparent: true, opacity: 0.8 }),
+        aura: makeCurvedBasicMaterial({ color: auraCol, transparent: true, opacity: 0.62, side: THREE.DoubleSide }),
+        auraWire: makeCurvedBasicMaterial({ color: '#5cb4c2', transparent: true, opacity: 0.45, side: THREE.DoubleSide }),
         net: makeCurvedBasicMaterial({ color: '#3ff0ff', wireframe: true, transparent: true, opacity: 0.72 }),
         glint: makeCurvedBasicMaterial({ color: '#fff5c0' }),
         dust: makeCurvedBasicMaterial({ color: '#8ae8ff', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
         shadow: makeCurvedBasicMaterial({ color: '#04020a', transparent: true, opacity: 0.68 }),
         shadowOuter: makeCurvedBasicMaterial({ color: '#04020a', transparent: true, opacity: 0.28 }),
-        ring: makeCurvedBasicMaterial({ color: colors.trim, transparent: true, opacity: 0.68 }),
+        ring: makeCurvedBasicMaterial({ color: colors.trim, transparent: true, opacity: 0.24 }),
         raceGlow: makeCurvedBasicMaterial({ color: species ? SPECIES_BY_ID[species].accent : race ? RACES[race].primary : colors.trim, side: THREE.DoubleSide }),
         raceSub: makeCurvedBasicMaterial({ color: race ? RACES[race].secondary : colors.gear, side: THREE.DoubleSide }),
         horn: makePs1Material({ color: activeSpecies === 'demon' ? '#241428' : '#262834', emissive: activeSpecies === 'demon' ? '#3a0e2c' : '#12131c', emissiveIntensity: 0.25, ps1Snap: true }),
@@ -452,7 +452,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       let rootRoll = -lvx * 0.14 - turn * 0.24 * (0.35 + 0.65 * moveMag) + sw * 0.045;
 
       let upperX = 0.14 * st + (0.14 + spr * 0.20) * lvz + squash * 0.28 + (1 - moveMag) * breath * 0.018;
-      let upperY = -0.28 * st - rootYaw * 0.85;
+      let upperY = -0.28 * st + 0.08 * (1 - st) - rootYaw * 0.85;
       let upperZ = turn * 0.08 * moveMag;
       let headX = -upperX * 0.48;
       let headY: number | undefined;
@@ -478,8 +478,8 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       const idleArmSwingL = sw * (0.44 + spr * 0.38) * (1 - st * 0.45);
       let shLX = THREE.MathUtils.lerp(-0.32 * st + idleArmSwingL, -0.92, p.block);
       let shLY = THREE.MathUtils.lerp(0, -0.35, p.block);
-      let shLZ = THREE.MathUtils.lerp(0.18, 0.05, p.block);
-      let elLX = THREE.MathUtils.lerp(-0.34 - 0.56 * st - (spr * 0.62 + Math.max(0, -sinL) * 0.42) * moveMag, -1.25, p.block);
+      let shLZ = THREE.MathUtils.lerp(0.22, 0.05, p.block);
+      let elLX = THREE.MathUtils.lerp(-0.44 - 0.46 * st - (spr * 0.62 + Math.max(0, -sinL) * 0.42) * moveMag, -1.25, p.block);
       if (parryStance > 0.1) {
         shLX = THREE.MathUtils.lerp(shLX, -1.22, parryStance);
         shLY = THREE.MathUtils.lerp(shLY, -0.58, parryStance);
@@ -490,8 +490,8 @@ export const Gladiator = forwardRef<GladiatorHandle, {
       const idleArmSwingR = -sw * (0.44 + spr * 0.38) * (1 - st * 0.45);
       let shRX = -0.38 * st + idleArmSwingR;
       let shRY = 0;
-      let shRZ = -0.18 - 0.08 * st;
-      let elRX = -0.34 - 0.46 * st - (spr * 0.62 + Math.max(0, sinL) * 0.42) * moveMag;
+      let shRZ = -0.22 - 0.08 * st;
+      let elRX = -0.44 - 0.36 * st - (spr * 0.62 + Math.max(0, sinL) * 0.42) * moveMag;
 
       if (st > 0.3 && p.state === 'idle') {
         const gh = p.guardHeight ?? 'mid';
@@ -1255,7 +1255,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               <mesh position={[0.088, -0.22, 0.01]} material={mats.legL}><boxGeometry args={[0.036, 0.13, 0.095]} /></mesh>
             )}
             <group ref={kneeL} position={[0, -0.48, 0]}>
-              <mesh geometry={shinGeo} material={calfBare ? mats.skin : mats.legL} />
+              <mesh geometry={shinGeo} material={calfBare ? mats.skin : mats.legL} castShadow />
               {!civilian && charStyle.bottomStyle !== 'cargo' && <mesh geometry={charGeos.outlines.shinTrouser} material={mats.inkOutline} />}
               {charStyle.bootStyle !== 'sandals' && (
                 <>
@@ -1280,7 +1280,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               )}
               {!civilian && (
                 <>
-                  <mesh geometry={limbArmors.kneeGreaveGeo} material={mats.bronze} />
+                  <mesh geometry={limbArmors.kneeGreaveGeo} material={v.body === 'cuirass' ? mats.bronze : v.body === 'tunic' ? mats.leather : mats.iron} castShadow />
                   <mesh geometry={limbArmors.kneeGreaveOutline} material={mats.inkOutline} />
                 </>
               )}
@@ -1290,13 +1290,13 @@ export const Gladiator = forwardRef<GladiatorHandle, {
 
           {/* Right leg (-X): Customizable Bottoms + Footwear */}
           <group ref={hipR} position={[-0.095, 0, 0]} scale={[legTightScale, 1, legTightScale]}>
-            <mesh geometry={thighGeo} material={thighBare ? mats.skin : mats.legR} />
+            <mesh geometry={thighGeo} material={thighBare ? mats.skin : mats.legR} castShadow />
             {!civilian && charStyle.bottomStyle !== 'cargo' && <mesh geometry={charGeos.outlines.thigh} material={mats.inkOutline} />}
             {charStyle.bottomStyle === 'cargo' && (
               <mesh position={[-0.088, -0.22, 0.01]} material={mats.legR}><boxGeometry args={[0.036, 0.13, 0.095]} /></mesh>
             )}
             <group ref={kneeR} position={[0, -0.48, 0]}>
-              <mesh geometry={shinGeo} material={calfBare ? mats.skin : mats.legR} />
+              <mesh geometry={shinGeo} material={calfBare ? mats.skin : mats.legR} castShadow />
               {!civilian && charStyle.bottomStyle !== 'cargo' && <mesh geometry={charGeos.outlines.shinTrouser} material={mats.inkOutline} />}
               {charStyle.bootStyle !== 'sandals' && (
                 <>
@@ -1321,7 +1321,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               )}
               {!civilian && (
                 <>
-                  <mesh geometry={limbArmors.kneeGreaveGeo} material={mats.bronze} />
+                  <mesh geometry={limbArmors.kneeGreaveGeo} material={v.body === 'cuirass' ? mats.bronze : v.body === 'tunic' ? mats.leather : mats.iron} castShadow />
                   <mesh geometry={limbArmors.kneeGreaveOutline} material={mats.inkOutline} />
                 </>
               )}
@@ -1351,7 +1351,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
               />
             )}
             {/* Upper torso */}
-            <mesh geometry={charGeos.torso} position={[0, 0.01, 0]} material={mats.torso} />
+            <mesh geometry={charGeos.torso} position={[0, 0.01, 0]} material={mats.torso} castShadow />
             {!civilian && <mesh geometry={charGeos.outlines.torso} position={[0, 0.01, 0]} material={mats.inkOutline} />}
             {charStyle.topStyle === 'jacket' || charStyle.topStyle === 'trench' ? (
               <mesh
@@ -1505,7 +1505,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
 
             {/* Head: 1998 Painted PS1 Face + Hair + 7 Unmistakable Fantasy Species Features */}
             <group ref={head} position={[0, 0.54, 0]} scale={[speciesScale.headScale, speciesScale.headScale, speciesScale.headScale]}>
-              <mesh geometry={charGeos.head} material={mats.head} />
+              <mesh geometry={charGeos.head} material={mats.head} castShadow />
               {!civilian && <mesh geometry={charGeos.outlines.head} material={mats.inkOutline} />}
               {/* Cyber-optic visor glow on armed fighters, PLUS infernal ember eyes on Demon Tieflings */}
               {(!civilian || activeSpecies === 'demon') && (
@@ -1727,19 +1727,20 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             )}
             {v.cape === 'scarf' && (
               <group ref={cape0} position={[0, 0.55, -0.10]}>
-                <mesh geometry={charGeos.capeSeg} scale={[0.72, 0.95, 1]} material={mats.cape} />
+                <mesh geometry={charGeos.capeSegBot} scale={[0.76, 1.0, 1]} material={mats.cape} castShadow />
               </group>
             )}
             {(v.cape === 'cloak' || v.cape === 'mantle') && (
               <group ref={cape0} position={[0, 0.55, -0.10]}>
-                <mesh geometry={charGeos.capeSeg} scale={[v.cape === 'mantle' ? 1.15 : 0.95, 1, 1]} material={mats.cape} />
-                <group ref={cape1} position={[0, -0.36, -0.02]}>
-                  <mesh geometry={charGeos.capeSeg} scale={[v.cape === 'mantle' ? 1.3 : 1.08, 1, 1]} material={mats.cape} />
-                  <group ref={cape2} position={[0, -0.36, -0.02]}>
+                <mesh geometry={charGeos.capeSegTop} scale={[v.cape === 'mantle' ? 1.12 : 0.96, 1, 1]} material={mats.cape} castShadow />
+                <group ref={cape1} position={[0, -0.35, -0.02]}>
+                  <mesh geometry={charGeos.capeSegMid} scale={[v.cape === 'mantle' ? 1.16 : 1.0, 1, 1]} material={mats.cape} castShadow />
+                  <group ref={cape2} position={[0, -0.35, -0.025]}>
                     <mesh
-                      geometry={v.cape === 'mantle' ? limbArmors.mantleTailGeo : charGeos.capeSeg}
-                      scale={[v.cape === 'mantle' ? 1.32 : 1.2, 0.98, 1]}
-                      material={v.cape === 'mantle' ? mats.trim : mats.cape}
+                      geometry={v.cape === 'mantle' ? limbArmors.mantleTailGeo : charGeos.capeSegBot}
+                      scale={[v.cape === 'mantle' ? 1.24 : 1.04, 1.0, 1]}
+                      material={mats.cape}
+                      castShadow
                     />
                   </group>
                 </group>
@@ -1748,12 +1749,12 @@ export const Gladiator = forwardRef<GladiatorHandle, {
 
             {/* Left arm (+X): Configurable sleeve (Full / Short / Bare) + forearm + hand */}
             <group ref={shL} position={[0.215, 0.49, 0]} rotation={[0, 0, 0.16]}>
-              <mesh geometry={charGeos.upperArm} material={upperArmMat} />
+              <mesh geometry={charGeos.upperArm} material={upperArmMat} castShadow />
               {!civilian && <mesh geometry={charGeos.outlines.upperArm} material={mats.inkOutline} />}
               <group ref={elL} position={[0, -0.31, 0]}>
-                <mesh geometry={charGeos.forearmSleeve} material={forearmMatL} />
+                <mesh geometry={charGeos.forearmSleeve} material={forearmMatL} castShadow />
                 {!civilian && <mesh geometry={charGeos.outlines.forearmSleeve} material={mats.inkOutline} />}
-                <mesh geometry={armed ? charGeos.fist : charGeos.hand} material={mats.skin} />
+                <mesh geometry={armed ? charGeos.fist : charGeos.hand} material={!civilian ? mats.leather : mats.skin} castShadow />
                 {race === 'media' && (
                   <mesh position={[0, -0.22, 0]} material={mats.raceGlow}><cylinderGeometry args={[0.056, 0.052, 0.05, 8]} /></mesh>
                 )}
@@ -1762,7 +1763,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
                 )}
                 {!civilian && (
                   <>
-                    <mesh geometry={limbArmors.vambraceGeo} material={mats.bronze} />
+                    <mesh geometry={limbArmors.vambraceGeo} material={v.body === 'cuirass' ? mats.bronze : v.body === 'tunic' ? mats.leather : mats.iron} castShadow />
                     <mesh geometry={limbArmors.vambraceOutline} material={mats.inkOutline} />
                   </>
                 )}
@@ -1803,12 +1804,12 @@ export const Gladiator = forwardRef<GladiatorHandle, {
 
             {/* Right arm (-X): Configurable sleeve (Full / Short / Bare) + forearm + hand */}
             <group ref={shR} position={[-0.215, 0.49, 0]} rotation={[0, 0, -0.16]}>
-              <mesh geometry={charGeos.upperArm} material={upperArmMatR} />
+              <mesh geometry={charGeos.upperArm} material={upperArmMatR} castShadow />
               {!civilian && <mesh geometry={charGeos.outlines.upperArm} material={mats.inkOutline} />}
               <group ref={elR} position={[0, -0.31, 0]}>
-                <mesh geometry={charGeos.forearmSleeve} material={forearmMatR} />
+                <mesh geometry={charGeos.forearmSleeve} material={forearmMatR} castShadow />
                 {!civilian && <mesh geometry={charGeos.outlines.forearmSleeve} material={mats.inkOutline} />}
-                <mesh geometry={armed ? charGeos.fist : charGeos.hand} material={mats.skin} />
+                <mesh geometry={armed ? charGeos.fist : charGeos.hand} material={!civilian ? mats.leather : mats.skin} castShadow />
                 {race === 'media' && (
                   <mesh position={[0, -0.22, 0]} material={mats.raceSub}><cylinderGeometry args={[0.056, 0.052, 0.05, 8]} /></mesh>
                 )}
@@ -1817,7 +1818,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
                 )}
                 {!civilian && (
                   <>
-                    <mesh geometry={limbArmors.vambraceGeo} material={mats.bronze} />
+                    <mesh geometry={limbArmors.vambraceGeo} material={v.body === 'cuirass' ? mats.bronze : v.body === 'tunic' ? mats.leather : mats.iron} castShadow />
                     <mesh geometry={limbArmors.vambraceOutline} material={mats.inkOutline} />
                   </>
                 )}
@@ -1854,44 +1855,44 @@ export const Gladiator = forwardRef<GladiatorHandle, {
             {auraId === 'ember_spark' && [0, 1, 2].map((i) => {
               const a = (i / 3) * Math.PI * 2;
               return (
-                <mesh key={i} position={[Math.cos(a) * 0.56, 1.38 + (i % 2) * 0.16, Math.sin(a) * 0.56]} material={mats.aura}>
-                  <octahedronGeometry args={[0.075, 0]} />
+                <mesh key={i} position={[Math.cos(a) * 0.60, 1.38 + (i % 2) * 0.16, Math.sin(a) * 0.60]} material={mats.aura}>
+                  <octahedronGeometry args={[0.045, 0]} />
                 </mesh>
               );
             })}
             {auraId === 'vault_halo' && (
-              <mesh position={[0, 1.48, -0.18]} material={mats.aura}>
-                <torusGeometry args={[0.42, 0.035, 6, 16]} />
+              <mesh position={[0, 1.58, -0.24]} material={mats.aura}>
+                <torusGeometry args={[0.34, 0.014, 6, 24]} />
               </mesh>
             )}
             {auraId === 'prism_rings' && (
-              <>
-                <mesh position={[0, 1.15, 0]} rotation={[0.55, 0, 0.45]} material={mats.aura}>
-                  <torusGeometry args={[0.62, 0.025, 5, 18]} />
+              <group position={[0, 1.50, -0.32]}>
+                <mesh rotation={[0.28, 0.18, 0.32]} material={mats.aura}>
+                  <torusGeometry args={[0.36, 0.011, 6, 24]} />
                 </mesh>
-                <mesh position={[0, 1.15, 0]} rotation={[-0.55, 0, -0.45]} material={mats.auraWire}>
-                  <torusGeometry args={[0.66, 0.02, 5, 18]} />
+                <mesh rotation={[-0.28, -0.18, -0.32]} material={mats.auraWire}>
+                  <torusGeometry args={[0.44, 0.008, 6, 24]} />
                 </mesh>
-              </>
+              </group>
             )}
-            {auraId === 'glitch_orbit' && [0, 1, 2, 3].map((i) => {
-              const a = (i / 4) * Math.PI * 2;
+            {auraId === 'glitch_orbit' && [0, 1, 2].map((i) => {
+              const a = (i / 3) * Math.PI * 2;
               return (
-                <mesh key={i} position={[Math.cos(a) * 0.58, 1.05 + ((i % 2) * 0.25), Math.sin(a) * 0.58]} material={mats.auraWire}>
-                  <boxGeometry args={[0.1, 0.1, 0.1]} />
+                <mesh key={i} position={[Math.cos(a) * 0.68, 1.32 + ((i % 2) * 0.2), Math.sin(a) * 0.68]} material={mats.aura}>
+                  <octahedronGeometry args={[0.045, 0]} />
                 </mesh>
               );
             })}
             {auraId === 'sovereign_crown' && (
-              <group position={[0, 1.1, 0]}>
+              <group position={[0, 1.92, 0]}>
                 <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.aura}>
-                  <torusGeometry args={[0.26, 0.032, 6, 8]} />
+                  <torusGeometry args={[0.24, 0.016, 6, 16]} />
                 </mesh>
                 {[0, 1, 2, 3].map((i) => {
                   const a = (i / 4) * Math.PI * 2;
                   return (
-                    <mesh key={i} position={[Math.cos(a) * 0.24, 0.08, Math.sin(a) * 0.24]} material={mats.aura}>
-                      <coneGeometry args={[0.045, 0.12, 4]} />
+                    <mesh key={i} position={[Math.cos(a) * 0.22, 0.06, Math.sin(a) * 0.22]} material={mats.aura}>
+                      <coneGeometry args={[0.032, 0.09, 4]} />
                     </mesh>
                   );
                 })}
@@ -1902,7 +1903,7 @@ export const Gladiator = forwardRef<GladiatorHandle, {
 
         {!civilian && (
           <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.ring}>
-            <ringGeometry args={[0.48, 0.56, 12]} />
+            <ringGeometry args={[0.45, 0.475, 24]} />
           </mesh>
         )}
       </group>

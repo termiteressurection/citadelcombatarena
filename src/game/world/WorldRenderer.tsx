@@ -13,14 +13,14 @@ import { MemoryWoodsAndFlora } from './MemoryWoods';
 import { biomeAt, CAPITALS, type BiomeId } from './universe';
 
 const BIOME_GRID_COLORS: Record<BiomeId, { color: string; emissive: string }> = {
-  metropolis: { color: '#568ca8', emissive: '#0a1c2e' },
-  bazaar: { color: '#9c7b4a', emissive: '#26160a' },
-  vault: { color: '#7c72ad', emissive: '#161236' },
-  frontier: { color: '#9c4b59', emissive: '#290a10' },
-  kernel: { color: '#a89962', emissive: '#26200c' },
+  metropolis: { color: '#7e88a0', emissive: '#121626' },
+  bazaar: { color: '#b39a76', emissive: '#22180e' },
+  vault: { color: '#847ea6', emissive: '#17142b' },
+  frontier: { color: '#a86c6e', emissive: '#261216' },
+  kernel: { color: '#b5a87a', emissive: '#241f10' },
 };
 
-/** Endless R=200 curved TRON grid & abyss void that steps invisibly beneath the rider. */
+/** Endless R=200 curved basalt courtyard grid & abyss void that steps beneath the rider. */
 export function InfiniteCurvedFloor({ playerPos }: { playerPos: React.MutableRefObject<THREE.Vector3> }) {
   const gridRef = useRef<THREE.Mesh>(null!);
   const abyssRef = useRef<THREE.Mesh>(null!);
@@ -29,12 +29,12 @@ export function InfiniteCurvedFloor({ playerPos }: { playerPos: React.MutableRef
 
   const mats = useMemo(() => ({
     grid: makePs1Material({
-      color: '#568ca8',
+      color: '#7e88a0',
       map: cloneTex(getPs1Texture('grid'), 95, 95),
-      emissive: '#0a1c2e',
-      emissiveIntensity: 0.22,
+      emissive: '#121626',
+      emissiveIntensity: 0.08,
     }),
-    abyss: new THREE.MeshBasicMaterial({ color: '#03030a', fog: false }),
+    abyss: new THREE.MeshBasicMaterial({ color: '#141828', fog: false }),
   }), []);
 
   useFrame((_, delta) => {
@@ -59,7 +59,7 @@ export function InfiniteCurvedFloor({ playerPos }: { playerPos: React.MutableRef
       <mesh ref={abyssRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -68, 0]} material={mats.abyss} frustumCulled={false}>
         <circleGeometry args={[560, 24]} />
       </mesh>
-      <mesh ref={gridRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} material={mats.grid} frustumCulled={false}>
+      <mesh ref={gridRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} material={mats.grid} receiveShadow frustumCulled={false}>
         <planeGeometry args={[380, 380, 76, 76]} />
       </mesh>
     </group>

@@ -34,8 +34,9 @@ canvas { display: block; width: 100% !important; height: 100% !important; }
 .panel h1 { color: #ffc95c; letter-spacing: .35em; font-size: 32px; text-shadow: 2px 2px 0 #05030a, 0 0 18px #ffc95c66; }
 .panel p { color: #c7b8eb; letter-spacing: .1em; font-size: 13px; }
 .ps1-box {
-  background: #0d0919ec;
-  border: 2px solid #c99b43;
+  background: rgba(11, 10, 22, 0.86);
+  backdrop-filter: blur(8px);
+  border: 2px solid #b8914b;
   box-shadow:
     inset 1px 1px 0 #ffe59f44,
     inset -2px -2px 0 #05030b,

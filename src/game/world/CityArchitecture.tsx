@@ -284,7 +284,7 @@ export function computeDenseCityBuildings({
   style: 'cache' | 'capital' | 'satellite';
 }): PlacedBuilding[] {
   const out: PlacedBuilding[] = [];
-  const palette = [accent, secondary, '#ffc95c', '#4dffa0'];
+  const palette = [accent, secondary, '#e6b868', '#5cb4c2'];
   const minSpacing = style === 'satellite' ? 5.8 : 9.2;
   const maxAttempts = style === 'cache' ? count * 48 : count * 32;
   const effMaxR = style === 'cache' ? Math.min(maxR, 174) : maxR;
@@ -462,13 +462,21 @@ export function DenseCityDistrict({
           vertexColors: true,
           flatShading: true,
           emissive: '#0c1530',
-          emissiveIntensity: 0.32,
+          emissiveIntensity: 0.12,
         }),
       ),
     [style],
   );
   const trimMat = useMemo(
-    () => makeCurvedBasicMaterial({ color: '#ffffff', vertexColors: true }),
+    () =>
+      patchCurvedMaterial(
+        new THREE.MeshLambertMaterial({
+          color: '#f2dfb8',
+          vertexColors: true,
+          emissive: '#a88248',
+          emissiveIntensity: 0.58,
+        }),
+      ),
     [],
   );
   const ringRoadMat = useMemo(

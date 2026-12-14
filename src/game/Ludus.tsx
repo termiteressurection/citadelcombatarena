@@ -8,6 +8,7 @@ import { Brazier, Ps1Sky } from './art/Ps1Sky';
 import { LightCycle, type CycleRenderState } from './art/LightCycle';
 import { CITY_CURVE_RADIUS, makeCurvedBasicMaterial, setCurvature } from './art/curvature';
 import { cloneTex, getPs1Texture, makePs1Material } from './art/ps1Textures';
+import { makeRelicMaterial } from './art/relicMaterials';
 import { sfx } from './art/sfx';
 import { SurrealSpores } from './art/SurrealSpores';
 import Starfield from './art/Starfield';
@@ -59,11 +60,11 @@ const CYCLE_SPEED = 46;
 const CYCLE_TURBO_SPEED = 68;
 const CYCLE_BOOST_SPEED = 78;
 const KB_YAW_SENS = 0.06;
-const CAMERA_SOCKET_DISTANCE = 5.6;
-const CAMERA_SOCKET_HEIGHT = 3.55;
-const CAMERA_LOOK_AHEAD = 9.0;
-const CAMERA_LOOK_HEIGHT = 1.55;
-const CAMERA_MOVE_LEAD = 0.9;
+const CAMERA_SOCKET_DISTANCE = 3.85;
+const CAMERA_SOCKET_HEIGHT = 0.72;
+const CAMERA_LOOK_AHEAD = 5.0;
+const CAMERA_LOOK_HEIGHT = -0.35;
+const CAMERA_MOVE_LEAD = 0.55;
 const CAMERA_LERP = 0.18;
 const EYE_Y = 1.6;
 
@@ -90,17 +91,17 @@ function NeonCityFloor() {
   const coreCrystal = useRef<THREE.Mesh>(null!);
   const mats = useMemo(() => {
     const waterTex = cloneTex(getPs1Texture('water'), 2, 4);
-    const waterMat = makePs1Material({ color: '#ffffff', map: waterTex, emissive: '#22c8e8', emissiveIntensity: 0.65 });
+    const waterMat = makePs1Material({ color: '#ffffff', map: waterTex, emissive: '#22c8e8', emissiveIntensity: 0.55 });
     return {
-      plaza: makePs1Material({ color: '#c2f0ff', map: cloneTex(getPs1Texture('grid'), 22, 22), emissive: '#133a57', emissiveIntensity: 0.55 }),
-      avenue: makePs1Material({ color: '#8ce2ff', map: cloneTex(getPs1Texture('conduit'), 2, 28), emissive: '#164566', emissiveIntensity: 0.55 }),
-      cross: makePs1Material({ color: '#7ccaff', map: cloneTex(getPs1Texture('conduit'), 16, 1), emissive: '#123654', emissiveIntensity: 0.48 }),
-      cyanStrip: makeCurvedBasicMaterial({ color: '#3ff0ff' }),
-      magStrip: makeCurvedBasicMaterial({ color: '#ff4fd8' }),
-      goldHolo: makeCurvedBasicMaterial({ color: '#ffd866' }),
-      coreBeam: makeCurvedBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
-      conduit: makePs1Material({ color: '#273054', map: cloneTex(getPs1Texture('conduit'), 4, 1), emissive: '#10293d', emissiveIntensity: 0.35 }),
-      gold: makePs1Material({ color: '#ffd480', map: getPs1Texture('bronze'), emissive: '#785212', emissiveIntensity: 0.35 }),
+      plaza: makePs1Material({ color: '#a8b2c8', map: cloneTex(getPs1Texture('grid'), 22, 22), emissive: '#141928', emissiveIntensity: 0.08 }),
+      avenue: makePs1Material({ color: '#c4bfb8', map: cloneTex(getPs1Texture('marble_silicon'), 2, 28), emissive: '#1c1824', emissiveIntensity: 0.06 }),
+      cross: makePs1Material({ color: '#c4bfb8', map: cloneTex(getPs1Texture('marble_silicon'), 16, 1), emissive: '#1c1824', emissiveIntensity: 0.06 }),
+      cyanStrip: makeCurvedBasicMaterial({ color: '#5caeb8' }),
+      magStrip: makeCurvedBasicMaterial({ color: '#d4a254' }),
+      goldHolo: makeCurvedBasicMaterial({ color: '#e8c474' }),
+      coreBeam: makeCurvedBasicMaterial({ color: '#78d2dc', transparent: true, opacity: 0.14, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+      conduit: makeRelicMaterial({ color: '#b4b2ba', map: cloneTex(getPs1Texture('marble_silicon'), 4, 1), matcap: 'obsidian', matcapStrength: 0.36, emissive: '#121626', emissiveIntensity: 0.12 }),
+      gold: makeRelicMaterial({ color: '#dfb76a', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.72, emissive: '#4d320c', emissiveIntensity: 0.16 }),
       water: waterMat,
       waterTex,
     };
@@ -135,11 +136,11 @@ function NeonCityFloor() {
   return (
     <group>
       {/* Central Cache Plaza Market Floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -4]} material={mats.plaza} frustumCulled={false}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, -4]} material={mats.plaza} receiveShadow frustumCulled={false}>
         <planeGeometry args={[76, 82, 24, 24]} />
       </mesh>
       {/* Processional Purge Grid Boulevard (Z = +84 down to -102) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, -9]} material={mats.avenue} frustumCulled={false}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.024, -9]} material={mats.avenue} receiveShadow frustumCulled={false}>
         <planeGeometry args={[6.8, 186, 2, 52]} />
       </mesh>
       <mesh position={[-3.45, 0.045, -9]} material={mats.cyanStrip} frustumCulled={false}>
@@ -150,7 +151,7 @@ function NeonCityFloor() {
       </mesh>
       {/* Cross-street neon data corridors */}
       {([32, 12, -12, -30] as const).map((z) => (
-        <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, z]} material={mats.cross} frustumCulled={false}>
+        <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, z]} material={mats.cross} receiveShadow frustumCulled={false}>
           <planeGeometry args={[84, 4.4, 24, 1]} />
         </mesh>
       ))}
@@ -189,11 +190,11 @@ function NeonDataAqueduct() {
   const mats = useMemo(() => {
     const streamTex = cloneTex(getPs1Texture('water'), 22, 1);
     return {
-      pier: makePs1Material({ color: '#242b4f', map: cloneTex(getPs1Texture('conduit'), 1, 4), emissive: '#0b2236', emissiveIntensity: 0.4 }),
-      deck: makePs1Material({ color: '#2e3866', map: cloneTex(getPs1Texture('conduit'), 6, 1), emissive: '#10314a', emissiveIntensity: 0.4 }),
-      trim: makeCurvedBasicMaterial({ color: '#3ff0ff' }),
-      mag: makeCurvedBasicMaterial({ color: '#ff4fd8' }),
-      stream: makePs1Material({ color: '#9cf6ff', map: streamTex, emissive: '#22d8ff', emissiveIntensity: 0.75 }),
+      pier: makePs1Material({ color: '#9e9ca6', map: cloneTex(getPs1Texture('marble_silicon'), 1, 4), emissive: '#101424', emissiveIntensity: 0.08 }),
+      deck: makePs1Material({ color: '#a8a6b0', map: cloneTex(getPs1Texture('marble_silicon'), 6, 1), emissive: '#121729', emissiveIntensity: 0.08 }),
+      trim: makeCurvedBasicMaterial({ color: '#58a8b8' }),
+      mag: makeCurvedBasicMaterial({ color: '#cfa055' }),
+      stream: makePs1Material({ color: '#9cf6ff', map: streamTex, emissive: '#22b8dc', emissiveIntensity: 0.55 }),
       streamTex,
     };
   }, []);
@@ -257,15 +258,15 @@ function NeonDataAqueduct() {
 /** Dense Night City skyscrapers, neon holo-billboards, skybridges, street props & Outer Heap monoliths. */
 function NightCityArchitecture() {
   const mats = useMemo(() => ({
-    tower: makePs1Material({ color: '#2b335c', map: cloneTex(getPs1Texture('circuit'), 2, 6), emissive: '#0c1c36', emissiveIntensity: 0.45 }),
-    podium: makePs1Material({ color: '#1b2140', map: cloneTex(getPs1Texture('conduit'), 2, 2), emissive: '#091529', emissiveIntensity: 0.3 }),
-    holo: makePs1Material({ color: '#ffffff', map: getPs1Texture('holo'), emissive: '#d84cff', emissiveIntensity: 0.65 }),
-    cyan: makeCurvedBasicMaterial({ color: '#3ff0ff' }),
-    magenta: makeCurvedBasicMaterial({ color: '#ff4fd8' }),
-    gold: makeCurvedBasicMaterial({ color: '#ffc95c' }),
-    violet: makeCurvedBasicMaterial({ color: '#a78bfa' }),
-    emerald: makeCurvedBasicMaterial({ color: '#4dffa0' }),
-    crimson: makeCurvedBasicMaterial({ color: '#ff3b5c' }),
+    tower: makePs1Material({ color: '#353e66', map: cloneTex(getPs1Texture('circuit'), 2, 6), emissive: '#101426', emissiveIntensity: 0.12 }),
+    podium: makePs1Material({ color: '#28304d', map: cloneTex(getPs1Texture('conduit'), 2, 2), emissive: '#0c1020', emissiveIntensity: 0.10 }),
+    holo: makePs1Material({ color: '#ffffff', map: getPs1Texture('holo'), emissive: '#9462a8', emissiveIntensity: 0.42 }),
+    cyan: makeCurvedBasicMaterial({ color: '#5cb4c2' }),
+    magenta: makeCurvedBasicMaterial({ color: '#c95c72' }),
+    gold: makeCurvedBasicMaterial({ color: '#e6b868' }),
+    violet: makeCurvedBasicMaterial({ color: '#9482c4' }),
+    emerald: makeCurvedBasicMaterial({ color: '#58b88c' }),
+    crimson: makeCurvedBasicMaterial({ color: '#c94c5c' }),
   }), []);
 
   const accentMat = (hex: string) =>
@@ -1136,8 +1137,8 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     setCurvature(CITY_CURVE_RADIUS, playerPos.current.x, playerPos.current.z);
     return () => {
       setCurvature(0, 0, 0);
-      if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 66) {
-        camera.fov = 66;
+      if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 60) {
+        camera.fov = 60;
         camera.updateProjectionMatrix();
       }
     };
@@ -2172,11 +2173,11 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       const aFx = -Math.sin(aYaw), aFz = -Math.cos(aYaw);
       const aRx = Math.cos(aYaw), aRz = -Math.sin(aYaw);
       if (curGame.atelierZoom === 'face') {
-        s.dCam.set(p.x - aFx * 1.55 * spScaleY + aRx * 0.34, 1.48 * spScaleY, p.z - aFz * 1.55 * spScaleY + aRz * 0.34);
+        s.dCam.set(p.x - aFx * 1.28 * spScaleY + aRx * 0.34, 1.48 * spScaleY, p.z - aFz * 1.28 * spScaleY + aRz * 0.34);
         s.dLook.set(p.x + aRx * 0.36, 1.44 * spScaleY, p.z + aRz * 0.36);
       } else {
-        s.dCam.set(p.x - aFx * 3.05 * spScaleY + aRx * 0.65, 1.65 * spScaleY, p.z - aFz * 3.05 * spScaleY + aRz * 0.65);
-        s.dLook.set(p.x + aRx * 0.66, 1.06 * spScaleY, p.z + aRz * 0.66);
+        s.dCam.set(p.x - aFx * 2.35 * spScaleY + aRx * 0.65, 1.42 * spScaleY, p.z - aFz * 2.35 * spScaleY + aRz * 0.65);
+        s.dLook.set(p.x + aRx * 0.66, 1.04 * spScaleY, p.z + aRz * 0.66);
       }
       if (studioLight.current) studioLight.current.position.set(p.x - aFx * 2.1 + aRx * 0.9, 2.2 * spScaleY, p.z - aFz * 2.1 + aRz * 0.9);
       if (studioRim.current) studioRim.current.position.set(p.x + aFx * 1.8 - aRx * 1.0, 2.0 * spScaleY, p.z + aFz * 1.8 - aRz * 1.0);
@@ -2184,16 +2185,16 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       const midX = (p.x + duelNpc.x) * 0.5;
       const midZ = (p.z + duelNpc.z) * 0.5;
       const dist = Math.hypot(duelNpc.x - p.x, duelNpc.z - p.z);
-      const camPull = THREE.MathUtils.clamp(5.8 + dist * 0.58, 6.2, 11.8);
+      const camPull = THREE.MathUtils.clamp(4.2 + dist * 0.48, 4.6, 8.8);
       const midAirY = (p.airY + duelNpc.fighter.airY) * 0.5;
-      s.dCam.set(midX + s.sideCamDir.x * camPull, 2.35 + midAirY * 0.35, midZ + s.sideCamDir.y * camPull);
-      s.dLook.set(midX, 1.32 + midAirY * 0.38, midZ);
+      s.dCam.set(midX + s.sideCamDir.x * camPull, 1.95 + midAirY * 0.35, midZ + s.sideCamDir.y * camPull);
+      s.dLook.set(midX, 1.22 + midAirY * 0.35, midZ);
     } else {
-      const cyclePull = curGame.onCycle ? (s.cycleBoostT > 0 ? 3.4 : turbo ? 2.8 : 2.0) : 0;
-      const cycleLift = curGame.onCycle ? 0.55 : 0;
+      const cyclePull = curGame.onCycle ? (s.cycleBoostT > 0 ? 2.1 : turbo ? 1.65 : 1.15) : 0;
+      const cycleLift = curGame.onCycle ? 0.42 : 0;
       const lead = Math.min(Math.hypot(p.vx, p.vz) / 60, 0.45) * CAMERA_MOVE_LEAD;
       const cp = Math.cos(s.pitch), sn = Math.sin(s.pitch);
-      const lookDist = CAMERA_LOOK_AHEAD + lead + (curGame.onCycle ? 3.0 : 0);
+      const lookDist = CAMERA_LOOK_AHEAD + lead + (curGame.onCycle ? 2.4 : 0);
       s.dLook.set(p.x + fxDir * lookDist * cp, EYE_Y + CAMERA_LOOK_HEIGHT + lookDist * sn * 2.2, p.z + fzDir * lookDist * cp);
       s.dCam.set(
         p.x - fxDir * (CAMERA_SOCKET_DISTANCE + cyclePull),
@@ -2212,7 +2213,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     camera.lookAt(s.lookAt);
 
     if (camera instanceof THREE.PerspectiveCamera) {
-      const baseFov = curGame.onCycle ? (s.cycleBoostT > 0 ? 78 : turbo ? 74 : 70) : 66;
+      const baseFov = curGame.onCycle ? (s.cycleBoostT > 0 ? 70 : turbo ? 66 : 62) : 60;
       const targetFov = baseFov + s.fovKick;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-9 * rawDt));
@@ -2476,6 +2477,42 @@ function CacheCityDistrict({ playerPos }: { playerPos: PosRef }) {
   );
 }
 
+function PlayerSunLight({ playerPos, morning }: { playerPos: PosRef; morning: boolean }) {
+  const lightRef = useRef<THREE.DirectionalLight>(null!);
+  const sunTarget = useMemo(() => new THREE.Object3D(), []);
+  useFrame(() => {
+    if (!lightRef.current) return;
+    const px = playerPos.current.x;
+    const pz = playerPos.current.z;
+    sunTarget.position.set(px, 0, pz);
+    sunTarget.updateMatrixWorld();
+    lightRef.current.target = sunTarget;
+    if (morning) lightRef.current.position.set(px + 26, 38, pz + 22);
+    else lightRef.current.position.set(px - 24, 24, pz - 22);
+  });
+  return (
+    <>
+      <primitive object={sunTarget} />
+      <directionalLight
+        ref={lightRef}
+        castShadow
+        position={morning ? [26, 38, 22] : [-24, 24, -22]}
+        intensity={morning ? 2.15 : 2.05}
+        color={morning ? '#ffdfa8' : '#ffad72'}
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0008}
+        shadow-normalBias={0.04}
+        shadow-camera-left={-28}
+        shadow-camera-right={28}
+        shadow-camera-top={28}
+        shadow-camera-bottom={-28}
+        shadow-camera-near={2}
+        shadow-camera-far={110}
+      />
+    </>
+  );
+}
+
 export function Ludus() {
   const start = useGame.getState().lastWorldPos;
   const playerPos = useRef(new THREE.Vector3(start.x, 0, start.z));
@@ -2484,27 +2521,23 @@ export function Ludus() {
   const morning = timeOfDay === 'morning';
   const curBiome = biomeAt(playerPos.current.x, playerPos.current.z);
   const fogHex =
-    curBiome === 'bazaar' ? '#28170d'
-    : curBiome === 'vault' ? '#161a42'
-    : curBiome === 'frontier' ? '#300c14'
-    : curBiome === 'kernel' ? '#2a2410'
-    : morning ? '#14264f' : '#2b0e42';
+    curBiome === 'bazaar' ? '#362318'
+    : curBiome === 'vault' ? '#1e2242'
+    : curBiome === 'frontier' ? '#3a1a22'
+    : curBiome === 'kernel' ? '#362e1e'
+    : morning ? '#2b3452' : '#2a1d38';
   void currentRegionName;
 
   return (
     <>
-      <color attach="background" args={[morning ? '#0e1530' : '#1c0a2b']} />
-      <fog attach="fog" args={[fogHex, morning ? 96 : 82, morning ? 345 : 305]} />
-      <hemisphereLight args={morning ? ['#6ee2ff', '#28204a', 1.38] : ['#ff7ac6', '#261240', 1.22]} />
-      <directionalLight
-        position={morning ? [28, 42, 22] : [-26, 22, -24]}
-        intensity={morning ? 1.82 : 1.68}
-        color={morning ? '#d0f8ff' : '#ff9475'}
-      />
+      <color attach="background" args={[morning ? '#1b2238' : '#1b1429']} />
+      <fog attach="fog" args={[fogHex, morning ? 44 : 36, morning ? 215 : 185]} />
+      <hemisphereLight args={morning ? ['#8da8d8', '#2a2438', 1.05] : ['#9a82ba', '#22182e', 0.96]} />
+      <PlayerSunLight playerPos={playerPos} morning={morning} />
       <directionalLight
         position={morning ? [-22, 18, -26] : [22, 18, 22]}
-        intensity={0.88}
-        color={morning ? '#ff85df' : '#5ef2ff'}
+        intensity={0.55}
+        color={morning ? '#7bbbe6' : '#b49be8'}
       />
       <Ps1Sky mood={morning ? 'city_cycle' : 'city_purge'} playerPosRef={playerPos} openWorld />
       <Starfield playerPosRef={playerPos} />

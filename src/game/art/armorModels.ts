@@ -262,7 +262,7 @@ function buildHelmBundle(visual: HelmVisual): HelmModelBundle {
         visorGeo: null,
         crestGeo: null,
         outlineGeo,
-        theme: { plateTex: 'armor_leather', matcap: 'gold', plateTint: '#d99e75', trimMatcap: 'gold', trimTint: '#f2c166', accentTint: '#ffc95c' },
+        theme: { plateTex: 'armor_leather', matcap: 'gold', plateTint: '#c48c62', trimMatcap: 'gold', trimTint: '#dfb76a', accentTint: '#e8b95c' },
       };
     }
 
@@ -308,7 +308,7 @@ function buildHelmBundle(visual: HelmVisual): HelmModelBundle {
         visorGeo,
         crestGeo: null,
         outlineGeo,
-        theme: { plateTex: 'armor_plate', matcap: 'obsidian', plateTint: '#8e9bc4', trimMatcap: 'crimson', trimTint: '#ff6b6b', accentTint: '#ff4f6d' },
+        theme: { plateTex: 'armor_plate', matcap: 'obsidian', plateTint: '#687394', trimMatcap: 'crimson', trimTint: '#b83c48', accentTint: '#d94c5c' },
       };
     }
 
@@ -348,7 +348,7 @@ function buildHelmBundle(visual: HelmVisual): HelmModelBundle {
         visorGeo,
         crestGeo: crestFin,
         outlineGeo,
-        theme: { plateTex: 'armor_plate', matcap: 'steel', plateTint: '#bccae8', trimMatcap: 'gold', trimTint: '#ffc95c', accentTint: '#3ff0ff' },
+        theme: { plateTex: 'armor_plate', matcap: 'steel', plateTint: '#b4bfd6', trimMatcap: 'gold', trimTint: '#dfb76a', accentTint: '#5cb4c2' },
       };
     }
 
@@ -391,7 +391,7 @@ function buildHelmBundle(visual: HelmVisual): HelmModelBundle {
         visorGeo,
         crestGeo: null,
         outlineGeo,
-        theme: { plateTex: 'armor_plate', matcap: 'obsidian', plateTint: '#8e9ac2', trimMatcap: 'gold', trimTint: '#ffc95c', accentTint: '#ff4fd8' },
+        theme: { plateTex: 'armor_plate', matcap: 'obsidian', plateTint: '#687394', trimMatcap: 'gold', trimTint: '#dfb76a', accentTint: '#b83c48' },
       };
     }
 
@@ -433,7 +433,7 @@ function buildHelmBundle(visual: HelmVisual): HelmModelBundle {
         visorGeo,
         crestGeo: crestPlume,
         outlineGeo,
-        theme: { plateTex: 'armor_plate', matcap: 'gold', plateTint: '#ffdc82', trimMatcap: 'gold', trimTint: '#ffe8a8', accentTint: '#ff3b5c' },
+        theme: { plateTex: 'armor_plate', matcap: 'gold', plateTint: '#dfb76a', trimMatcap: 'gold', trimTint: '#ecd08c', accentTint: '#c94c5c' },
       };
     }
   }
@@ -467,7 +467,7 @@ function buildBodyArmorBundle(visual: BodyVisual): BodyArmorModelBundle {
         trimGeo,
         coreGeo: null,
         outlineGeo,
-        theme: { plateTex: 'armor_leather', matcap: 'gold', plateTint: '#d99e75', trimMatcap: 'gold', trimTint: '#f0bd5e', accentTint: '#ffc95c' },
+        theme: { plateTex: 'armor_leather', matcap: 'gold', plateTint: '#c48c62', trimMatcap: 'gold', trimTint: '#dfb76a', accentTint: '#e8b95c' },
       };
     }
 
@@ -500,21 +500,21 @@ function buildBodyArmorBundle(visual: BodyVisual): BodyArmorModelBundle {
         trimGeo,
         coreGeo,
         outlineGeo,
-        theme: { plateTex: 'armor_plate', matcap: 'steel', plateTint: '#a6b8e0', trimMatcap: 'gold', trimTint: '#ffc95c', accentTint: '#4dffa0' },
+        theme: { plateTex: 'armor_plate', matcap: 'steel', plateTint: '#a6b5d4', trimMatcap: 'gold', trimTint: '#dfb76a', accentTint: '#5cb4c2' },
       };
     }
 
     case 'manica': {
-      // Roman lorica segmentata: 3 stepped horizontal chest bands + layered 3-lame pauldrons + gorget
+      // Roman lorica segmentata: 3 stepped horizontal chest bands + layered 3-lame pauldrons + gorget (clear of chest mesh)
       const chest = buildLoftGeo([
-        { y: 0.12, rx: 0.164, rz: 0.114 },
-        { y: 0.24, rx: 0.194, rz: 0.128 },
-        { y: 0.38, rx: 0.216, rz: 0.136 },
-        { y: 0.48, rx: 0.210, rz: 0.120 },
+        { y: 0.12, rx: 0.184, rz: 0.138 },
+        { y: 0.24, rx: 0.214, rz: 0.154 },
+        { y: 0.38, rx: 0.236, rz: 0.166 },
+        { y: 0.48, rx: 0.228, rz: 0.146 },
       ], 8);
-      const lameRing = cyl(0.222, 0.208, 0.042, 8);
+      const lameRing = cyl(0.244, 0.232, 0.044, 8);
       const gorget = cyl(0.105, 0.138, 0.068, 8);
-      const clasp = box(0.09, 0.048, 0.27);
+      const clasp = box(0.09, 0.048, 0.33);
       const pParts: PartSpec[] = [
         { geo: chest, topColor: '#eef5ff', botColor: '#5c6a94' },
         ...buildLayeredPauldron(1, 1.05),
@@ -523,8 +523,8 @@ function buildBodyArmorBundle(visual: BodyVisual): BodyArmorModelBundle {
       const plateGeo = mergeColoredParts(pParts);
       const trimGeo = mergeColoredParts([
         { geo: gorget, y: 0.515, sz: 0.78, topColor: '#fff4c4', botColor: '#8d5d1a' },
-        { geo: lameRing, y: 0.22, sz: 0.68, topColor: '#ffe9a8', botColor: '#8d5d1a' },
-        { geo: lameRing, y: 0.34, sz: 0.68, topColor: '#ffe9a8', botColor: '#8d5d1a' },
+        { geo: lameRing, y: 0.22, sz: 0.72, topColor: '#ffe9a8', botColor: '#8d5d1a' },
+        { geo: lameRing, y: 0.34, sz: 0.72, topColor: '#ffe9a8', botColor: '#8d5d1a' },
         { geo: clasp, y: 0.45, rz: 0, topColor: '#fff4c4', botColor: '#8d5d1a' },
       ]);
       const comb = mergeColoredParts([{ geo: plateGeo }, { geo: trimGeo }]);
@@ -536,17 +536,17 @@ function buildBodyArmorBundle(visual: BodyVisual): BodyArmorModelBundle {
         trimGeo,
         coreGeo: null,
         outlineGeo,
-        theme: { plateTex: 'armor_plate', matcap: 'steel', plateTint: '#b9c8eb', trimMatcap: 'gold', trimTint: '#ffc95c', accentTint: '#3ff0ff' },
+        theme: { plateTex: 'armor_plate', matcap: 'steel', plateTint: '#b4bfd6', trimMatcap: 'gold', trimTint: '#dfb76a', accentTint: '#5cb4c2' },
       };
     }
 
     case 'spiked': {
       // Heavy obsidian-and-iron brutalizer carapace: huge hex shoulder bunkers + flanged spikes + core sternum slab
       const chestSlab = buildLoftGeo([
-        { y: 0.10, rx: 0.175, rz: 0.122 },
-        { y: 0.26, rx: 0.208, rz: 0.138 },
-        { y: 0.44, rx: 0.228, rz: 0.145 },
-        { y: 0.50, rx: 0.216, rz: 0.124 },
+        { y: 0.10, rx: 0.192, rz: 0.142 },
+        { y: 0.26, rx: 0.224, rz: 0.160 },
+        { y: 0.44, rx: 0.244, rz: 0.172 },
+        { y: 0.50, rx: 0.232, rz: 0.150 },
       ], 6);
       const bunker = cyl(0.155, 0.185, 0.18, 6);
       const spike = cone(0.068, 0.25, 4);
@@ -580,7 +580,7 @@ function buildBodyArmorBundle(visual: BodyVisual): BodyArmorModelBundle {
         trimGeo,
         coreGeo,
         outlineGeo,
-        theme: { plateTex: 'armor_plate', matcap: 'obsidian', plateTint: '#8e9ac4', trimMatcap: 'gold', trimTint: '#f2c166', accentTint: '#ff4fd8' },
+        theme: { plateTex: 'armor_plate', matcap: 'obsidian', plateTint: '#687394', trimMatcap: 'gold', trimTint: '#dfb76a', accentTint: '#b83c48' },
       };
     }
 
@@ -588,10 +588,10 @@ function buildBodyArmorBundle(visual: BodyVisual): BodyArmorModelBundle {
     default: {
       // Sovereign Roman musculata cuirass: sculpted chestplate + eagle-wing Bus-Gold pauldrons + tassets + chest jewel
       const torsoShell = buildLoftGeo([
-        { y: 0.12, rx: 0.168, rz: 0.118 },
-        { y: 0.25, rx: 0.198, rz: 0.132, sculpt: (_, c) => ({ dz: c > 0.5 ? 0.018 : 0 }) },
-        { y: 0.39, rx: 0.222, rz: 0.140, sculpt: (_, c) => ({ dz: c > 0.45 ? 0.024 : 0 }) },
-        { y: 0.49, rx: 0.214, rz: 0.122 },
+        { y: 0.12, rx: 0.184, rz: 0.136 },
+        { y: 0.25, rx: 0.214, rz: 0.152, sculpt: (_, c) => ({ dz: c > 0.5 ? 0.018 : 0 }) },
+        { y: 0.39, rx: 0.236, rz: 0.164, sculpt: (_, c) => ({ dz: c > 0.45 ? 0.024 : 0 }) },
+        { y: 0.49, rx: 0.226, rz: 0.144 },
       ], 8);
       const wing = box(0.15, 0.048, 0.21);
       const gorget = cyl(0.112, 0.152, 0.085, 8);
@@ -624,7 +624,7 @@ function buildBodyArmorBundle(visual: BodyVisual): BodyArmorModelBundle {
         trimGeo,
         coreGeo,
         outlineGeo,
-        theme: { plateTex: 'armor_plate', matcap: 'gold', plateTint: '#ffdc82', trimMatcap: 'gold', trimTint: '#ffeaa8', accentTint: '#3ff0ff' },
+        theme: { plateTex: 'armor_plate', matcap: 'gold', plateTint: '#dfb76a', trimMatcap: 'gold', trimTint: '#ecd08c', accentTint: '#5cb4c2' },
       };
     }
   }
@@ -690,9 +690,9 @@ export function getLimbArmorGeos(): LimbArmorGeos {
     0.23, 0, 0,   0.28, -0.40, -0.04,   0.0, -0.22, -0.02,
   ]);
   const uvs = new Float32Array([
-    0, 1, 1, 1, 0.5, 0.45,
-    0, 1, 0.5, 0.45, 0, 0,
-    1, 1, 1, 0, 0.5, 0.45,
+    0, 0.34, 1, 0.34, 0.5, 0.15,
+    0, 0.34, 0.5, 0.15, 0, 0,
+    1, 0.34, 1, 0, 0.5, 0.15,
   ]);
   mantleTailGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
   mantleTailGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));

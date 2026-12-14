@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
 import { Ludus } from './Ludus';
 import { Arena } from './Arena';
 import { HUD } from './HUD';
@@ -23,7 +24,7 @@ export function App() {
   const captureMode = resolveCaptureMode();
   return (
     <>
-      <Canvas camera={{ position: [0, 4.95, 35.2], fov: 66, near: 0.1, far: 1200 }} dpr={[1, 1.5]} gl={{ antialias: false, preserveDrawingBuffer: Boolean(captureMode) }}>
+      <Canvas shadows camera={{ position: [0, 2.32, 33.45], fov: 60, near: 0.1, far: 1200 }} dpr={[1, 1.5]} gl={{ antialias: false, preserveDrawingBuffer: Boolean(captureMode), toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}>
         <Ps1Resolution />
         {captureMode ? (
           <ArtCaptureStage mode={captureMode} />

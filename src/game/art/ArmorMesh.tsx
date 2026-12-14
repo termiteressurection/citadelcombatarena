@@ -57,7 +57,7 @@ export const HelmMesh = forwardRef<ArmorMeshHandle, {
       matcap: bundle.theme.matcap,
       matcapStrength: 0.68 + upgradeGlow * 0.14,
       emissive: '#14182b',
-      emissiveIntensity: 0.16 + upgradeGlow * 0.12,
+      emissiveIntensity: 0.10 + upgradeGlow * 0.10,
       heatColor: accentColor,
       vertexColors: true,
       ps1Snap,
@@ -69,7 +69,7 @@ export const HelmMesh = forwardRef<ArmorMeshHandle, {
       matcap: bundle.theme.trimMatcap,
       matcapStrength: 0.74,
       emissive: '#472d0a',
-      emissiveIntensity: 0.16 + upgradeGlow * 0.12,
+      emissiveIntensity: 0.10 + upgradeGlow * 0.10,
       heatColor: '#ffe082',
       vertexColors: true,
       ps1Snap,
@@ -141,9 +141,9 @@ export const HelmMesh = forwardRef<ArmorMeshHandle, {
 
   return (
     <group>
-      <mesh geometry={bundle.plateGeo} material={mats.plate} />
-      <mesh geometry={bundle.trimGeo} material={mats.trim} />
-      {bundle.crestGeo && <mesh geometry={bundle.crestGeo} material={mats.crest} />}
+      <mesh geometry={bundle.plateGeo} material={mats.plate} castShadow />
+      <mesh geometry={bundle.trimGeo} material={mats.trim} castShadow />
+      {bundle.crestGeo && <mesh geometry={bundle.crestGeo} material={mats.crest} castShadow />}
       {bundle.visorGeo && <mesh geometry={bundle.visorGeo} material={mats.visor} />}
       <mesh geometry={bundle.outlineGeo} material={mats.outline} />
     </group>
@@ -181,7 +181,7 @@ export const BodyArmorMesh = forwardRef<ArmorMeshHandle, {
       matcap: bundle.theme.matcap,
       matcapStrength: 0.70 + upgradeGlow * 0.14,
       emissive: '#14182b',
-      emissiveIntensity: 0.16 + upgradeGlow * 0.12,
+      emissiveIntensity: 0.10 + upgradeGlow * 0.10,
       heatColor: accentColor,
       vertexColors: true,
       ps1Snap,
@@ -193,7 +193,7 @@ export const BodyArmorMesh = forwardRef<ArmorMeshHandle, {
       matcap: bundle.theme.trimMatcap,
       matcapStrength: 0.76,
       emissive: '#4d320c',
-      emissiveIntensity: 0.16 + upgradeGlow * 0.12,
+      emissiveIntensity: 0.10 + upgradeGlow * 0.10,
       heatColor: '#ffe082',
       vertexColors: true,
       ps1Snap,
@@ -247,8 +247,8 @@ export const BodyArmorMesh = forwardRef<ArmorMeshHandle, {
 
   return (
     <group>
-      <mesh geometry={bundle.plateGeo} material={mats.plate} />
-      <mesh geometry={bundle.trimGeo} material={mats.trim} />
+      <mesh geometry={bundle.plateGeo} material={mats.plate} castShadow />
+      <mesh geometry={bundle.trimGeo} material={mats.trim} castShadow />
       {bundle.coreGeo && <mesh geometry={bundle.coreGeo} material={mats.core} />}
       <mesh geometry={bundle.outlineGeo} material={mats.outline} />
     </group>

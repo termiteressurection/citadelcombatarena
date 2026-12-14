@@ -71,7 +71,7 @@ function TopRightControls() {
       >
         PS1 CRT: {ps1Mode ? 'ON' : 'OFF'}
       </button>
-      <div ref={el} style={{ fontSize: 12, opacity: 0.65, minWidth: 52, textAlign: 'right' }} />
+      <div ref={el} style={{ fontSize: 11, fontWeight: 700, color: '#e8dcc0', opacity: 0.92, minWidth: 56, textAlign: 'right', background: 'rgba(10, 8, 20, 0.72)', padding: '4px 8px', borderRadius: 2, border: '1px solid #6e5a88' }} />
     </div>
   );
 }

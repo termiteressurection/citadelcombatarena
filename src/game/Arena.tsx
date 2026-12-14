@@ -974,7 +974,7 @@ export function ArenaRing() {
     const stoneCapTex = cloneTex(getPs1Texture('marble_silicon'), 2, 2);
     const bronzeTex = getPs1Texture('bronze');
     return {
-      sand: makePs1Material({ color: '#567da8', map: sandTex, emissive: '#081c2e', emissiveIntensity: 0.18 }),
+      sand: makePs1Material({ color: '#7884a0', map: sandTex, emissive: '#0e1424', emissiveIntensity: 0.12 }),
       stoneWall: makeRelicMaterial({ color: '#39466e', map: stoneWallTex, matcap: 'obsidian', matcapStrength: 0.45, side: THREE.DoubleSide, emissive: '#0a1226', emissiveIntensity: 0.14 }),
       stoneCap: makeRelicMaterial({ color: '#2b3454', map: stoneCapTex, matcap: 'obsidian', matcapStrength: 0.52, emissive: '#091224', emissiveIntensity: 0.16 }),
       bronze: makeRelicMaterial({ color: '#f0bc5e', map: bronzeTex, matcap: 'gold', matcapStrength: 0.62, emissive: '#382208', emissiveIntensity: 0.16 }),
@@ -996,11 +996,11 @@ export function ArenaRing() {
   return (
     <group>
       {/* Textured PS1 Shadow-Box Colosseum pit floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} material={mats.sand}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} material={mats.sand} receiveShadow>
         <planeGeometry args={[stageW, stageD, 12, 6]} />
       </mesh>
       {/* Central octagonal stone medallion & Tekken depth-lane lines */}
-      <mesh position={[0, 0.02, 0]} material={mats.stoneCap}>
+      <mesh position={[0, 0.02, 0]} material={mats.stoneCap} receiveShadow>
         <cylinderGeometry args={[2.1, 2.4, 0.06, 8]} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]} material={mats.markGold}>
@@ -1345,14 +1345,14 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
   const [debVer, setDebVer] = useState(0);
   const [propVer, setPropVer] = useState(0);
   const playerPos = useRef(new THREE.Vector3());
-  const camPos = useRef(new THREE.Vector3(0, 3.8, 13.5));
-  const look = useRef(new THREE.Vector3(0, 1.35, 0));
+  const camPos = useRef(new THREE.Vector3(0, 2.55, 8.4));
+  const look = useRef(new THREE.Vector3(0, 1.25, 0));
   const desiredCam = useRef(new THREE.Vector3());
   const desiredLook = useRef(new THREE.Vector3());
 
   useEffect(() => () => {
-    if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 66) {
-      camera.fov = 66;
+    if (camera instanceof THREE.PerspectiveCamera && camera.fov !== 58) {
+      camera.fov = 58;
       camera.updateProjectionMatrix();
     }
   }, [camera]);
@@ -1481,7 +1481,7 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
 
     // Camera FOV punch
     if (camera instanceof THREE.PerspectiveCamera) {
-      const targetFov = 66 + w.fovKick;
+      const targetFov = Math.max(46, 58 + w.fovKick);
       if (Math.abs(camera.fov - targetFov) > 0.02) {
         camera.fov = targetFov;
         camera.updateProjectionMatrix();
@@ -1495,24 +1495,24 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
       const midX = (p.x + target.x) * 0.5;
       const midZ = (p.z + target.z) * 0.5;
       const orbAng = Math.sin(w.time * 0.5) * 0.42;
-      desiredCam.current.set(midX + Math.sin(orbAng) * 12.0, 4.1, 12.2);
-      desiredLook.current.set(midX, 1.35, midZ * 0.35);
+      desiredCam.current.set(midX + Math.sin(orbAng) * 8.4, 3.0, 8.6);
+      desiredLook.current.set(midX, 1.28, midZ * 0.35);
     } else {
       const focusTarget = locked ?? nearestFoe(p, w.fighters) ?? p;
       const midX = THREE.MathUtils.clamp((p.x + focusTarget.x) * 0.5, -5.8, 5.8);
       const midZ = (p.z + focusTarget.z) * 0.5;
       const spanX = Math.abs(focusTarget.x - p.x);
-      const camZ = THREE.MathUtils.clamp(10.6 + spanX * 0.48, 10.8, 15.8);
+      const camZ = THREE.MathUtils.clamp(6.6 + spanX * 0.56, 6.8, 11.6);
       const midAirY = (p.airY + focusTarget.airY) * 0.5;
-      const camY = THREE.MathUtils.clamp(3.35 + spanX * 0.14 + midAirY * 0.35, 3.3, 5.4);
+      const camY = THREE.MathUtils.clamp(2.25 + spanX * 0.11 + midAirY * 0.35, 2.2, 3.8);
       desiredCam.current.set(midX, camY, camZ);
-      desiredLook.current.set(midX * 0.85, 1.35 + midAirY * 0.38, midZ * 0.35);
+      desiredLook.current.set(midX * 0.88, 1.25 + midAirY * 0.36, midZ * 0.35);
     }
     if (w.phase === 'intro') {
       const st = Math.min(1, w.phaseT / 1.55);
-      const introCamX = Math.sin((1 - st) * 1.1) * 4.2;
-      const introCamY = 2.6 + st * 1.15;
-      const introCamZ = 16.5 - st * 3.0;
+      const introCamX = Math.sin((1 - st) * 1.1) * 3.2;
+      const introCamY = 2.0 + st * 0.65;
+      const introCamZ = 11.2 - st * 2.8;
       const aimX = locked?.x ? locked.x * 0.25 : 0;
       desiredCam.current.set(
         THREE.MathUtils.lerp(introCamX, desiredCam.current.x, st * st),
@@ -1542,7 +1542,20 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
       <color attach="background" args={[theme.bg]} />
       <fog attach="fog" args={[theme.fog, 24, 78]} />
       <hemisphereLight args={[theme.hemi, '#4a2e22', 1.15]} />
-      <directionalLight position={[18, 30, 14]} intensity={1.95} color={theme.key} />
+      <directionalLight
+        castShadow
+        position={[18, 30, 14]}
+        intensity={1.95}
+        color={theme.key}
+        shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0008}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={18}
+        shadow-camera-bottom={-18}
+        shadow-camera-near={2}
+        shadow-camera-far={72}
+      />
       <directionalLight position={[-18, 14, -20]} intensity={0.85} color={theme.fill} />
       <Ps1Sky mood="arena" />
       <Starfield playerPosRef={playerPos} />
