@@ -366,26 +366,26 @@ export const STYLE_PERSONALITIES: Record<StyleId, StylePersonality> = {
     breathHz: 1.85,
     breathAmp: 1.0,
     twoHandDefault: 0,
-    walkBias: { pelvisDrop: 0.04, waistX: 0.08, chestX: 0.07, chestY: -0.18, strideMul: 0.96 },
+    walkBias: { pelvisDrop: 0.02, waistX: 0.02, chestX: 0.02, chestY: -0.14, strideMul: 0.98 },
     idle: {
-      pelvisY: 0.935,
-      rootYaw: 0.22,
-      waistX: 0.07,
-      waistY: -0.16,
-      chestX: 0.08,
-      chestY: -0.22,
-      headY: 0.16,
+      pelvisY: 0.955,
+      rootYaw: 0.18,
+      waistX: 0.03,
+      waistY: -0.12,
+      chestX: 0.03,
+      chestY: -0.18,
+      headY: 0.14,
       headYWeight: 0.85,
-      clavLZ: 0.06,
+      clavLZ: 0.05,
       clavRZ: -0.04,
-      hipLX: -0.28,
-      hipLZ: 0.10,
-      kneeLX: 0.40,
-      footLX: -0.12,
-      hipRX: 0.22,
-      hipRZ: -0.10,
-      kneeRX: 0.28,
-      footRX: -0.50,
+      hipLX: -0.22,
+      hipLZ: 0.09,
+      kneeLX: 0.30,
+      footLX: -0.08,
+      hipRX: 0.18,
+      hipRZ: -0.09,
+      kneeRX: 0.22,
+      footRX: -0.24,
       shLX: -0.62,
       shLY: -0.34,
       shLZ: 0.14,
@@ -438,27 +438,27 @@ export const STYLE_PERSONALITIES: Record<StyleId, StylePersonality> = {
     breathHz: 2.55,
     breathAmp: 1.15,
     twoHandDefault: 0,
-    walkBias: { pelvisDrop: 0.08, waistX: 0.16, chestX: 0.12, chestY: 0.08, strideMul: 1.08 },
+    walkBias: { pelvisDrop: 0.04, waistX: 0.04, chestX: 0.04, chestY: 0.04, strideMul: 1.04 },
     idle: {
-      pelvisY: 0.855,
-      rootYaw: -0.18,
-      waistX: 0.15,
-      waistY: 0.14,
-      chestX: 0.14,
-      chestY: -0.12,
-      headX: -0.14,
-      headY: 0.12,
+      pelvisY: 0.92,
+      rootYaw: -0.14,
+      waistX: 0.06,
+      waistY: 0.10,
+      chestX: 0.05,
+      chestY: -0.10,
+      headX: -0.08,
+      headY: 0.10,
       headYWeight: 0.8,
-      clavLZ: 0.08,
-      clavRZ: -0.08,
-      hipLX: -0.44,
-      hipLZ: 0.14,
-      kneeLX: 0.68,
-      footLX: -0.24,
-      hipRX: 0.34,
-      hipRZ: -0.14,
-      kneeRX: 0.44,
-      footRX: -0.78,
+      clavLZ: 0.06,
+      clavRZ: -0.06,
+      hipLX: -0.32,
+      hipLZ: 0.12,
+      kneeLX: 0.46,
+      footLX: -0.14,
+      hipRX: 0.26,
+      hipRZ: -0.12,
+      kneeRX: 0.34,
+      footRX: -0.24,
       shLX: -0.78,
       shLY: -0.22,
       shLZ: 0.38,
@@ -511,27 +511,27 @@ export const STYLE_PERSONALITIES: Record<StyleId, StylePersonality> = {
     breathHz: 1.35,
     breathAmp: 1.35,
     twoHandDefault: 1.0,
-    walkBias: { pelvisDrop: 0.03, waistX: 0.06, chestX: 0.08, chestY: -0.26, strideMul: 0.88 },
+    walkBias: { pelvisDrop: 0.02, waistX: 0.02, chestX: 0.03, chestY: -0.18, strideMul: 0.92 },
     idle: {
-      pelvisY: 0.945,
-      rootYaw: 0.32,
-      waistX: 0.05,
-      waistY: -0.18,
-      chestX: 0.08,
-      chestY: -0.28,
-      headX: -0.08,
-      headY: 0.34,
+      pelvisY: 0.96,
+      rootYaw: 0.26,
+      waistX: 0.02,
+      waistY: -0.14,
+      chestX: 0.04,
+      chestY: -0.22,
+      headX: -0.05,
+      headY: 0.28,
       headYWeight: 0.9,
-      clavLZ: 0.06,
-      clavRZ: -0.06,
-      hipLX: -0.26,
-      hipLZ: 0.16,
-      kneeLX: 0.34,
-      footLX: -0.08,
-      hipRX: 0.24,
-      hipRZ: -0.16,
-      kneeRX: 0.30,
-      footRX: -0.54,
+      clavLZ: 0.05,
+      clavRZ: -0.05,
+      hipLX: -0.22,
+      hipLZ: 0.14,
+      kneeLX: 0.28,
+      footLX: -0.06,
+      hipRX: 0.20,
+      hipRZ: -0.14,
+      kneeRX: 0.24,
+      footRX: -0.24,
       shRX: -0.62,
       shRY: 0.24,
       shRZ: -0.22,
@@ -578,27 +578,27 @@ export const STYLE_PERSONALITIES: Record<StyleId, StylePersonality> = {
     breathHz: 2.25,
     breathAmp: 1.05,
     twoHandDefault: 0.55,
-    walkBias: { pelvisDrop: 0.05, waistX: 0.08, chestX: 0.08, chestY: -0.28, strideMul: 1.06 },
+    walkBias: { pelvisDrop: 0.02, waistX: 0.02, chestX: 0.03, chestY: -0.20, strideMul: 1.03 },
     idle: {
-      pelvisY: 0.925,
-      rootYaw: 0.36,
-      waistX: 0.08,
-      waistY: -0.12,
-      chestX: 0.09,
-      chestY: -0.26,
-      headX: -0.10,
-      headY: 0.30,
+      pelvisY: 0.95,
+      rootYaw: 0.28,
+      waistX: 0.03,
+      waistY: -0.10,
+      chestX: 0.04,
+      chestY: -0.20,
+      headX: -0.06,
+      headY: 0.24,
       headYWeight: 0.85,
       clavLZ: 0.04,
       clavRZ: -0.04,
-      hipLX: -0.34,
+      hipLX: -0.26,
       hipLZ: 0.09,
-      kneeLX: 0.46,
-      footLX: -0.12,
-      hipRX: 0.28,
+      kneeLX: 0.34,
+      footLX: -0.08,
+      hipRX: 0.22,
       hipRZ: -0.09,
-      kneeRX: 0.32,
-      footRX: -0.60,
+      kneeRX: 0.26,
+      footRX: -0.24,
       shLX: -0.72,
       shLY: -0.22,
       shLZ: 0.28,
@@ -649,27 +649,27 @@ export const STYLE_PERSONALITIES: Record<StyleId, StylePersonality> = {
     breathHz: 1.75,
     breathAmp: 0.95,
     twoHandDefault: 0.68,
-    walkBias: { pelvisDrop: 0.04, waistX: 0.07, chestX: 0.07, chestY: -0.22, strideMul: 0.98 },
+    walkBias: { pelvisDrop: 0.02, waistX: 0.02, chestX: 0.02, chestY: -0.16, strideMul: 0.99 },
     idle: {
-      pelvisY: 0.945,
-      rootYaw: 0.28,
-      waistX: 0.06,
-      waistY: -0.14,
-      chestX: 0.07,
-      chestY: -0.22,
-      headX: -0.08,
-      headY: 0.22,
+      pelvisY: 0.96,
+      rootYaw: 0.22,
+      waistX: 0.03,
+      waistY: -0.10,
+      chestX: 0.03,
+      chestY: -0.18,
+      headX: -0.05,
+      headY: 0.18,
       headYWeight: 0.85,
-      clavLZ: 0.05,
+      clavLZ: 0.04,
       clavRZ: -0.04,
-      hipLX: -0.30,
-      hipLZ: 0.10,
-      kneeLX: 0.40,
-      footLX: -0.10,
-      hipRX: 0.24,
-      hipRZ: -0.10,
-      kneeRX: 0.30,
-      footRX: -0.54,
+      hipLX: -0.24,
+      hipLZ: 0.09,
+      kneeLX: 0.32,
+      footLX: -0.08,
+      hipRX: 0.20,
+      hipRZ: -0.09,
+      kneeRX: 0.24,
+      footRX: -0.24,
       shLX: -0.78,
       shLY: -0.38,
       shLZ: 0.12,
@@ -728,12 +728,12 @@ export interface SpeciesCadence {
 
 export const SPECIES_CADENCE: Record<SpeciesId, SpeciesCadence> = {
   human:    { freqMul: 1.00, strideMul: 1.00, bobMul: 1.00, pelvisBias:  0.00, pitchBias:  0.00, stanceWidth: 0.00, stompWeight: 0.00, armSwingMul: 1.00 },
-  cat:      { freqMul: 1.14, strideMul: 1.10, bobMul: 0.88, pelvisBias: -0.05, pitchBias:  0.08, stanceWidth: 0.01, stompWeight: 0.00, armSwingMul: 1.12 },
-  dragon:   { freqMul: 0.85, strideMul: 0.95, bobMul: 1.15, pelvisBias:  0.01, pitchBias:  0.03, stanceWidth: 0.05, stompWeight: 0.35, armSwingMul: 0.92 },
-  demon:    { freqMul: 1.04, strideMul: 1.03, bobMul: 1.05, pelvisBias: -0.01, pitchBias:  0.04, stanceWidth: 0.01, stompWeight: 0.08, armSwingMul: 1.08 },
-  elf:      { freqMul: 1.05, strideMul: 1.06, bobMul: 0.75, pelvisBias:  0.02, pitchBias: -0.02, stanceWidth: -0.02, stompWeight: 0.00, armSwingMul: 0.95 },
-  halfling: { freqMul: 1.28, strideMul: 0.92, bobMul: 1.35, pelvisBias:  0.00, pitchBias:  0.02, stanceWidth: 0.02, stompWeight: 0.05, armSwingMul: 1.18 },
-  giant:    { freqMul: 0.78, strideMul: 0.90, bobMul: 1.25, pelvisBias:  0.02, pitchBias:  0.05, stanceWidth: 0.07, stompWeight: 0.55, armSwingMul: 0.88 },
+  cat:      { freqMul: 1.08, strideMul: 1.06, bobMul: 0.90, pelvisBias: -0.02, pitchBias:  0.02, stanceWidth: 0.01, stompWeight: 0.00, armSwingMul: 1.06 },
+  dragon:   { freqMul: 0.90, strideMul: 0.96, bobMul: 1.08, pelvisBias:  0.00, pitchBias:  0.01, stanceWidth: 0.04, stompWeight: 0.14, armSwingMul: 0.94 },
+  demon:    { freqMul: 1.03, strideMul: 1.02, bobMul: 1.02, pelvisBias: -0.01, pitchBias:  0.01, stanceWidth: 0.01, stompWeight: 0.04, armSwingMul: 1.04 },
+  elf:      { freqMul: 1.04, strideMul: 1.04, bobMul: 0.82, pelvisBias:  0.01, pitchBias: -0.01, stanceWidth: -0.01, stompWeight: 0.00, armSwingMul: 0.96 },
+  halfling: { freqMul: 1.14, strideMul: 0.94, bobMul: 1.16, pelvisBias:  0.00, pitchBias:  0.01, stanceWidth: 0.02, stompWeight: 0.02, armSwingMul: 1.10 },
+  giant:    { freqMul: 0.86, strideMul: 0.92, bobMul: 1.10, pelvisBias:  0.01, pitchBias:  0.02, stanceWidth: 0.05, stompWeight: 0.18, armSwingMul: 0.90 },
 };
 
 export function resolveSpeciesCadence(species: SpeciesId = 'human', elfOrcMorph = 0.2): SpeciesCadence {
@@ -741,14 +741,14 @@ export function resolveSpeciesCadence(species: SpeciesId = 'human', elfOrcMorph 
   if (species !== 'elf') return base;
   const m = Math.max(0, Math.min(1, elfOrcMorph));
   return {
-    freqMul: THREE.MathUtils.lerp(1.08, 0.86, m),
-    strideMul: THREE.MathUtils.lerp(1.08, 0.94, m),
-    bobMul: THREE.MathUtils.lerp(0.72, 1.18, m),
-    pelvisBias: THREE.MathUtils.lerp(0.02, -0.02, m),
-    pitchBias: THREE.MathUtils.lerp(-0.02, 0.05, m),
-    stanceWidth: THREE.MathUtils.lerp(-0.02, 0.05, m),
-    stompWeight: m * 0.40,
-    armSwingMul: THREE.MathUtils.lerp(0.95, 1.06, m),
+    freqMul: THREE.MathUtils.lerp(1.05, 0.90, m),
+    strideMul: THREE.MathUtils.lerp(1.05, 0.95, m),
+    bobMul: THREE.MathUtils.lerp(0.80, 1.10, m),
+    pelvisBias: THREE.MathUtils.lerp(0.01, -0.01, m),
+    pitchBias: THREE.MathUtils.lerp(-0.01, 0.02, m),
+    stanceWidth: THREE.MathUtils.lerp(-0.01, 0.04, m),
+    stompWeight: m * 0.16,
+    armSwingMul: THREE.MathUtils.lerp(0.96, 1.02, m),
   };
 }
 
@@ -1222,19 +1222,20 @@ export function evaluateLocomotion(
   const moveMag = Math.min(1, Math.hypot(lvx, lvz));
   const spd = Math.max(0, finiteOr(input.speedMps, moveMag * 5.2));
 
-  // Stride frequency tightly coupled to horizontal velocity so boots never ice-skate
-  const strideLen = (1.12 + spr * 0.42) * cad.strideMul * (st > 0.4 ? pers.walkBias.strideMul : 1.0);
+  // Smooth, bounded human stride cadence (prevents shuttering at fast Ludus jog/sprint speeds)
   const isMoving = spd > 0.14 || moveMag > 0.06;
   const dirSign = lvz < -0.18 && Math.abs(lvz) >= Math.abs(lvx) * 0.7 ? -1 : 1;
 
   if (isMoving) {
-    const dPhase = (Math.max(spd, moveMag * 3.5) / Math.max(0.55, strideLen)) * Math.PI * dt * cad.freqMul;
-    runtime.phase += dPhase * dirSign;
+    const normSpd = Math.min(1, spd / 16);
+    const baseFreq = THREE.MathUtils.lerp(5.8, 11.0, Math.pow(normSpd, 0.72)) + spr * 2.0;
+    const phaseRate = Math.min(13.8, baseFreq * (0.65 + 0.35 * moveMag) * THREE.MathUtils.clamp(cad.freqMul, 0.85, 1.15));
+    runtime.phase += phaseRate * dt * dirSign;
   } else {
-    // Gently wrap stride phase toward nearest neutral planted double-support (PI/2 or 3*PI/2)
+    // Settle stride phase smoothly toward nearest neutral (0 or PI) where sin(phase) === 0
     const mod = ((runtime.phase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-    const targetP = mod < Math.PI ? Math.PI * 0.5 : Math.PI * 1.5;
-    runtime.phase += (targetP - mod) * Math.min(1, dt * 8);
+    const targetP = mod < Math.PI * 0.5 ? 0 : mod < Math.PI * 1.5 ? Math.PI : Math.PI * 2;
+    runtime.phase += (targetP - mod) * Math.min(1, dt * 7.5);
   }
   runtime.breathPhase += dt * pers.breathHz * Math.PI * 2;
 
@@ -1246,12 +1247,7 @@ export function evaluateLocomotion(
   const cosR = -cosL;
   const breath = Math.sin(runtime.breathPhase);
 
-  // Start-up drive lean & hard-brake plant/skid detection
-  const startDrive = THREE.MathUtils.clamp(input.accelLocalZ, 0, 1.5);
-  const hardBrake = input.accelLocalZ < -0.35 && moveMag > 0.12
-    ? THREE.MathUtils.clamp((-input.accelLocalZ - 0.35) / 1.2, 0, 1)
-    : 0;
-  runtime.skidDust = hardBrake > 0.42 && input.airY < 0.08;
+  runtime.skidDust = false;
 
   // Strafe cross-step weight when lateral velocity dominates forward/back
   const strafeDominance = moveMag > 0.08
@@ -1259,135 +1255,123 @@ export function evaluateLocomotion(
     : 0;
   const backpedal = lvz < -0.15 ? THREE.MathUtils.clamp(-lvz, 0, 1) : 0;
 
-  // 2-peak knee biomechanics: swing-through fold + stance heel-strike load flex
+  // 2-peak knee biomechanics: natural swing-through fold + gentle heel-strike absorption
   const swingFlex = (arg: number) => Math.pow(Math.max(0, Math.cos(arg - 0.35)), 1.35);
   const loadFlex = (arg: number) => Math.pow(Math.max(0, -Math.cos(arg + 0.55)), 1.6);
 
   const gaitScale = THREE.MathUtils.smoothstep(moveMag, 0.04, 0.22);
-  const strideAmp = (0.56 + spr * 0.38) * moveMag * cad.strideMul;
+  const strideAmp = (0.42 + spr * 0.24) * moveMag * cad.strideMul;
 
-  // Apply style idle base
+  // Upright human posture (no exaggerated forward hunch or side wobble)
   const idle = pers.idle;
   const basePelvisY = (idle.pelvisY ?? 0.96) + cad.pelvisBias - pers.walkBias.pelvisDrop * st * gaitScale;
-  const stompDip = cad.stompWeight * Math.pow(Math.max(0, Math.abs(cosL)), 3) * gaitScale * 0.06;
 
   out.pelvisY =
-    THREE.MathUtils.lerp(1.015 + cad.pelvisBias, basePelvisY, st)
-    - spr * 0.08 * moveMag
-    - squash * 0.24
-    - hardBrake * 0.11
-    - stompDip
-    + Math.abs(cosL) * 0.048 * cad.bobMul * gaitScale * (1 - squash)
-    + (1 - gaitScale) * breath * 0.011 * pers.breathAmp;
+    THREE.MathUtils.lerp(1.01 + cad.pelvisBias, basePelvisY, st)
+    - spr * 0.045 * moveMag
+    - squash * 0.22
+    + Math.abs(cosL) * 0.026 * cad.bobMul * gaitScale * (1 - squash)
+    + (1 - gaitScale) * breath * 0.009 * pers.breathAmp;
 
   out.rootX = 0;
-  out.rootZ = hardBrake * 0.08;
+  out.rootZ = 0;
   out.rootPitch =
-    (0.06 + spr * 0.15) * lvz
-    + startDrive * 0.10
-    - hardBrake * 0.16
-    - backpedal * 0.10
-    + cad.pitchBias;
+    spr * 0.04 * Math.max(0, lvz)
+    - backpedal * 0.03
+    + cad.pitchBias * st;
   out.rootYaw =
     THREE.MathUtils.lerp(0, idle.rootYaw ?? 0, st * (1 - gaitScale * 0.5))
-    - sinL * gaitScale * (0.10 + spr * 0.08 + cad.stompWeight * 0.08)
-    + strafeDominance * lvx * 0.38
-    + turn * 0.14 * (0.4 + 0.6 * moveMag);
+    - sinL * gaitScale * (0.065 + spr * 0.04)
+    + strafeDominance * lvx * 0.16
+    + turn * 0.06 * moveMag;
   out.rootRoll =
-    -lvx * 0.14
-    - turn * 0.24 * (0.35 + 0.65 * moveMag)
-    + sinL * gaitScale * (0.04 + cad.stompWeight * 0.05);
+    -lvx * 0.04
+    - turn * 0.06 * moveMag
+    + sinL * gaitScale * 0.018;
 
-  // Split spine: waist drives weight, chest twists & breathes independently
-  const baseWaistX = THREE.MathUtils.lerp(0.03, idle.waistX ?? 0.08, st) + pers.walkBias.waistX * gaitScale;
-  const baseWaistY = THREE.MathUtils.lerp(0.0, idle.waistY ?? -0.12, st) * (1 - gaitScale * 0.5);
-  const baseChestX = THREE.MathUtils.lerp(0.04, idle.chestX ?? 0.08, st) + pers.walkBias.chestX * gaitScale;
-  const baseChestY = THREE.MathUtils.lerp(0.06, idle.chestY ?? -0.20, st);
+  // Split spine: upright relaxed carriage during walks, crisp poise in combat stance
+  const baseWaistX = THREE.MathUtils.lerp(0.0, idle.waistX ?? 0.03, st) + pers.walkBias.waistX * st * gaitScale;
+  const baseWaistY = THREE.MathUtils.lerp(0.0, idle.waistY ?? -0.10, st) * (1 - gaitScale * 0.5);
+  const baseChestX = THREE.MathUtils.lerp(0.0, idle.chestX ?? 0.03, st) + pers.walkBias.chestX * st * gaitScale;
+  const baseChestY = THREE.MathUtils.lerp(0.0, idle.chestY ?? -0.16, st);
 
-  out.waistX = baseWaistX + (0.08 + spr * 0.12) * lvz + startDrive * 0.08 - hardBrake * 0.12 + squash * 0.16;
-  out.waistY = baseWaistY - out.rootYaw * 0.48 - strafeDominance * lvx * 0.22;
-  out.waistZ = turn * 0.07 * moveMag;
+  out.waistX = baseWaistX + (0.02 + spr * 0.04) * Math.max(0, lvz) + squash * 0.14;
+  out.waistY = baseWaistY - out.rootYaw * 0.45 - strafeDominance * lvx * 0.12;
+  out.waistZ = turn * 0.02 * moveMag;
 
   out.chestX =
     baseChestX
-    + (0.07 + spr * 0.10) * lvz
-    + squash * 0.14
-    + (1 - gaitScale) * breath * 0.022 * pers.breathAmp;
-  out.chestY = baseChestY - out.rootYaw * 0.45 + (idle.chestY ?? 0) * 0.1 * gaitScale;
-  out.chestZ = turn * 0.05 * moveMag;
+    + (0.018 + spr * 0.035) * Math.max(0, lvz)
+    + squash * 0.12
+    + (1 - gaitScale) * breath * 0.016 * pers.breathAmp;
+  out.chestY = baseChestY - out.rootYaw * 0.42 + (idle.chestY ?? 0) * 0.08 * gaitScale;
+  out.chestZ = turn * 0.015 * moveMag;
 
-  out.headX = -(out.waistX + out.chestX) * 0.46 + (idle.headX ?? 0) * st * 0.5;
-  out.headY = (idle.headY ?? 0) * st * (1 - gaitScale * 0.4);
+  out.headX = -(out.waistX + out.chestX) * 0.55 + (idle.headX ?? 0) * st * 0.45;
+  out.headY = (idle.headY ?? 0) * st * (1 - gaitScale * 0.5);
   out.headYWeight = st > 0.3 ? (idle.headYWeight ?? 0.8) * (1 - gaitScale * 0.5) : 0;
-  out.headZ = -turn * 0.06 * moveMag;
+  out.headZ = -turn * 0.02 * moveMag;
 
   // Clavicle breathing heave + stride counter-rotation
-  out.clavLY = (idle.clavLY ?? 0) * st - sinL * gaitScale * 0.06;
-  out.clavLZ = (idle.clavLZ ?? 0.04) * st + (1 - gaitScale) * breath * 0.032 * pers.breathAmp;
-  out.clavRY = (idle.clavRY ?? 0) * st + sinL * gaitScale * 0.06;
-  out.clavRZ = (idle.clavRZ ?? -0.04) * st - (1 - gaitScale) * breath * 0.032 * pers.breathAmp;
+  out.clavLY = (idle.clavLY ?? 0) * st - sinL * gaitScale * 0.04;
+  out.clavLZ = (idle.clavLZ ?? 0.04) * st + (1 - gaitScale) * breath * 0.024 * pers.breathAmp;
+  out.clavRY = (idle.clavRY ?? 0) * st + sinL * gaitScale * 0.04;
+  out.clavRZ = (idle.clavRZ ?? -0.04) * st - (1 - gaitScale) * breath * 0.024 * pers.breathAmp;
 
-  // Legs: blend planted stance with velocity-coupled stride + strafe cross-stepping
+  // Legs: clean natural human walk cycle
   const sw = sinL * gaitScale;
-  const idleHipLX = THREE.MathUtils.lerp(-0.06, idle.hipLX ?? -0.28, st);
-  const idleHipRX = THREE.MathUtils.lerp(0.08, idle.hipRX ?? 0.24, st);
-  const idleKneeLX = THREE.MathUtils.lerp(0.14, idle.kneeLX ?? 0.40, st);
-  const idleKneeRX = THREE.MathUtils.lerp(0.14, idle.kneeRX ?? 0.30, st);
+  const idleHipLX = THREE.MathUtils.lerp(-0.02, idle.hipLX ?? -0.22, st);
+  const idleHipRX = THREE.MathUtils.lerp(0.02, idle.hipRX ?? 0.18, st);
+  const idleKneeLX = THREE.MathUtils.lerp(0.08, idle.kneeLX ?? 0.30, st);
+  const idleKneeRX = THREE.MathUtils.lerp(0.08, idle.kneeRX ?? 0.24, st);
 
-  // Hard brake jams front heel out
-  const brakeHipL = -hardBrake * 0.42;
-  const brakeKneeL = hardBrake * 0.52;
+  out.hipLX = idleHipLX * (1 - gaitScale * 0.7) - sw * strideAmp - squash * 0.48;
+  out.hipRX = idleHipRX * (1 - gaitScale * 0.7) + sw * strideAmp - squash * 0.45;
 
-  out.hipLX = idleHipLX * (1 - gaitScale * 0.65) - sw * strideAmp - squash * 0.52 + brakeHipL;
-  out.hipRX = idleHipRX * (1 - gaitScale * 0.65) + sw * strideAmp - squash * 0.48 + hardBrake * 0.18;
-
-  const stanceW = (idle.hipLZ ?? 0.09) * st + cad.stanceWidth;
-  out.hipLZ = stanceW + sinL * Math.abs(lvx) * 0.34;
-  out.hipRZ = -stanceW - sinL * Math.abs(lvx) * 0.34;
-  out.hipLY = strafeDominance * lvx * 0.16;
-  out.hipRY = strafeDominance * lvx * 0.16;
+  const stanceW = (idle.hipLZ ?? 0.08) * st + cad.stanceWidth;
+  out.hipLZ = stanceW + sinL * Math.abs(lvx) * 0.24;
+  out.hipRZ = -stanceW - sinL * Math.abs(lvx) * 0.24;
+  out.hipLY = strafeDominance * lvx * 0.12;
+  out.hipRY = strafeDominance * lvx * 0.12;
 
   out.kneeLX =
     idleKneeLX * (1 - gaitScale * 0.5)
-    + (swingFlex(legPhaseL) * (0.94 + spr * 0.42) + loadFlex(legPhaseL) * 0.32) * gaitScale
-    + squash * 0.88
-    + brakeKneeL;
+    + (swingFlex(legPhaseL) * (0.48 + spr * 0.42) + loadFlex(legPhaseL) * 0.12) * gaitScale
+    + squash * 0.84;
   out.kneeRX =
     idleKneeRX * (1 - gaitScale * 0.5)
-    + (swingFlex(legPhaseR) * (0.94 + spr * 0.42) + loadFlex(legPhaseR) * 0.32) * gaitScale
-    + squash * 0.82;
+    + (swingFlex(legPhaseR) * (0.48 + spr * 0.42) + loadFlex(legPhaseR) * 0.12) * gaitScale
+    + squash * 0.80;
 
-  // Planted flat-foot ankle compensation when foot is on the ground (stance phase)
-  const stanceWeightL = THREE.MathUtils.clamp((-sinL + 0.35) / 0.9, 0, 1);
-  const stanceWeightR = THREE.MathUtils.clamp((-sinR + 0.35) / 0.9, 0, 1);
-  const flatCompL = -(out.hipLX + out.kneeLX) * 0.55;
-  const flatCompR = -(out.hipRX + out.kneeRX) * 0.55;
-  const strideFootL = (-sinL * 0.36 + Math.max(0, cosL) * 0.20) * gaitScale;
-  const strideFootR = (-sinR * 0.36 + Math.max(0, cosR) * 0.20) * gaitScale;
+  // Smooth heel-strike / toe-off ankle pitch blended with planted neutral
+  const restFootL = THREE.MathUtils.lerp(-0.04, idle.footLX ?? -0.08, st);
+  const restFootR = THREE.MathUtils.lerp(-0.04, idle.footRX ?? -0.14, st);
+  const strideFootL = (-sinL * 0.20 + Math.max(0, cosL) * 0.12) * gaitScale;
+  const strideFootR = (-sinR * 0.20 + Math.max(0, cosR) * 0.12) * gaitScale;
 
-  out.footLX = THREE.MathUtils.lerp(strideFootL, flatCompL, stanceWeightL * (1 - gaitScale * 0.45)) - squash * 0.34 - hardBrake * 0.32;
-  out.footRX = THREE.MathUtils.lerp(strideFootR, flatCompR, stanceWeightR * (1 - gaitScale * 0.45)) - squash * 0.34;
-  out.footLZ = -out.hipLZ * 0.65 - strafeDominance * lvx * 0.18;
-  out.footRZ = -out.hipRZ * 0.65 - strafeDominance * lvx * 0.18;
+  out.footLX = restFootL * (1 - gaitScale) + strideFootL - squash * 0.28;
+  out.footRX = restFootR * (1 - gaitScale) + strideFootR - squash * 0.28;
+  out.footLZ = -out.hipLZ * 0.55 - strafeDominance * lvx * 0.12;
+  out.footRZ = -out.hipRZ * 0.55 - strafeDominance * lvx * 0.12;
 
-  // Arms: style idle posture + contralateral swing + block / guard height
-  const armSwingL = sw * (0.42 + spr * 0.38) * (1 - st * 0.55) * cad.armSwingMul;
-  const armSwingR = -sw * (0.42 + spr * 0.38) * (1 - st * 0.55) * cad.armSwingMul;
+  // Arms: natural relaxed contralateral human swing
+  const armSwingL = sw * (0.34 + spr * 0.28) * (1 - st * 0.6) * cad.armSwingMul;
+  const armSwingR = -sw * (0.34 + spr * 0.28) * (1 - st * 0.6) * cad.armSwingMul;
 
-  const restShLX = THREE.MathUtils.lerp(-0.14, idle.shLX ?? -0.62, st);
+  const restShLX = THREE.MathUtils.lerp(-0.06, idle.shLX ?? -0.62, st);
   const restShLY = THREE.MathUtils.lerp(0, idle.shLY ?? -0.26, st);
-  const restShLZ = THREE.MathUtils.lerp(0.18, idle.shLZ ?? 0.22, st);
-  const restElLX = THREE.MathUtils.lerp(-0.34, idle.elLX ?? -1.05, st);
+  const restShLZ = THREE.MathUtils.lerp(0.14, idle.shLZ ?? 0.22, st);
+  const restElLX = THREE.MathUtils.lerp(-0.22, idle.elLX ?? -1.05, st);
 
-  const restShRX = THREE.MathUtils.lerp(-0.14, idle.shRX ?? -0.45, st);
+  const restShRX = THREE.MathUtils.lerp(-0.06, idle.shRX ?? -0.45, st);
   const restShRY = THREE.MathUtils.lerp(0, idle.shRY ?? 0.12, st);
-  const restShRZ = THREE.MathUtils.lerp(-0.18, idle.shRZ ?? -0.26, st);
-  const restElRX = THREE.MathUtils.lerp(-0.34, idle.elRX ?? -0.88, st);
+  const restShRZ = THREE.MathUtils.lerp(-0.14, idle.shRZ ?? -0.26, st);
+  const restElRX = THREE.MathUtils.lerp(-0.22, idle.elRX ?? -0.88, st);
 
   out.shLX = restShLX + armSwingL;
   out.shLY = restShLY;
   out.shLZ = restShLZ;
-  out.elLX = restElLX - (spr * 0.58 + Math.max(0, -sinL) * 0.40) * gaitScale;
+  out.elLX = restElLX - (0.08 + spr * 0.45 + Math.max(0, -sinL) * 0.22) * gaitScale;
   out.wristLX = (idle.wristLX ?? 0) * st;
   out.wristLY = (idle.wristLY ?? 0) * st;
   out.wristLZ = (idle.wristLZ ?? 0) * st;
@@ -1395,7 +1379,7 @@ export function evaluateLocomotion(
   out.shRX = restShRX + armSwingR;
   out.shRY = restShRY;
   out.shRZ = restShRZ;
-  out.elRX = restElRX - (spr * 0.58 + Math.max(0, sinL) * 0.40) * gaitScale;
+  out.elRX = restElRX - (0.08 + spr * 0.45 + Math.max(0, sinL) * 0.22) * gaitScale;
   out.wristRX = (idle.wristRX ?? 0) * st;
   out.wristRY = (idle.wristRY ?? 0) * st;
   out.wristRZ = (idle.wristRZ ?? 0) * st;
@@ -1802,7 +1786,7 @@ export function evaluateGladiatorPose(
   // Base locomotion + stance pose
   evaluateLocomotion(input, runtime, pers, cad, _basePoseScratch);
   copyRigPose(out, _basePoseScratch);
-  out.blendRate = input.parryReady > 0.1 ? 26 : 16;
+  out.blendRate = input.parryReady > 0.1 ? 26 : 11;
   const k = Math.max(0, Math.min(1, Number.isFinite(input.progress) ? input.progress : 0));
 
   if (input.state === 'dodge') {

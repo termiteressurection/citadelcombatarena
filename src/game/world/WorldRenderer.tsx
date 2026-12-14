@@ -13,11 +13,11 @@ import { MemoryWoodsAndFlora } from './MemoryWoods';
 import { biomeAt, CAPITALS, type BiomeId } from './universe';
 
 const BIOME_GRID_COLORS: Record<BiomeId, { color: string; emissive: string }> = {
-  metropolis: { color: '#7e88a0', emissive: '#121626' },
-  bazaar: { color: '#b39a76', emissive: '#22180e' },
-  vault: { color: '#847ea6', emissive: '#17142b' },
-  frontier: { color: '#a86c6e', emissive: '#261216' },
-  kernel: { color: '#b5a87a', emissive: '#241f10' },
+  metropolis: { color: '#4c5464', emissive: '#0a0d14' },
+  bazaar: { color: '#8f795b', emissive: '#181109' },
+  vault: { color: '#615d7d', emissive: '#100e1c' },
+  frontier: { color: '#7d5052', emissive: '#1a0c0e' },
+  kernel: { color: '#8f8460', emissive: '#17140a' },
 };
 
 /** Endless R=200 curved basalt courtyard grid & abyss void that steps beneath the rider. */
@@ -29,12 +29,12 @@ export function InfiniteCurvedFloor({ playerPos }: { playerPos: React.MutableRef
 
   const mats = useMemo(() => ({
     grid: makePs1Material({
-      color: '#7e88a0',
+      color: '#4c5464',
       map: cloneTex(getPs1Texture('grid'), 95, 95),
-      emissive: '#121626',
-      emissiveIntensity: 0.08,
+      emissive: '#0a0d14',
+      emissiveIntensity: 0.14,
     }),
-    abyss: new THREE.MeshBasicMaterial({ color: '#141828', fog: false }),
+    abyss: new THREE.MeshBasicMaterial({ color: '#0c0f18', fog: false }),
   }), []);
 
   useFrame((_, delta) => {

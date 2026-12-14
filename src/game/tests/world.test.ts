@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { getPs1Texture } from '../art/ps1Textures';
+import { CACHE_CITY_DENSE_BUILDINGS, getArchGeos } from '../world/CityArchitecture';
 import { clampBounds, isFree, resolveCircles } from '../world/colliders';
 import {
   AQUEDUCT_PIERS, BOUNDS, CITY_TOWERS, COLUMNS, PLAYER_START, SOLIDS, STATIONS, nearestStation,
@@ -42,5 +44,41 @@ describe('sector /dev/null open city layout', () => {
   });
   it('leaves the Purge Arena Gate opening walkable', () => {
     expect(isFree(0, -54, 0.55, SOLIDS, BOUNDS)).toBe(true);
+  });
+});
+
+describe('city building geometry and facade textures', () => {
+  it('safely returns null for new building facade textures in Node', () => {
+    for (const kind of ['building_tower', 'building_tenement', 'building_spire', 'building_podium'] as const) {
+      expect(getPs1Texture(kind)).toBeNull();
+    }
+  });
+
+  it('builds finite building bodies and 3D window geometries with varied wall colors', () => {
+    const geos = getArchGeos();
+    for (const geo of [
+      geos.arcologyBody,
+      geos.arcologyWindows,
+      geos.tenementBody,
+      geos.tenementWindows,
+      geos.spireBody,
+      geos.spireWindows,
+    ]) {
+      const pos = geo.getAttribute('position');
+      const norm = geo.getAttribute('normal');
+      const uv = geo.getAttribute('uv');
+      const col = geo.getAttribute('color');
+      expect(pos.count).toBeGreaterThan(24);
+      expect(norm.count).toBe(pos.count);
+      expect(uv.count).toBe(pos.count);
+      expect(col.count).toBe(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        expect(Number.isFinite(pos.getX(i))).toBe(true);
+        expect(Number.isFinite(pos.getY(i))).toBe(true);
+        expect(Number.isFinite(pos.getZ(i))).toBe(true);
+      }
+    }
+    const wallColors = new Set(CACHE_CITY_DENSE_BUILDINGS.map((b) => b.wallCol));
+    expect(wallColors.size).toBeGreaterThanOrEqual(5);
   });
 });

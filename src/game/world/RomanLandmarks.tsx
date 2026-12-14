@@ -157,9 +157,9 @@ export function RomanCacheLandmarks() {
     const stoneTex = cloneTex(getPs1Texture('marble_silicon'), 2, 2);
     const brickTex = cloneTex(getPs1Texture('armor_plate'), 4, 2);
     return {
-      stone: makeRelicMaterial({ color: '#c4d2ed', map: stoneTex, matcap: 'obsidian', matcapStrength: 0.38, emissive: '#0e1b38', emissiveIntensity: 0.26 }),
-      darkStone: makeRelicMaterial({ color: '#242c4c', map: brickTex, matcap: 'obsidian', matcapStrength: 0.52, emissive: '#091229', emissiveIntensity: 0.24 }),
-      marble: makeRelicMaterial({ color: '#dce6ff', map: stoneTex, matcap: 'steel', matcapStrength: 0.34, emissive: '#1f2d52', emissiveIntensity: 0.28 }),
+      stone: makeRelicMaterial({ color: '#ded4c3', map: stoneTex, matcap: 'obsidian', matcapStrength: 0.34, emissive: '#1e1812', emissiveIntensity: 0.24 }),
+      darkStone: makeRelicMaterial({ color: '#453c36', map: brickTex, matcap: 'obsidian', matcapStrength: 0.44, emissive: '#120e0b', emissiveIntensity: 0.22 }),
+      marble: makeRelicMaterial({ color: '#ede5d6', map: stoneTex, matcap: 'steel', matcapStrength: 0.3, emissive: '#241e16', emissiveIntensity: 0.26 }),
       gold: makeRelicMaterial({ color: '#ffd880', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.82, emissive: '#785212', emissiveIntensity: 0.28 }),
       water: makePs1Material({ color: '#9cf6ff', map: waterTex, emissive: '#1ec4e8', emissiveIntensity: 0.65 }),
       cyan: makeCurvedBasicMaterial({ color: '#3ff0ff' }),
@@ -167,8 +167,8 @@ export function RomanCacheLandmarks() {
       amber: makeCurvedBasicMaterial({ color: '#ff8a3d' }),
       emerald: makeCurvedBasicMaterial({ color: '#4dffa0' }),
       goldHolo: makeCurvedBasicMaterial({ color: '#ffd866' }),
-      navonaFloor: patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#181f40' })),
-      appiaFloor: patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#1b1a3d' })),
+      navonaFloor: patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#222632' })),
+      appiaFloor: patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#252330' })),
       waterTex,
     };
   }, []);

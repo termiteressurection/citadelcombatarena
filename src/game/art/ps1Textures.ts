@@ -38,7 +38,11 @@ export type Ps1TexKind =
   | 'armor_plate'
   | 'armor_leather'
   | 'armor_cape'
-  | 'marble_silicon';
+  | 'marble_silicon'
+  | 'building_tower'
+  | 'building_tenement'
+  | 'building_spire'
+  | 'building_podium';
 
 const BAYER4 = [
   0, 8, 2, 10,
@@ -323,19 +327,19 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           const ox = (row % 2) * 16;
           const bx = (x + ox) % 32;
           const by = y % 32;
-          // Delicate antique-brass & muted slate-teal inlay on major 64px courtyard joint
-          if (y === 1 || x === 1) return [168, 132, 70];
-          if ((y === 2 || x === 2) && (x + y) % 4 !== 0) return [62, 116, 133];
+          // Deep basalt-asphalt courtyard slabs with subtle muted brass/slate joints
+          if (y === 1 || x === 1) return [112, 92, 54];
+          if ((y === 2 || x === 2) && (x + y) % 4 !== 0) return [46, 56, 68];
           // Recessed mortar joints
-          if (bx === 0 || by === 0) return [21, 24, 36];
-          // Soft top-left stone chisel bevel highlight
-          if (bx === 1 || by === 1) return [78, 87, 115];
-          if (bx === 31 || by === 31) return [30, 34, 50];
+          if (bx === 0 || by === 0) return [14, 16, 22];
+          // Subtle bevel highlight & shadow
+          if (bx === 1 || by === 1) return [46, 52, 64];
+          if (bx === 31 || by === 31) return [18, 20, 28];
           const slabHash = hash2(row, Math.floor((x + ox) / 32), 313);
           const grain = hash2(x, y, 709);
-          const t = 0.28 + slabHash * 0.38 + grain * 0.24;
-          if (bayerPick(x, y, t)) return slabHash > 0.5 ? [58, 65, 89] : [48, 54, 76];
-          return [37, 42, 60];
+          const t = 0.28 + slabHash * 0.36 + grain * 0.24;
+          if (bayerPick(x, y, t)) return slabHash > 0.5 ? [34, 38, 48] : [28, 32, 40];
+          return [22, 25, 32];
         });
       });
 
@@ -661,6 +665,139 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           return bayerPick(x, y, 0.34 + blockTint + hash2(x, y, 109) * 0.24)
             ? [180, 176, 180]
             : [150, 148, 156];
+        });
+      });
+
+    case 'building_tower':
+      return buildCanvas(128, 128, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          // 4 columns x 4 floor bays (32x32 px each) on neutral bright masonry so material tints pop
+          const col = Math.floor(x / 32);
+          const fl = Math.floor(y / 32);
+          const fx = x % 32;
+          const fy = y % 32;
+          // Floor spandrel ledge & shadow under cornice (fy=0 is top of floor in CanvasTexture)
+          if (fy <= 2) return [236, 232, 224];
+          if (fy >= 3 && fy <= 5) return [176, 170, 162];
+          if (fy === 6) return [114, 108, 102];
+          // Vertical stone pilaster joints between bays
+          if (fx === 0 || fx === 31) return [168, 162, 154];
+          // Framed architectural double-pane window bay (fx: 6..25, fy: 9..26)
+          if (fx >= 6 && fx <= 25 && fy >= 9 && fy <= 26) {
+            if (fy === 26 || fy === 25) return [230, 224, 214]; // sunlit windowsill at bottom
+            if (fx === 6 || fx === 25 || fy === 9) return [34, 40, 50]; // dark window casing
+            if (fx === 15 || fx === 16 || fy === 17) return [46, 52, 62]; // cross mullions
+            const subPane = fx < 15 ? 0 : 1;
+            const winSeed = hash2(col * 2 + subPane, fl, 443);
+            if (winSeed > 0.56) {
+              // Warm lit office/interior window
+              const shade = bayerPick(x, y, 0.65 - (fy - 10) * 0.02);
+              if (winSeed > 0.86) return shade ? [252, 234, 182] : [236, 198, 118];
+              return shade ? [246, 212, 128] : [214, 162, 84];
+            }
+            if (winSeed > 0.44) {
+              // Cool lit studio pane
+              return bayerPick(x, y, 0.62) ? [154, 226, 246] : [110, 186, 214];
+            }
+            // Dark reflective glass with subtle diagonal skylight streak
+            const streak = Math.abs((fx - 7) - (fy - 10)) <= 1;
+            if (streak) return [72, 102, 126];
+            return bayerPick(x, y, 0.35 + (25 - fy) * 0.015) ? [46, 68, 92] : [30, 46, 66];
+          }
+          // Exterior concrete/stone wall panels with fine PS1 block courses
+          const seam = fy % 8 === 0 || ((x + (Math.floor(fy / 8) % 2) * 16) % 32 === 0);
+          if (seam) return [188, 182, 174];
+          const grit = hash2(x, y, 617);
+          return bayerPick(x, y, 0.45 + grit * 0.32) ? [222, 218, 210] : [202, 196, 188];
+        });
+      });
+
+    case 'building_tenement':
+      return buildCanvas(128, 128, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          // 3 apartment bays across (42/43px) x 4 stories down (32px each) on textured brick/masonry
+          const col = Math.min(2, Math.floor(x / 42));
+          const fl = Math.floor(y / 32);
+          const fx = x - col * 42;
+          const fy = y % 32;
+          // Ledge between apartment stories
+          if (fy === 0 || fy === 1) return [228, 222, 212];
+          if (fy === 2) return [132, 124, 116];
+          // Apartment window (fx: 9..32, fy: 7..25)
+          if (fx >= 9 && fx <= 32 && fy >= 7 && fy <= 25) {
+            if (fy <= 8) return [224, 216, 204]; // stone lintel
+            if (fy >= 24) return [232, 224, 212]; // projecting sill
+            if (fx === 9 || fx === 10 || fx === 31 || fx === 32) return [40, 38, 44]; // side jambs
+            if (fx === 20 || fx === 21 || fy === 15) return [54, 48, 46]; // sash bar
+            const lit = hash2(col, fl, 733);
+            if (lit > 0.48) {
+              const warm = bayerPick(x, y, 0.72 - (fy - 9) * 0.025);
+              if (lit > 0.82) return warm ? [252, 232, 174] : [230, 188, 108];
+              return warm ? [246, 202, 114] : [198, 144, 72];
+            }
+            const glassGlint = Math.abs((fx - 11) - (fy - 9)) <= 1;
+            if (glassGlint) return [68, 92, 114];
+            return bayerPick(x, y, 0.4) ? [38, 52, 72] : [24, 34, 50];
+          }
+          // Weathered running-bond brick courses
+          const bRow = Math.floor(y / 6);
+          const bOff = (bRow % 2) * 8;
+          const bx = (x + bOff) % 16;
+          const by = y % 6;
+          if (by === 0 || bx === 0) return [170, 162, 154];
+          const bTone = hash2(bRow, Math.floor((x + bOff) / 16), 211);
+          return bayerPick(x, y, 0.35 + bTone * 0.45 + hash2(x, y, 89) * 0.15)
+            ? [216, 208, 200]
+            : [194, 186, 176];
+        });
+      });
+
+    case 'building_spire':
+      return buildCanvas(128, 128, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          // Vertical curtain-wall pilasters & slim lancet/ribbon windows
+          const bay = Math.floor(x / 16);
+          const fl = Math.floor(y / 24);
+          const fx = x % 16;
+          const fy = y % 24;
+          if (fy <= 2) return [232, 228, 220];
+          if (fy === 3) return [124, 120, 116];
+          if (fx <= 2 || fx >= 13) {
+            return bayerPick(x, y, 0.5 + hash2(x, y, 331) * 0.25) ? [222, 218, 212] : [196, 192, 186];
+          }
+          if (fy >= 5 && fy <= 21) {
+            if (fy === 5 || fy === 21 || fx === 3 || fx === 12) return [36, 42, 52];
+            const wHash = hash2(bay, fl, 557);
+            if (wHash > 0.55) {
+              return wHash > 0.84
+                ? [144, 226, 248]
+                : bayerPick(x, y, 0.68) ? [248, 218, 136] : [214, 168, 88];
+            }
+            return bayerPick(x, y, 0.42) ? [48, 72, 96] : [30, 44, 62];
+          }
+          return [184, 180, 174];
+        });
+      });
+
+    case 'building_podium':
+      return buildCanvas(64, 64, (ctx, w, h) => {
+        fillDither(ctx, w, h, (x, y) => {
+          // Heavy ground-level ashlar stone podium with transom display windows
+          const row = Math.floor(y / 16);
+          const ox = (row % 2) * 16;
+          const bx = (x + ox) % 32;
+          const by = y % 16;
+          if (y >= 54) return [110, 104, 98]; // base plinth kickplate
+          if (row === 1 && (x % 32 >= 6 && x % 32 <= 25) && by >= 3 && by <= 13) {
+            if (by === 3 || x % 32 === 6 || x % 32 === 25) return [42, 38, 36];
+            return hash2(Math.floor(x / 32), row, 907) > 0.35 ? [242, 204, 122] : [48, 66, 86];
+          }
+          if (bx === 0 || by === 0) return [96, 90, 84];
+          if (bx === 1 || by === 1) return [218, 212, 204];
+          const shade = hash2(row, Math.floor((x + ox) / 32), 401);
+          return bayerPick(x, y, 0.4 + shade * 0.35 + hash2(x, y, 59) * 0.2)
+            ? [198, 192, 184]
+            : [172, 166, 158];
         });
       });
   }

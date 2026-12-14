@@ -93,9 +93,9 @@ function NeonCityFloor() {
     const waterTex = cloneTex(getPs1Texture('water'), 2, 4);
     const waterMat = makePs1Material({ color: '#ffffff', map: waterTex, emissive: '#22c8e8', emissiveIntensity: 0.55 });
     return {
-      plaza: makePs1Material({ color: '#a8b2c8', map: cloneTex(getPs1Texture('grid'), 22, 22), emissive: '#141928', emissiveIntensity: 0.08 }),
-      avenue: makePs1Material({ color: '#c4bfb8', map: cloneTex(getPs1Texture('marble_silicon'), 2, 28), emissive: '#1c1824', emissiveIntensity: 0.06 }),
-      cross: makePs1Material({ color: '#c4bfb8', map: cloneTex(getPs1Texture('marble_silicon'), 16, 1), emissive: '#1c1824', emissiveIntensity: 0.06 }),
+      plaza: makePs1Material({ color: '#505868', map: cloneTex(getPs1Texture('grid'), 22, 22), emissive: '#0b0e16', emissiveIntensity: 0.08 }),
+      avenue: makePs1Material({ color: '#cfc5b4', map: cloneTex(getPs1Texture('marble_silicon'), 2, 28), emissive: '#1c1824', emissiveIntensity: 0.06 }),
+      cross: makePs1Material({ color: '#cfc5b4', map: cloneTex(getPs1Texture('marble_silicon'), 16, 1), emissive: '#1c1824', emissiveIntensity: 0.06 }),
       cyanStrip: makeCurvedBasicMaterial({ color: '#5caeb8' }),
       magStrip: makeCurvedBasicMaterial({ color: '#d4a254' }),
       goldHolo: makeCurvedBasicMaterial({ color: '#e8c474' }),
@@ -257,20 +257,47 @@ function NeonDataAqueduct() {
 
 /** Dense Night City skyscrapers, neon holo-billboards, skybridges, street props & Outer Heap monoliths. */
 function NightCityArchitecture() {
-  const mats = useMemo(() => ({
-    tower: makePs1Material({ color: '#353e66', map: cloneTex(getPs1Texture('circuit'), 2, 6), emissive: '#101426', emissiveIntensity: 0.12 }),
-    podium: makePs1Material({ color: '#28304d', map: cloneTex(getPs1Texture('conduit'), 2, 2), emissive: '#0c1020', emissiveIntensity: 0.10 }),
-    holo: makePs1Material({ color: '#ffffff', map: getPs1Texture('holo'), emissive: '#9462a8', emissiveIntensity: 0.42 }),
-    cyan: makeCurvedBasicMaterial({ color: '#5cb4c2' }),
-    magenta: makeCurvedBasicMaterial({ color: '#c95c72' }),
-    gold: makeCurvedBasicMaterial({ color: '#e6b868' }),
-    violet: makeCurvedBasicMaterial({ color: '#9482c4' }),
-    emerald: makeCurvedBasicMaterial({ color: '#58b88c' }),
-    crimson: makeCurvedBasicMaterial({ color: '#c94c5c' }),
-  }), []);
+  const mats = useMemo(() => {
+    const towerTex = cloneTex(getPs1Texture('building_tower'), 2, 5);
+    const towerTerracotta = makePs1Material({ color: '#cf7c58', map: towerTex, emissive: '#22140d', emissiveIntensity: 0.14 });
+    const towerSandstone = makePs1Material({ color: '#d4ba90', map: towerTex, emissive: '#211b12', emissiveIntensity: 0.14 });
+    const towerConcrete = makePs1Material({ color: '#bdb5a8', map: towerTex, emissive: '#1a1815', emissiveIntensity: 0.14 });
+    const towerBrick = makePs1Material({ color: '#b05e4e', map: towerTex, emissive: '#20100d', emissiveIntensity: 0.14 });
+    const towerLimestone = makePs1Material({ color: '#d6cebe', map: towerTex, emissive: '#1f1d18', emissiveIntensity: 0.14 });
+    return {
+      tower: towerConcrete,
+      towerMats: [towerTerracotta, towerSandstone, towerConcrete, towerBrick, towerLimestone],
+      podium: makePs1Material({ color: '#585049', map: cloneTex(getPs1Texture('building_podium'), 2, 1), emissive: '#12100d', emissiveIntensity: 0.12 }),
+      cornice: makePs1Material({ color: '#ddd4c4', emissive: '#1e1a14', emissiveIntensity: 0.12 }),
+      rooftop: makePs1Material({ color: '#706d68', emissive: '#121210', emissiveIntensity: 0.10 }),
+      winWarm: makeCurvedBasicMaterial({ color: '#ffdf90' }),
+      winSoft: makeCurvedBasicMaterial({ color: '#ffecc2' }),
+      winCool: makeCurvedBasicMaterial({ color: '#96e8ff' }),
+      winDark: makeCurvedBasicMaterial({ color: '#1e3044' }),
+      doorDark: makeCurvedBasicMaterial({ color: '#171315' }),
+      awningA: makePs1Material({ color: '#b84238', emissive: '#220b09', emissiveIntensity: 0.15 }),
+      awningB: makePs1Material({ color: '#2d786c', emissive: '#091b18', emissiveIntensity: 0.15 }),
+      awningC: makePs1Material({ color: '#c48832', emissive: '#221708', emissiveIntensity: 0.15 }),
+      holo: makePs1Material({ color: '#ffffff', map: getPs1Texture('holo'), emissive: '#9462a8', emissiveIntensity: 0.42 }),
+      cyan: makeCurvedBasicMaterial({ color: '#5cb4c2' }),
+      magenta: makeCurvedBasicMaterial({ color: '#c95c72' }),
+      gold: makeCurvedBasicMaterial({ color: '#e6b868' }),
+      violet: makeCurvedBasicMaterial({ color: '#9482c4' }),
+      emerald: makeCurvedBasicMaterial({ color: '#58b88c' }),
+      crimson: makeCurvedBasicMaterial({ color: '#c94c5c' }),
+    };
+  }, []);
 
   const accentMat = (hex: string) =>
     hex === '#ff4fd8' ? mats.magenta : hex === '#ffc95c' ? mats.gold : hex === '#4dffa0' ? mats.emerald : hex === '#a78bfa' ? mats.violet : mats.cyan;
+
+  const towerWindowMat = (seed: number) => {
+    const pick = Math.abs((seed * 73 + 19) % 10);
+    if (pick >= 6) return mats.winWarm;
+    if (pick >= 4) return mats.winSoft;
+    if (pick === 3) return mats.winCool;
+    return mats.winDark;
+  };
 
   const skybridges: { x: number; z: number; y: number; w: number }[] = [
     { x: -37, z: 34, y: 12.5, w: 26 },
@@ -311,11 +338,82 @@ function NightCityArchitecture() {
     <group>
       {CITY_TOWERS.map((t, i) => {
         const edgeMat = accentMat(t.accent);
+        const wallMat = mats.towerMats[i % mats.towerMats.length];
+        const awningMat = i % 3 === 0 ? mats.awningA : i % 3 === 1 ? mats.awningB : mats.awningC;
+        const faceX = t.x < 0 ? 1 : -1;
+        const podHalfX = (t.w + 1.4) / 2;
+        const podHalfZ = (t.d + 1.4) / 2;
+        const floorCount = Math.max(2, Math.floor((t.h - 7.5) / 3.8));
         const stripH = t.h;
         return (
           <group key={`tower-${i}`} position={[t.x, 0, t.z]}>
             <mesh position={[0, 2.2, 0]} material={mats.podium}><boxGeometry args={[t.w + 1.4, 4.4, t.d + 1.4]} /></mesh>
-            <mesh position={[0, t.h / 2, 0]} material={mats.tower}><boxGeometry args={[t.w, t.h, t.d]} /></mesh>
+            {/* Stone cornice ledges at podium top, shaft & parapet */}
+            <mesh position={[0, 4.48, 0]} material={mats.cornice}><boxGeometry args={[t.w + 1.9, 0.28, t.d + 1.9]} /></mesh>
+            <mesh position={[0, t.h / 2, 0]} material={wallMat}><boxGeometry args={[t.w, t.h, t.d]} /></mesh>
+            <mesh position={[0, t.h + 0.12, 0]} material={mats.cornice}><boxGeometry args={[t.w + 0.8, 0.36, t.d + 0.8]} /></mesh>
+            {/* Street-level recessed doorway, awning & ground storefront windows */}
+            <group position={[faceX * (podHalfX + 0.04), 0, 0]}>
+              <mesh position={[0, 1.3, 0]} material={mats.doorDark}><boxGeometry args={[0.16, 2.6, 2.4]} /></mesh>
+              <mesh position={[0, 2.85, 0]} material={mats.winWarm}><boxGeometry args={[0.14, 0.45, 2.4]} /></mesh>
+              <mesh position={[faceX * 0.65, 3.25, 0]} rotation={[0, 0, -faceX * 0.22]} material={awningMat}>
+                <boxGeometry args={[1.35, 0.18, 4.2]} />
+              </mesh>
+              {([-3.6, 3.6] as const).map((wz) => (
+                <mesh key={`shop-x-${wz}`} position={[0, 1.9, wz]} material={towerWindowMat(i * 11 + wz)}>
+                  <boxGeometry args={[0.12, 1.9, 2.5]} />
+                </mesh>
+              ))}
+            </group>
+            {([-1, 1] as const).map((sz) => (
+              <group key={`pod-z-${sz}`} position={[0, 0, sz * (podHalfZ + 0.04)]}>
+                {([-3.4, 0, 3.4] as const).map((wx, wi) => (
+                  <mesh key={`shop-z-${wi}`} position={[wx, 1.9, 0]} material={towerWindowMat(i * 17 + wi + sz)}>
+                    <boxGeometry args={[2.2, 1.8, 0.12]} />
+                  </mesh>
+                ))}
+              </group>
+            ))}
+            {/* 3D Framed Window Bays on all 4 facades */}
+            {Array.from({ length: floorCount }, (_, fi) => {
+              const wy = 6.6 + fi * 3.8;
+              return (
+                <group key={`fl-${fi}`} position={[0, wy, 0]}>
+                  {([-1, 0, 1] as const).map((col, ci) => {
+                    const ox = col * (t.w * 0.27);
+                    const oz = col * (t.d * 0.27);
+                    return (
+                      <group key={`win-${ci}`}>
+                        <mesh position={[ox, 0, t.d / 2 + 0.05]} material={towerWindowMat(i * 31 + fi * 7 + ci)}>
+                          <boxGeometry args={[1.85, 2.1, 0.1]} />
+                        </mesh>
+                        <mesh position={[ox, -1.12, t.d / 2 + 0.09]} material={mats.cornice}>
+                          <boxGeometry args={[2.05, 0.16, 0.18]} />
+                        </mesh>
+                        <mesh position={[ox, 0, -t.d / 2 - 0.05]} material={towerWindowMat(i * 37 + fi * 7 + ci + 2)}>
+                          <boxGeometry args={[1.85, 2.1, 0.1]} />
+                        </mesh>
+                        <mesh position={[ox, -1.12, -t.d / 2 - 0.09]} material={mats.cornice}>
+                          <boxGeometry args={[2.05, 0.16, 0.18]} />
+                        </mesh>
+                        <mesh position={[t.w / 2 + 0.05, 0, oz]} material={towerWindowMat(i * 41 + fi * 5 + ci + 1)}>
+                          <boxGeometry args={[0.1, 2.1, 1.85]} />
+                        </mesh>
+                        <mesh position={[t.w / 2 + 0.09, -1.12, oz]} material={mats.cornice}>
+                          <boxGeometry args={[0.18, 0.16, 2.05]} />
+                        </mesh>
+                        <mesh position={[-t.w / 2 - 0.05, 0, oz]} material={towerWindowMat(i * 43 + fi * 5 + ci + 3)}>
+                          <boxGeometry args={[0.1, 2.1, 1.85]} />
+                        </mesh>
+                        <mesh position={[-t.w / 2 - 0.09, -1.12, oz]} material={mats.cornice}>
+                          <boxGeometry args={[0.18, 0.16, 2.05]} />
+                        </mesh>
+                      </group>
+                    );
+                  })}
+                </group>
+              );
+            })}
             {/* Mid-tower glowing floor bands */}
             <mesh position={[0, t.h * 0.45, 0]} material={edgeMat}><boxGeometry args={[t.w + 0.3, 0.35, t.d + 0.3]} /></mesh>
             <mesh position={[0, t.h * 0.72, 0]} material={edgeMat}><boxGeometry args={[t.w + 0.3, 0.35, t.d + 0.3]} /></mesh>
@@ -329,8 +427,10 @@ function NightCityArchitecture() {
                 <boxGeometry args={[0.26, stripH, 0.26]} />
               </mesh>
             ))}
-            {/* Rooftop crown ring & antenna */}
+            {/* Rooftop crown ring, HVAC condensers, penthouse & antenna */}
             <mesh position={[0, t.h + 0.35, 0]} material={edgeMat}><boxGeometry args={[t.w * 0.72, 0.45, t.d * 0.72]} /></mesh>
+            <mesh position={[-t.w * 0.2, t.h + 1.05, t.d * 0.14]} material={mats.rooftop}><boxGeometry args={[2.8, 1.5, 2.4]} /></mesh>
+            <mesh position={[t.w * 0.22, t.h + 0.85, -t.d * 0.18]} material={mats.rooftop}><boxGeometry args={[2.2, 1.1, 2.0]} /></mesh>
             {i % 2 === 0 && (
               <mesh position={[0, t.h + 4.8, 0]} material={edgeMat}><cylinderGeometry args={[0.12, 0.35, 8.8, 4]} /></mesh>
             )}

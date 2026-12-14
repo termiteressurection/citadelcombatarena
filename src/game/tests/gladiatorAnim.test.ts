@@ -364,6 +364,40 @@ describe('gladiatorAnim — PS1 kinetic keyframe, IK & spring animation engine',
     expect(res.valid).toBe(false);
   });
 
+  it('keeps normal human walking upright and caps stride cadence at high speeds without shuttering', () => {
+    const rt = createGladiatorAnimRuntime();
+    const walkPose = evaluateGladiatorPose(
+      makeBaseInput({ stance: 0, localVz: 1, sprint: 0, speedMps: 14.5 }),
+      rt,
+      createDefaultRigPose(),
+    );
+    expectPoseFiniteAndBounded(walkPose);
+    expect(Math.abs(walkPose.rootPitch + walkPose.waistX + walkPose.chestX)).toBeLessThan(0.12);
+    expect(Math.abs(walkPose.rootRoll)).toBeLessThan(0.08);
+
+    // High-speed sprint even on nimble halfling stays bounded <= 14.5 rad/s (never 40+ rad/s shutter)
+    const rtSprint = createGladiatorAnimRuntime();
+    const p0 = rtSprint.phase;
+    evaluateGladiatorPose(
+      makeBaseInput({ stance: 0, species: 'halfling', localVz: 1, sprint: 1, speedMps: 21.5, dt: 1 / 60 }),
+      rtSprint,
+      createDefaultRigPose(),
+    );
+    const rate = (rtSprint.phase - p0) * 60;
+    expect(rate).toBeGreaterThan(8);
+    expect(rate).toBeLessThanOrEqual(14.5);
+
+    // Stopping settles stride phase smoothly toward neutral sin(phase) == 0
+    for (let i = 0; i < 60; i++) {
+      evaluateGladiatorPose(
+        makeBaseInput({ stance: 0, localVz: 0, speedMps: 0, dt: 1 / 60 }),
+        rtSprint,
+        createDefaultRigPose(),
+      );
+    }
+    expect(Math.abs(Math.sin(rtSprint.phase))).toBeLessThan(0.2);
+  });
+
   it('steps velocity- and angular-momentum-driven spring chains smoothly without NaN or blowup', () => {
     const chain = createSpringChain(3);
     // Sprint + sharp slash yaw impulse
