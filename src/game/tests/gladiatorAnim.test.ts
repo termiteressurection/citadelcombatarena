@@ -457,6 +457,10 @@ describe('gladiatorAnim — PS1 kinetic keyframe, IK & spring animation engine',
       if (Math.abs(p.rootRoll) > 0.01 && Math.sign(p.rootRoll) === -Math.sign(p.chestZ)) {
         sawContrapposto = true;
       }
+      expect(rtWalk.footLShadowX).toBeGreaterThan(0.05);
+      expect(rtWalk.footRShadowX).toBeLessThan(-0.05);
+      expect(rtWalk.footLGround01).toBeGreaterThanOrEqual(0);
+      expect(rtWalk.footLGround01).toBeLessThanOrEqual(1);
     }
     expect(maxRootX).toBeGreaterThan(0.015);
     expect(sawContrapposto).toBe(true);

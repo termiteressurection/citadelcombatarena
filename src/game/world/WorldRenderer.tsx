@@ -13,11 +13,11 @@ import { MemoryWoodsAndFlora } from './MemoryWoods';
 import { biomeAt, CAPITALS, type BiomeId } from './universe';
 
 const BIOME_GRID_COLORS: Record<BiomeId, { color: string; emissive: string }> = {
-  metropolis: { color: '#4c5464', emissive: '#0a0d14' },
-  bazaar: { color: '#8f795b', emissive: '#181109' },
-  vault: { color: '#615d7d', emissive: '#100e1c' },
-  frontier: { color: '#7d5052', emissive: '#1a0c0e' },
-  kernel: { color: '#8f8460', emissive: '#17140a' },
+  metropolis: { color: '#727c92', emissive: '#222838' },
+  bazaar: { color: '#b59e80', emissive: '#2e241b' },
+  vault: { color: '#837ea0', emissive: '#232036' },
+  frontier: { color: '#a37376', emissive: '#2e1e22' },
+  kernel: { color: '#b3a782', emissive: '#2d281c' },
 };
 
 /** Endless R=200 curved basalt courtyard grid & abyss void that steps beneath the rider. */
@@ -29,12 +29,12 @@ export function InfiniteCurvedFloor({ playerPos }: { playerPos: React.MutableRef
 
   const mats = useMemo(() => ({
     grid: makePs1Material({
-      color: '#4c5464',
+      color: '#727c92',
       map: cloneTex(getPs1Texture('grid'), 95, 95),
-      emissive: '#0a0d14',
-      emissiveIntensity: 0.14,
+      emissive: '#222838',
+      emissiveIntensity: 0.22,
     }),
-    abyss: new THREE.MeshBasicMaterial({ color: '#0c0f18', fog: false }),
+    abyss: new THREE.MeshBasicMaterial({ color: '#2a3044', fog: false }),
   }), []);
 
   useFrame((_, delta) => {
@@ -154,7 +154,7 @@ function WildBossShrine({ boss, defeated }: { boss: DerelictBossDef; defeated: b
     [boss.color, defeated],
   );
   const plinthMat = useMemo(
-    () => makeCurvedBasicMaterial({ color: '#141a34' }),
+    () => makeCurvedBasicMaterial({ color: '#343c58' }),
     [],
   );
   const figRef = useRef<THREE.Group>(null!);
@@ -198,7 +198,7 @@ function WildBossShrine({ boss, defeated }: { boss: DerelictBossDef; defeated: b
         maxWorldWidth={3.8}
         color={defeated ? '#4dffa0' : boss.color}
         outlineWidth={0.04}
-        outlineColor="#05030a"
+        outlineColor="#252036"
       >
         {defeated ? `${boss.name} [DEFEATED]` : `${boss.name}\n[ENTER] WILD BOSS DUEL`}
       </SpriteText>

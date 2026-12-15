@@ -2,25 +2,24 @@ import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { STATIONS } from './world/layout';
 import { COLOSSEUMS } from './world/universe';
 import { DERELICT_BOSSES, nearestDerelictBoss } from './world/derelictBosses';
-import { quarterAt, RACES, RACE_LIST, type RaceId } from './world/races';
-import { MEMORY_ECHOES } from './world/MemoryWoods';
-import { discountedCost, ownerShopDiscount } from './world/properties';
+import { quarterAt, RACE_LIST } from './world/races';
+import { discountedCost } from './world/properties';
 import {
-  generateSpectatorMatchup, streakMultiplierFor, useGame, WAGER_OATHS, type DeadlockResult,
+  streakMultiplierFor, useGame, WAGER_OATHS,
 } from './store';
 import { useArena, type LimbHud } from './arena/arenaStore';
 import { boonById } from './arena/boons';
 import { type LimbKey } from './arena/combat';
-import { LADDER, LOOKS } from './arena/run';
+import { LADDER } from './arena/run';
 import {
   ARMOR_DYES, AURAS, RACE_PRESETS, resolveDyeHex, resolveTrimHex, TRAILS, TRIM_GLOWS, VISOR_SWATCHES,
 } from './rpg/cosmetics';
 import {
-  ACCESSORY_STYLES, allocatedTotal, allocFromRecommended, BOOT_STYLES, BOOT_SWATCHES,
-  BOTTOM_STYLES, buildInitialDraft, CHARACTER_TAGS, CLASS_PRESETS, FACE_PRESETS,
-  formatFullFilename, HAIR_STYLES, HAIR_SWATCHES, ORIGIN_CHARACTERS, PANT_SWATCHES,
-  RACIAL_TRAITS, RANDOM_HANDLES, STARTER_HELMS, STARTER_STAT_POINTS,
-  SYNTH_INSTRUMENTS, TOP_STYLES, type CharacterDraft, type CharacterTagId, type OriginId, type PresetId,
+  ACCESSORY_STYLES, BOOT_STYLES, BOOT_SWATCHES,
+  BOTTOM_STYLES, buildInitialDraft, CLASS_PRESETS, FACE_PRESETS,
+  formatFullFilename, HAIR_STYLES, HAIR_SWATCHES, PANT_SWATCHES,
+  RANDOM_HANDLES, STARTER_HELMS,
+  TOP_STYLES, type CharacterDraft, type PresetId,
 } from './rpg/characterCreation';
 import {
   DEMON_HORN_STYLES, SPECIES_BY_ID, SPECIES_LIST, type DemonHornStyle, type SpeciesId,
@@ -30,7 +29,7 @@ import {
   resolveLoadout, WEAPONS, type GearSlot,
 } from './rpg/items';
 import {
-  CONSUMABLES, MAX_FLASKS, STAT_INFO, STAT_KEYS, fameRankOf, nextFameRankOf, xpForNextLevel,
+  CONSUMABLES, MAX_FLASKS, fameRankOf, undefeatedBuffOf,
 } from './rpg/stats';
 import { generateFightCards } from './rpg/quests';
 import { REGIONAL_STORIES, activeStageOf } from './rpg/stories';
@@ -80,8 +79,7 @@ function TownStatusStrip() {
   const g = useGame();
   if (g.scene !== 'ludus') return null;
   const rank = fameRankOf(g.fame);
-  const needXp = xpForNextLevel(g.level);
-  const xpPct = Math.min(100, (g.xp / needXp) * 100);
+  const streakBuff = undefeatedBuffOf(g.winStreak);
   const gear = resolveLoadout(g.loadout, g.gearLevels);
   const q = quarterAt(g.worldPos.x, g.worldPos.z);
   const nearBoss = nearestDerelictBoss(g.worldPos.x, g.worldPos.z, g.defeatedWildBosses);
@@ -90,7 +88,7 @@ function TownStatusStrip() {
   return (
     <>
       {/* Single Razor-Thin Top Arcade Compass Strip */}
-      {!g.atlasOpen && !g.panel && !g.arrestPrompt && !g.activeEchoId && (
+      {!g.panel && !g.arrestPrompt && (
         <div
           className="ps1-box"
           style={{
@@ -112,13 +110,6 @@ function TownStatusStrip() {
                 ★ {nearBoss.boss.name} {nearBoss.dist}m {nearBoss.bearing}
               </span>
             </>
-          ) : g.nearestEchoHud ? (
-            <>
-              <span style={{ color: '#4d3f66' }}>|</span>
-              <span style={{ color: '#4dffa0' }}>
-                ◇ ECHO {g.nearestEchoHud.dist}m {g.nearestEchoHud.bearing}
-              </span>
-            </>
           ) : null}
         </div>
       )}
@@ -134,40 +125,18 @@ function TownStatusStrip() {
         <div style={{ color: '#3ff0ff', fontSize: 10, fontWeight: 700, letterSpacing: '.08em', overflowWrap: 'anywhere' }}>
           {g.playerHandle}
         </div>
-        {g.playerTags.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-            {g.playerTags.map((tid) => {
-              const td = CHARACTER_TAGS.find((t) => t.id === tid);
-              return (
-                <span key={tid} style={{ fontSize: 8, padding: '1px 5px', border: `1px solid ${td?.color ?? '#ffc95c'}`, color: td?.color ?? '#ffc95c', background: '#07050e' }}>
-                  {td?.label ?? tid.toUpperCase()}
-                </span>
-              );
-            })}
-          </div>
-        )}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, letterSpacing: '.12em' }}>
-          <span style={{ color: g.timeOfDay === 'morning' ? '#3ff0ff' : '#ff4fd8' }}>
-            CYCLE {g.day}
-          </span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, letterSpacing: '.1em' }}>
           <span style={{ color: rank.color }}>{rank.name}</span>
+          <span style={{ color: g.winStreak > 0 ? streakBuff.color : '#8c81a8', fontWeight: 700 }}>
+            {g.winStreak > 0 ? `${streakBuff.label} (${g.winStreak}W)` : 'NO STREAK'}
+          </span>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 11, color: '#e9e6ff', letterSpacing: '.1em' }}>LVL {g.level}</span>
-          <div className="ps1-bar-track" style={{ flex: 1, height: 8 }}>
-            <div className="ps1-bar-fill" style={{ width: `${xpPct}%`, backgroundColor: '#3ff0ff' }} />
+        {g.winStreak > 0 && (
+          <div style={{ fontSize: 9, color: streakBuff.color, letterSpacing: '.06em', background: '#110b22', padding: '3px 6px', border: `1px solid ${streakBuff.color}66` }}>
+            {streakBuff.summary}
           </div>
-          {g.statPoints > 0 && (
-            <button
-              className="clickable btn"
-              style={{ padding: '1px 6px', fontSize: 9, borderColor: '#4dffa0', color: '#4dffa0' }}
-              onClick={() => g.openPanel('locker')}
-            >
-              +{g.statPoints}
-            </button>
-          )}
-        </div>
+        )}
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, letterSpacing: '.08em' }}>
           <span style={{ color: '#ffc95c', fontWeight: 700 }}>{g.denarii}C</span>
@@ -188,8 +157,8 @@ function TownStatusStrip() {
           <span style={{ color: gear.color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 158 }}>
             {gear.name}
           </span>
-          <span style={{ color: g.bestStreak > 0 ? '#ffd866' : '#8c81a8' }}>
-            {g.onCycle ? 'CYCLE' : g.weaponDrawn ? 'ARMED' : g.bestStreak > 0 ? `BEST ${g.bestStreak}×` : 'ON FOOT'}
+          <span style={{ color: g.bestWinStreak > 0 ? '#ffd866' : '#8c81a8' }}>
+            {g.onCycle ? 'CYCLE' : g.weaponDrawn ? 'ARMED' : g.bestWinStreak > 0 ? `BEST ${g.bestWinStreak}W` : 'ON FOOT'}
           </span>
         </div>
 
@@ -312,12 +281,12 @@ function StreetOverlays() {
         </div>
       )}
 
-      {g.nearNpc && !g.panel && !g.arrestPrompt && !g.inJail && !g.atlasOpen && !g.activePropertyId && !g.onCycle && (
+      {g.nearNpc && !g.panel && !g.arrestPrompt && !g.onCycle && (g.nearNpc.hostile || g.weaponDrawn) && (
         <div
           className="ps1-box"
           style={{
-            position: 'absolute', bottom: g.near || g.nearPropertyId || g.nearColosseumId ? 104 : 56, left: '50%', transform: 'translateX(-50%)',
-            padding: '8px 16px', minWidth: 320, textAlign: 'center', display: 'grid', gap: 5,
+            position: 'absolute', bottom: g.near || g.nearColosseumId ? 104 : 56, left: '50%', transform: 'translateX(-50%)',
+            padding: '8px 16px', minWidth: 300, textAlign: 'center', display: 'grid', gap: 5,
             borderColor: g.nearNpc.hostile ? '#ff4f6d' : '#3ff0ff',
           }}
         >
@@ -329,41 +298,7 @@ function StreetOverlays() {
           </div>
           {g.nearNpc.hostile && <Bar v={g.nearNpc.hp} max={g.nearNpc.maxHp} color="#ff4f6d" w={290} />}
           <div style={{ fontSize: 10, color: '#cfc6e8', letterSpacing: '.1em' }}>
-            [T] GREET · [G] PROVOKE · {g.weaponDrawn ? '[LMB/J/K] STRIKE' : '[X] DRAW BLADE'}
-          </div>
-        </div>
-      )}
-
-      {g.inJail && (
-        <div
-          className="ps1-box clickable"
-          style={{
-            position: 'absolute', bottom: 64, left: '50%', transform: 'translateX(-50%)',
-            padding: '14px 20px', width: 'min(480px, 90vw)', display: 'grid', gap: 10,
-            borderColor: '#ff4f6d', textAlign: 'center',
-          }}
-        >
-          <div style={{ fontSize: 15, color: '#ff4f6d', fontWeight: 700, letterSpacing: '.2em' }}>
-            QUARANTINE CELL // CONTAINMENT LOCKED
-          </div>
-          <p style={{ fontSize: 11, color: '#cfc6e8' }}>
-            Held by SysWatch under the Data-Aqueduct. Bounty: {g.bounty} Cycles. Serve one cycle to wipe your ledger cleanly, or bypass the laser grid right now.
-          </p>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button
-              className="clickable btn"
-              style={{ borderColor: '#4dffa0', color: '#4dffa0', fontSize: 11, padding: '8px 14px' }}
-              onClick={() => g.serveJailSentence()}
-            >
-              SERVE 1 CYCLE (CLEAR BOUNTY)
-            </button>
-            <button
-              className="clickable btn"
-              style={{ borderColor: '#ff4f6d', color: '#ff4f6d', fontSize: 11, padding: '8px 14px' }}
-              onClick={() => g.breakOutOfJail()}
-            >
-              HACK LOCK & BREAK OUT! (+25 BOUNTY)
-            </button>
+            {g.weaponDrawn ? '[LMB/J/K] STRIKE · [E] EXECUTE' : '[X] DRAW BLADE'}
           </div>
         </div>
       )}
@@ -389,13 +324,6 @@ function StreetOverlays() {
                 onClick={() => g.payBounty()}
               >
                 PAY FINE ({g.arrestPrompt.bounty} CYCLES)
-              </button>
-              <button
-                className="clickable btn"
-                style={{ width: '100%', borderColor: '#a78bfa', color: '#a78bfa' }}
-                onClick={() => g.enterJail()}
-              >
-                SUBMIT TO QUARANTINE CELL
               </button>
               <button
                 className="clickable btn"
@@ -428,15 +356,14 @@ function equippedForSlot(g: ReturnType<typeof useGame.getState>, slot: GearSlot)
   return g.loadout.capeId;
 }
 
-function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' | 'stats' | 'races' }) {
+function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' }) {
   const g = useGame();
-  const [tab, setTab] = useState<'gear' | 'atelier' | 'stats' | 'races'>(
-    initialTab ?? (g.statPoints > 0 ? 'stats' : 'gear'),
-  );
+  const [tab, setTab] = useState<'gear' | 'atelier'>(initialTab ?? 'gear');
   const gear = useMemo(() => resolveLoadout(g.loadout, g.gearLevels), [g.loadout, g.gearLevels]);
   const weaponDef = WEAPONS.find((w) => w.id === g.loadout.weaponId) ?? WEAPONS[0];
   const activeDyeHex = resolveDyeHex(g.cosmetics.armorDye);
   const activeTrimHex = resolveTrimHex(g.cosmetics.trimGlow);
+  const streakBuff = undefeatedBuffOf(g.winStreak);
 
   const slotGroups: { slot: GearSlot; label: string; items: { id: string; name: string; desc: string; cost: number }[] }[] = [
     { slot: 'weapon', label: 'MAIN WEAPON (SETS MOVESET)', items: WEAPONS },
@@ -463,12 +390,10 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' | 'stats
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
         {([
-          { id: 'gear', label: 'GEAR', col: '#ffc95c' },
-          { id: 'atelier', label: 'ATELIER', col: '#ff4fd8' },
-          { id: 'stats', label: g.statPoints > 0 ? `SPECS +${g.statPoints}` : 'SPECS', col: '#4dffa0' },
-          { id: 'races', label: '4 RACES', col: '#3ff0ff' },
+          { id: 'gear', label: 'GEAR & FORGE', col: '#ffc95c' },
+          { id: 'atelier', label: 'PRISM ATELIER', col: '#ff4fd8' },
         ] as const).map((t) => (
           <button
             key={t.id}
@@ -488,6 +413,18 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' | 'stats
 
       {tab === 'gear' && (
         <div style={{ display: 'grid', gap: 9 }}>
+          <div style={{ padding: '7px 10px', background: '#110b22', border: `1px solid ${g.winStreak > 0 ? streakBuff.color : '#4d3f66'}`, display: 'grid', gap: 2, fontSize: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ color: g.winStreak > 0 ? streakBuff.color : '#cfc6e8', fontWeight: 700, letterSpacing: '.1em' }}>
+                {g.winStreak > 0 ? `★ ${streakBuff.label} (${g.winStreak} WIN STREAK)` : 'UNDEFEATED MOMENTUM · 0 WINS'}
+              </span>
+              <span style={{ color: '#ffd866', fontSize: 9 }}>BEST {g.bestWinStreak}W</span>
+            </div>
+            <div style={{ color: g.winStreak > 0 ? '#4dffa0' : '#a99dc4', fontSize: 9 }}>
+              {g.winStreak > 0 ? `${streakBuff.summary} — resets if defeated` : 'Win arena bouts without losing to ignite combat stat boosts.'}
+            </div>
+          </div>
+
           <div style={{ padding: '8px 10px', background: '#07050e', border: `1px solid ${activeDyeHex}`, display: 'grid', gap: 3, fontSize: 10 }}>
             <div style={{ color: activeDyeHex, fontSize: 12, fontWeight: 700 }}>{gear.name}</div>
             <div style={{ color: activeTrimHex }}>Light: {gear.moves.light.name} · Heavy: {gear.moves.heavy.name}</div>
@@ -554,7 +491,7 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' | 'stats
 
           <div style={{ display: 'grid', gap: 5 }}>
             <div style={{ fontSize: 10, color: '#3ff0ff', letterSpacing: '.14em' }}>
-              ECHO CORE SOCKET ({g.claimedEchoes.length} ECHOES)
+              ECHO CORE SOCKET
             </div>
             <div style={{ display: 'grid', gap: 4 }}>
               {ECHO_CORES.filter((c) => g.ownedCores.includes(c.id)).map((c) => {
@@ -726,71 +663,6 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' | 'stats
         </div>
       )}
 
-      {tab === 'stats' && (
-        <div style={{ display: 'grid', gap: 9 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#4dffa0' }}>
-            <span>UNSPENT SPECS: {g.statPoints}</span>
-            <span style={{ color: '#a99dc4' }}>LVL {g.level} ({g.xp}/{xpForNextLevel(g.level)} XP)</span>
-          </div>
-          {STAT_KEYS.map((k) => {
-            const info = STAT_INFO[k];
-            const val = g.stats[k];
-            return (
-              <div
-                key={k}
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-                  padding: '8px 10px', background: '#07050e', border: '1px solid #4d3f66',
-                }}
-              >
-                <div style={{ display: 'grid', gap: 2 }}>
-                  <div style={{ fontSize: 12, color: info.color, letterSpacing: '.1em' }}>
-                    {info.label}: {val}
-                  </div>
-                  <div style={{ fontSize: 9, color: '#cfc6e8' }}>{info.desc}</div>
-                </div>
-                <button
-                  className="clickable btn"
-                  disabled={g.statPoints <= 0}
-                  style={{
-                    padding: '5px 12px', fontSize: 13, letterSpacing: '.05em',
-                    opacity: g.statPoints > 0 ? 1 : 0.3,
-                    borderColor: info.color, color: info.color,
-                  }}
-                  onClick={() => g.upgradeStat(k)}
-                >
-                  +
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {tab === 'races' && (
-        <div style={{ display: 'grid', gap: 8 }}>
-          <div style={{ fontSize: 10, color: '#a99dc4', lineHeight: 1.4 }}>
-            Cache City thrives inside a forgotten 1999 desktop tower. Four living File-Type nations share the grid—and none suspect you are actually a human operator.
-          </div>
-          {RACE_LIST.map((r) => (
-            <div
-              key={r.id}
-              style={{
-                padding: '8px 10px', background: '#07050e',
-                border: `1px solid ${r.primary}`, display: 'grid', gap: 3, textAlign: 'left',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
-                <span style={{ color: r.primary, fontWeight: 700 }}>{r.name}</span>
-                <span style={{ color: r.secondary, fontSize: 9 }}>{r.extensions}</span>
-              </div>
-              <div style={{ fontSize: 9, color: '#ffc95c' }}>{r.quarterName} ({r.quarterDir}) · {r.archetype}</div>
-              <div style={{ fontSize: 9, color: '#e9e6ff', lineHeight: 1.4 }}>{r.lore}</div>
-            </div>
-          ))}
-        </div>
-      )}
-
       <div style={{ fontSize: 10, opacity: 0.55, textAlign: 'center', paddingTop: 4 }}>[C] or [ESC] to close</div>
     </div>
   );
@@ -798,7 +670,6 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' | 'stats
 
 function ShopDrawer({ kind }: { kind: 'smith' | 'armorer' }) {
   const g = useGame();
-  const disc = ownerShopDiscount(g.ownedProperties);
   const title = kind === 'smith' ? 'THE STACK FORGE' : 'VAULT ARMORY & CLINIC';
   const sections: { slot: GearSlot; label: string; items: { id: string; name: string; desc: string; cost: number; reqFame: number; color?: string; twoHanded?: boolean; netHeavy?: boolean }[] }[] =
     kind === 'smith'
@@ -819,7 +690,6 @@ function ShopDrawer({ kind }: { kind: 'smith' | 'armorer' }) {
           <h2 className="ps1-heading" style={{ color: kind === 'smith' ? '#ff8a3d' : '#ffc95c', fontSize: 18, letterSpacing: '.18em' }}>{title}</h2>
           <div style={{ fontSize: 10, color: '#ffc95c', marginTop: 2 }}>
             {g.denarii}C · <span style={{ color: '#ff8a3d' }}>{g.forgeShards} SHARDS</span> · {g.fame} SIG
-            {disc > 0 && <span style={{ color: '#4dffa0', marginLeft: 8 }}>(-{Math.round(disc * 100)}%)</span>}
           </div>
         </div>
         <div style={{ display: 'flex', gap: 5 }}>
@@ -893,24 +763,23 @@ function ShopDrawer({ kind }: { kind: 'smith' | 'armorer' }) {
       {kind === 'smith' && (
         <div style={{ display: 'grid', gap: 5 }}>
           <div style={{ fontSize: 10, color: '#3ff0ff', letterSpacing: '.14em', marginTop: 6 }}>
-            ECHO CORE WEAPON SOCKETING ({g.claimedEchoes.length} ECHOES DECRYPTED)
+            ECHO CORE WEAPON SOCKETING
           </div>
           {ECHO_CORES.filter((c) => c.id !== 'none').map((c) => {
             const owned = g.ownedCores.includes(c.id);
             const eq = (g.loadout.coreId ?? 'none') === c.id;
             const price = discountedCost(c.cost, g.ownedProperties);
-            const lockedEcho = !owned && g.claimedEchoes.length < c.reqEchoes;
-            const cantAfford = !owned && !lockedEcho && g.denarii < price;
+            const cantAfford = !owned && g.denarii < price;
             return (
               <button
                 key={c.id}
                 className="clickable btn"
-                disabled={lockedEcho || cantAfford}
+                disabled={cantAfford}
                 style={{
                   width: '100%', textAlign: 'left', padding: '7px 10px', display: 'grid', gap: 2,
                   borderColor: eq ? '#4dffa0' : c.color,
-                  color: eq ? '#4dffa0' : lockedEcho || cantAfford ? '#8c81a8' : c.color,
-                  opacity: lockedEcho ? 0.52 : cantAfford ? 0.72 : 1,
+                  color: eq ? '#4dffa0' : cantAfford ? '#8c81a8' : c.color,
+                  opacity: cantAfford ? 0.65 : 1,
                   background: eq ? '#162420' : '#0b0816',
                 }}
                 onClick={() => g.buyOrEquipCore(c.id)}
@@ -918,7 +787,7 @@ function ShopDrawer({ kind }: { kind: 'smith' | 'armorer' }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
                   <span>{eq ? '▶ ' : ''}{c.name}</span>
                   <span style={{ fontSize: 10 }}>
-                    {eq ? 'SOCKETED' : owned ? 'OWNED · SOCKET' : lockedEcho ? `REQ ${c.reqEchoes} ECHOES` : `${price}C · FORGE`}
+                    {eq ? 'SOCKETED' : owned ? 'OWNED · SOCKET' : `${price}C · FORGE`}
                   </span>
                 </div>
                 <div style={{ fontSize: 9, color: '#cfc6e8' }}>{c.desc}</div>
@@ -934,27 +803,25 @@ function ShopDrawer({ kind }: { kind: 'smith' | 'armorer' }) {
 
 function StationPanel() {
   const g = useGame();
-  const [diceBet, setDiceBet] = useState(50);
-  const [diceLast, setDiceLast] = useState<DeadlockResult | null>(null);
-  const [specCorner, setSpecCorner] = useState<'red' | 'blue'>('red');
-  const [specBet, setSpecBet] = useState(50);
   if (!g.panel) return null;
 
   if (g.panel === 'locker') return <LockerDrawer />;
   if (g.panel === 'wall') return <LockerDrawer initialTab="atelier" />;
   if (g.panel === 'smith' || g.panel === 'armorer') return <ShopDrawer kind={g.panel} />;
 
-  const s = STATIONS.find((x) => x.id === g.panel)!;
+  const s = STATIONS.find((x) => x.id === g.panel);
+  if (!s) return null;
   const activeCol = COLOSSEUMS.find((c) => c.id === g.activeColosseumId) ?? COLOSSEUMS[0];
   const isGate = g.panel === 'gate';
   const headingLabel = isGate ? activeCol.name : s.label;
   const headingColor = isGate ? activeCol.color : s.color;
-  const disc = ownerShopDiscount(g.ownedProperties);
 
-  const gear = resolveLoadout(g.loadout);
-  const fightCards = generateFightCards(g.day, g.fame, activeCol.id);
-  const rank = fameRankOf(g.fame);
-  const nextRank = nextFameRankOf(g.fame);
+  const gear = resolveLoadout(g.loadout, g.gearLevels);
+  const fightCards = generateFightCards(g.day, 0, activeCol.id);
+  const streakBuff = undefeatedBuffOf(g.winStreak);
+  const flaskDef = CONSUMABLES.find((c) => c.kind === 'flask') ?? CONSUMABLES[0];
+  const flaskPrice = discountedCost(flaskDef.cost, g.ownedProperties);
+  const missingFlasks = Math.max(0, MAX_FLASKS - g.flasks);
 
   const body: Record<string, JSX.Element> = {
     apothecary: (
@@ -962,207 +829,40 @@ function StationPanel() {
         <div style={{ display: 'flex', gap: 18, fontSize: 12, color: '#ffc95c', flexWrap: 'wrap', justifyContent: 'center' }}>
           <span>{g.denarii} CYCLES</span>
           <span style={{ color: '#4dffa0' }}>RESTORES: {g.flasks}/{MAX_FLASKS}</span>
-          {disc > 0 && <span style={{ color: '#3ff0ff' }}>OWNER -{Math.round(disc * 100)}%</span>}
         </div>
         <div style={{ display: 'grid', gap: 8, width: '100%' }}>
-          {CONSUMABLES.map((c) => {
-            const isFlask = c.kind === 'flask';
-            const full = isFlask && g.flasks >= MAX_FLASKS;
-            const active = !isFlask && g.dailyBuffs.includes(c.id as typeof g.dailyBuffs[number]);
-            const price = discountedCost(c.cost, g.ownedProperties);
-            const disabled = full || active || g.denarii < price;
-            return (
-              <button
-                key={c.id}
-                className="clickable btn"
-                disabled={disabled}
-                style={{
-                  width: '100%', textAlign: 'left', padding: '9px 12px', display: 'grid', gap: 3, letterSpacing: '.06em',
-                  borderColor: active ? '#4dffa0' : c.color, color: active ? '#4dffa0' : '#e9e6ff',
-                  opacity: disabled && !active ? 0.55 : 1,
-                }}
-                onClick={() => g.buyConsumable(c.id)}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                  <span style={{ color: c.color }}>{c.name}</span>
-                  <span>{active ? 'ACTIVE CYCLE' : full ? 'SLOT FULL' : `${price} CYCLES`}</span>
-                </div>
-                <div style={{ fontSize: 10, color: '#cfc6e8' }}>{c.desc}</div>
-              </button>
-            );
-          })}
-        </div>
-        <p style={{ fontSize: 11 }}>Cycle stimms & rations persist until you Defrag in the Safe Sector Pod.</p>
-
-        {/* DEADLOCK 21 Cyber-Dice Side-Hustle */}
-        <div
-          style={{
-            width: '100%', padding: '10px 12px', background: '#07050e',
-            border: '1px solid #ff4fd888', display: 'grid', gap: 8,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
-            <span style={{ color: '#ff4fd8', fontWeight: 700, letterSpacing: '.14em' }}>DEADLOCK 21 · CYBER-DICE</span>
-            <span style={{ color: '#ffc95c' }}>STAKE: {diceBet}C</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
-            {[50, 150, 400].map((stake) => (
-              <button
-                key={stake}
-                className="clickable btn"
-                style={{
-                  width: '100%', padding: '5px', fontSize: 10,
-                  borderColor: diceBet === stake ? '#ffc95c' : '#4d3f66',
-                  color: diceBet === stake ? '#ffc95c' : '#cfc6e8',
-                }}
-                onClick={() => setDiceBet(stake)}
-              >
-                {stake} CYCLES
-              </button>
-            ))}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <button
-              className="clickable btn"
-              disabled={g.denarii < diceBet}
-              style={{
-                width: '100%', padding: '8px 6px', fontSize: 10,
-                borderColor: '#3ff0ff', color: '#3ff0ff',
-                opacity: g.denarii < diceBet ? 0.4 : 1,
-              }}
-              onClick={() => setDiceLast(g.playDeadlockDice(diceBet, 'safe'))}
-            >
-              SAFE ROLL (8+ → 2.2×)
-            </button>
-            <button
-              className="clickable btn"
-              disabled={g.denarii < diceBet}
-              style={{
-                width: '100%', padding: '8px 6px', fontSize: 10,
-                borderColor: '#ff4fd8', color: '#ff4fd8',
-                opacity: g.denarii < diceBet ? 0.4 : 1,
-              }}
-              onClick={() => setDiceLast(g.playDeadlockDice(diceBet, 'overclock'))}
-            >
-              OVERCLOCK (10+ / DBL → 3.5×)
-            </button>
-          </div>
-          {diceLast && (
-            <div
-              style={{
-                padding: '6px 8px', background: '#110b22',
-                border: `1px solid ${diceLast.won ? '#4dffa0' : '#ff4f6d'}`,
-                fontSize: 11, color: diceLast.won ? '#4dffa0' : '#ff6b6b',
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              }}
-            >
-              <span>DICE [{diceLast.dice[0]}][{diceLast.dice[1]}] · {diceLast.label}</span>
-              <span style={{ fontWeight: 700 }}>{diceLast.net >= 0 ? `+${diceLast.net}C` : `${diceLast.net}C`}</span>
+          <button
+            className="clickable btn"
+            disabled={missingFlasks === 0 || g.denarii < flaskPrice}
+            style={{
+              width: '100%', textAlign: 'left', padding: '10px 12px', display: 'grid', gap: 3, letterSpacing: '.06em',
+              borderColor: flaskDef.color, color: '#e9e6ff',
+              opacity: missingFlasks === 0 || g.denarii < flaskPrice ? 0.52 : 1,
+            }}
+            onClick={() => g.buyConsumable(flaskDef.id)}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+              <span style={{ color: flaskDef.color }}>{flaskDef.name}</span>
+              <span>{missingFlasks === 0 ? 'SLOT FULL' : `${flaskPrice} CYCLES`}</span>
             </div>
-          )}
+            <div style={{ fontSize: 10, color: '#cfc6e8' }}>{flaskDef.desc} (Press [H] in battle)</div>
+          </button>
+          <button
+            className="clickable btn"
+            disabled={missingFlasks === 0 || g.denarii < flaskPrice * missingFlasks}
+            style={{
+              width: '100%', padding: '9px 12px', fontSize: 11, letterSpacing: '.1em',
+              borderColor: '#4dffa0', color: '#4dffa0',
+              opacity: missingFlasks === 0 || g.denarii < flaskPrice * missingFlasks ? 0.45 : 1,
+            }}
+            onClick={() => g.refillFlasks()}
+          >
+            {missingFlasks === 0
+              ? 'FLASKS FULL (3/3)'
+              : `REFILL ALL (+${missingFlasks}) — ${flaskPrice * missingFlasks} CYCLES`}
+          </button>
         </div>
       </>
-    ),
-
-    bunk: (
-      <>
-        <p style={{ color: g.timeOfDay === 'morning' ? '#3ff0ff' : '#ff4fd8' }}>
-          CYCLE {g.day} · {g.timeOfDay === 'morning' ? 'BOOT CYCLE' : 'PURGE DUSK'}
-        </p>
-        <p>Run a memory Defrag inside your Safe Sector Pod to restore full runtime for Cycle {g.day + 1}. Fresh Purge Cards and System Bounties rotate at boot.</p>
-        <button
-          className="clickable btn"
-          style={{ borderColor: '#a78bfa', color: '#e9e6ff' }}
-          onClick={() => { g.sleepNextDay(); g.openPanel(null); }}
-        >
-          DEFRAG TO CYCLE {g.day + 1}
-        </button>
-      </>
-    ),
-
-    yard: (
-      <div style={{ display: 'grid', gap: 12, width: '100%' }}>
-        <p>Synthetic holo-targets humming beside the simulation racks.</p>
-        <button
-          className="clickable btn"
-          disabled={g.trainedToday}
-          style={{ opacity: g.trainedToday ? 0.5 : 1, borderColor: '#ff6b6b', color: '#ffc95c' }}
-          onClick={() => g.drillTraining()}
-        >
-          {g.trainedToday ? 'SIM DRILL COMPLETED THIS CYCLE' : 'RUN COMBAT BENCHMARK (+35 XP)'}
-        </button>
-        <div style={{ fontSize: 11, color: '#4dffa0', letterSpacing: '.14em' }}>
-          QUICK SPEC UPGRADES · UNSPENT: {g.statPoints}
-        </div>
-        <div style={{ display: 'grid', gap: 5 }}>
-          {STAT_KEYS.map((k) => {
-            const info = STAT_INFO[k];
-            return (
-              <div
-                key={k}
-                style={{
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  padding: '6px 10px', background: '#07050e', border: '1px solid #4d3f66', fontSize: 11,
-                }}
-              >
-                <span style={{ color: info.color }}>{info.short}: {g.stats[k]}</span>
-                <span style={{ color: '#cfc6e8', fontSize: 10 }}>{info.desc}</span>
-                <button
-                  className="clickable btn"
-                  disabled={g.statPoints <= 0}
-                  style={{ padding: '3px 10px', fontSize: 12, opacity: g.statPoints > 0 ? 1 : 0.3 }}
-                  onClick={() => g.upgradeStat(k)}
-                >
-                  +
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    ),
-
-    wall: (
-      <div style={{ display: 'grid', gap: 10, width: '100%' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: 12, color: '#ffc95c' }}>
-          <span>W/L: {g.wins}-{g.losses}</span>
-          <span style={{ color: rank.color }}>{rank.name} ({g.fame} SIG)</span>
-          <span>ROOT CLEARS: {g.champions}</span>
-        </div>
-        {nextRank && (
-          <p style={{ fontSize: 11 }}>Next Tier: {nextRank.name} at {nextRank.min} Signal</p>
-        )}
-        <div style={{ fontSize: 11, color: '#ffc95c', letterSpacing: '.14em' }}>NEON SHELL TINTS</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
-          {LOOKS.map((l) => {
-            const unlocked = g.unlocks.includes(l.id);
-            const eq = g.look === l.id;
-            return (
-              <button
-                key={l.id}
-                className="clickable btn"
-                disabled={!unlocked && g.denarii < l.cost}
-                style={{
-                  color: l.color, borderColor: eq ? '#4dffa0' : l.color,
-                  opacity: !unlocked && g.denarii < l.cost ? 0.4 : 1,
-                  padding: '6px 10px', fontSize: 10,
-                }}
-                onClick={() => (unlocked ? g.equipLook(l.id) : g.buyLook(l.id))}
-              >
-                {eq ? '▶ ' : ''}{l.name}{!unlocked ? ` · ${l.cost}C` : ''}
-              </button>
-            );
-          })}
-        </div>
-        <div style={{ fontSize: 11, color: '#a99dc4', letterSpacing: '.12em', marginTop: 4 }}>DELETION LOG</div>
-        {g.fallen.length === 0 ? (
-          <p>Zero de-rezzes recorded on your address block.</p>
-        ) : (
-          [...g.fallen].reverse().slice(0, 5).map((f, i) => (
-            <p key={i} style={{ fontSize: 11 }}>{f.name} — {f.cause} ({f.date})</p>
-          ))
-        )}
-      </div>
     ),
 
     gate: (() => {
@@ -1174,6 +874,15 @@ function StationPanel() {
             <span style={{ color: gear.color }}>ACTIVE: {gear.name} · RESTORES: {g.flasks}/{MAX_FLASKS}</span>
             <span style={{ color: hasBelt ? '#ffd866' : '#a99dc4', fontWeight: 700 }}>
               {hasBelt ? '★ SECTOR CHAMPION BELT CLAIMED' : 'TIER 4 CROWN: SECTOR CHAMPION BELT (+400C)'}
+            </span>
+          </div>
+
+          <div style={{ padding: '7px 10px', background: '#110b22', border: `1px solid ${g.winStreak > 0 ? streakBuff.color : '#4d3f66'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 10 }}>
+            <span style={{ color: g.winStreak > 0 ? streakBuff.color : '#cfc6e8', fontWeight: 700, letterSpacing: '.08em' }}>
+              {g.winStreak > 0 ? `★ ${streakBuff.label} (${g.winStreak}W)` : 'UNDEFEATED STREAK: 0'}
+            </span>
+            <span style={{ color: g.winStreak > 0 ? '#4dffa0' : '#a99dc4' }}>
+              {g.winStreak > 0 ? streakBuff.summary : 'Win consecutive bouts to stack power bonuses'}
             </span>
           </div>
 
@@ -1203,9 +912,19 @@ function StationPanel() {
             <div style={{ fontSize: 10, color: '#4dffa0' }}>{wager.desc}</div>
           </div>
 
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 10, color: '#3ff0ff', letterSpacing: '.14em' }}>ARENA FIGHT CARDS (ALL TIERS OPEN)</span>
+            <button
+              className="clickable btn"
+              style={{ padding: '4px 10px', fontSize: 9.5, borderColor: '#3ff0ff', color: '#3ff0ff' }}
+              onClick={() => g.shuffleFightCards()}
+            >
+              SHUFFLE MATCHUPS
+            </button>
+          </div>
+
           <div style={{ display: 'grid', gap: 8 }}>
             {fightCards.map((card) => {
-              const locked = g.fame < card.reqFame;
               const projectedD = Math.round(card.denarii * wager.mult);
               return (
                 <div
@@ -1213,8 +932,7 @@ function StationPanel() {
                   style={{
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
                     padding: '10px 12px', background: '#07050e',
-                    border: `1px solid ${locked ? '#4d3f66' : card.tier === 4 ? '#ff4fd8' : '#c99b43'}`,
-                    opacity: locked ? 0.55 : 1,
+                    border: `1px solid ${card.tier === 4 ? '#ff4fd8' : '#c99b43'}`,
                   }}
                 >
                   <div style={{ textAlign: 'left', display: 'grid', gap: 3 }}>
@@ -1223,14 +941,11 @@ function StationPanel() {
                     </div>
                     <div style={{ fontSize: 10, color: '#e9e6ff' }}>{card.subtitle}</div>
                     <div style={{ fontSize: 10, color: '#4dffa0' }}>
-                      {locked
-                        ? `Requires ${card.reqFame} Signal (You: ${g.fame})`
-                        : `Payout: ${projectedD}C${wager.mult > 1 ? ` (${wager.mult}×)` : ''} · ${card.xp} XP · ${card.fame} Signal`}
+                      Payout: {projectedD}C{wager.mult > 1 ? ` (${wager.mult}×)` : ''} · +{card.fame} Signal
                     </div>
                   </div>
                   <button
                     className="clickable btn"
-                    disabled={locked}
                     style={{ padding: '7px 14px', fontSize: 11, flexShrink: 0 }}
                     onClick={() => {
                       useArena.getState().startRun();
@@ -1252,7 +967,7 @@ function StationPanel() {
               <div style={{ padding: '10px 12px', background: '#0e0717', border: `1px solid ${rival.color}`, display: 'grid', gap: 6, textAlign: 'left' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
                   <span style={{ color: rival.color, fontWeight: 700, letterSpacing: '.14em' }}>
-                    NEMESIS RIVAL · {rival.name} (LVL {rival.level})
+                    NEMESIS RIVAL · {rival.name}
                   </span>
                   <span style={{ color: '#ffc95c', fontSize: 10 }}>
                     RECORD: {rival.playerWins}W - {rival.rivalWins}L
@@ -1278,103 +993,6 @@ function StationPanel() {
               </div>
             );
           })()}
-
-          <div style={{ padding: '9px 12px', background: '#07050e', border: '1px solid #ffd86688', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-            <div style={{ textAlign: 'left', display: 'grid', gap: 2 }}>
-              <div style={{ fontSize: 11, color: '#ffd866', fontWeight: 700, letterSpacing: '.12em' }}>GRAND PRIX 3-BOUT PARLAY</div>
-              <div style={{ fontSize: 10, color: '#cfc6e8' }}>Stake {specBet}C into the bracket finals for a 3.8× payout ({Math.round(specBet * 3.8)}C)!</div>
-            </div>
-            <button
-              className="clickable btn"
-              disabled={g.denarii < specBet}
-              style={{ padding: '7px 12px', fontSize: 10, borderColor: '#ffd866', color: '#ffd866', opacity: g.denarii < specBet ? 0.45 : 1, flexShrink: 0 }}
-              onClick={() => {
-                useArena.getState().startRun();
-                g.startGrandPrixParlay(activeCol.id, specBet);
-              }}
-            >
-              PARLAY {specBet}C → {Math.round(specBet * 3.8)}C
-            </button>
-          </div>
-
-          {(() => {
-            const { red, blue } = generateSpectatorMatchup(g.day, activeCol.id);
-            const chosen = specCorner === 'red' ? red : blue;
-            const potentialWin = Math.round(specBet * chosen.odds);
-            const canBet = g.denarii >= specBet;
-            return (
-              <div style={{ padding: '10px 12px', background: '#07050e', border: '1px solid #3ff0ff88', display: 'grid', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
-                  <span style={{ color: '#3ff0ff', fontWeight: 700, letterSpacing: '.14em' }}>SPECTATE &amp; BET EXHIBITION BOUT</span>
-                  <span style={{ color: '#ffc95c' }}>YOUR CYCLES: {g.denarii}C</span>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  {([
-                    { side: 'red' as const, spec: red, cornerLabel: 'RED CORNER' },
-                    { side: 'blue' as const, spec: blue, cornerLabel: 'BLUE CORNER' },
-                  ]).map(({ side, spec, cornerLabel }) => {
-                    const active = specCorner === side;
-                    return (
-                      <button
-                        key={side}
-                        className="clickable btn"
-                        style={{
-                          width: '100%', padding: '8px', textAlign: 'left', display: 'grid', gap: 2,
-                          borderColor: active ? spec.color : '#4d3f66',
-                          background: active ? '#18142b' : '#0b0816',
-                          color: spec.color,
-                        }}
-                        onClick={() => setSpecCorner(side)}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10 }}>
-                          <span>{active ? '▶ ' : ''}{cornerLabel}</span>
-                          <span style={{ color: '#ffc95c', fontWeight: 700 }}>{spec.odds}×</span>
-                        </div>
-                        <div style={{ fontSize: 11, color: '#e9e6ff', fontWeight: 700 }}>{spec.name}</div>
-                        <div style={{ fontSize: 9, color: '#a99dc4' }}>{spec.style.toUpperCase()} · {spec.title}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
-                  {[50, 150, 400].map((stake) => (
-                    <button
-                      key={stake}
-                      className="clickable btn"
-                      style={{
-                        width: '100%', padding: '5px', fontSize: 10,
-                        borderColor: specBet === stake ? '#ffc95c' : '#4d3f66',
-                        color: specBet === stake ? '#ffc95c' : '#cfc6e8',
-                      }}
-                      onClick={() => setSpecBet(stake)}
-                    >
-                      STAKE {stake}C
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  className="clickable btn"
-                  disabled={!canBet}
-                  style={{
-                    width: '100%', padding: '9px', fontSize: 11,
-                    borderColor: '#3ff0ff', color: '#3ff0ff',
-                    opacity: canBet ? 1 : 0.45,
-                  }}
-                  onClick={() => {
-                    useArena.getState().startRun();
-                    g.startSpectatorBout(red, blue, specCorner, specBet);
-                  }}
-                >
-                  {canBet
-                    ? `WATCH & WAGER ${specBet}C ON ${chosen.name} (PAYOUT ${potentialWin}C)`
-                    : `NEED ${specBet} CYCLES TO WAGER`}
-                </button>
-              </div>
-            );
-          })()}
         </div>
       );
     })(),
@@ -1389,193 +1007,6 @@ function StationPanel() {
       </div>
     </div>
   );
-}
-
-/** Focused Cache City & Derelict Drive Tactical Atlas [M]. */
-function WorldAtlasPanel() {
-  const g = useGame();
-  if (!g.atlasOpen) return null;
-
-  const mapCoord = (v: number) => ((v + 750) / 1500) * 320 + 20;
-
-  return (
-    <div className="panel clickable">
-      <div className="ps1-box" style={{ display: 'grid', gap: 12, width: 'min(780px, 95vw)', maxHeight: '88vh', overflowY: 'auto', textAlign: 'left' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #c99b4355', paddingBottom: 8 }}>
-          <div>
-            <h1 style={{ fontSize: 20, letterSpacing: '.2em', color: '#3ff0ff' }}>CACHE CITY &amp; DERELICT DRIVE</h1>
-            <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.1em' }}>
-              WILD BOSSES: {g.defeatedWildBosses.length}/{DERELICT_BOSSES.length} · ECHOES: {g.claimedEchoes.length}/{MEMORY_ECHOES.length} · BEST STREAK: {g.bestStreak}×
-            </div>
-          </div>
-          <button className="clickable btn" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => g.setAtlasOpen(false)}>CLOSE</button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, alignItems: 'start' }}>
-          <svg
-            viewBox="0 0 360 360"
-            style={{ width: '100%', maxWidth: 360, background: '#05040d', border: '2px solid #c99b4388', justifySelf: 'center' }}
-          >
-            {/* Rome-Cache Aurelian Wall & Pomerium Buffer Zone */}
-            <circle cx={180} cy={180} r={42} fill="#0c1229" stroke="#ffc95c" strokeWidth={1.8} strokeDasharray="5 2" />
-            <circle cx={180} cy={180} r={52} fill="none" stroke="#ffd86666" strokeWidth={1.2} strokeDasharray="4 3" />
-
-            {/* West Bank Tiber Data-Canal, NW Piazza Navona, SW Circus Maximus & SE Via Appia */}
-            <path d="M 155 142 C 164 162, 152 178, 166 196 C 170 206, 156 215, 160 220" fill="none" stroke="#3ff0ff" strokeWidth={2.4} opacity={0.75} />
-            <ellipse cx={159} cy={159} rx={5.5} ry={9.5} fill="none" stroke="#ffc95c" strokeWidth={1.1} />
-            <ellipse cx={170} cy={205} rx={3.5} ry={8} fill="none" stroke="#ff8a3d" strokeWidth={1.1} />
-            <line x1={184} y1={184} x2={212} y2={212} stroke="#ff4fd8" strokeWidth={1.8} opacity={0.75} />
-
-            {/* 4 Racial Quarter Wedges inside Cache City */}
-            <text x="148" y="206" fill="#ff8a3d" fontSize="7.5" textAnchor="middle" fontWeight="bold">FORGE (.EXE)</text>
-            <text x="148" y="156" fill="#ffc95c" fontSize="7.5" textAnchor="middle" fontWeight="bold">NAVONA (.ZIP)</text>
-            <text x="212" y="206" fill="#ff4fd8" fontSize="7.5" textAnchor="middle" fontWeight="bold">APPIA (.PNG)</text>
-            <text x="212" y="156" fill="#4dffa0" fontSize="7.5" textAnchor="middle" fontWeight="bold">ESQUILINO (.TMP)</text>
-
-            {/* Purge Grid Colosseum Center Mark */}
-            <polygon points="180,162 185,168 180,174 175,168" fill="#ff4fd8" stroke="#ffffff" strokeWidth={0.8} />
-
-            {/* 4 Derelict Drive Roaming Wild Bosses */}
-            {DERELICT_BOSSES.map((b) => {
-              const bx = mapCoord(b.x);
-              const bz = mapCoord(b.z);
-              const defeated = g.defeatedWildBosses.includes(b.id);
-              return (
-                <g key={b.id}>
-                  <circle cx={bx} cy={bz} r={7.5} fill={defeated ? '#4dffa033' : `${b.color}33`} stroke={defeated ? '#4dffa0' : b.color} strokeWidth={1.5} />
-                  <text x={bx} y={bz + 15} fill={defeated ? '#4dffa0' : b.color} fontSize="7.5" textAnchor="middle" fontWeight="bold">
-                    {b.name}
-                  </text>
-                </g>
-              );
-            })}
-
-            {/* Nearby Memory Echo Relics */}
-            {MEMORY_ECHOES.filter((ec) => Math.hypot(ec.x, ec.z) < 740).map((ec) => {
-              const ex = mapCoord(ec.x);
-              const ez = mapCoord(ec.z);
-              const claimed = g.claimedEchoes.includes(ec.id);
-              return (
-                <polygon
-                  key={ec.id}
-                  points={`${ex},${ez - 3.5} ${ex + 3.5},${ez} ${ex},${ez + 3.5} ${ex - 3.5},${ez}`}
-                  fill={claimed ? '#ffd866' : ec.color}
-                  opacity={claimed ? 0.35 : 0.95}
-                />
-              );
-            })}
-
-            {/* Live Player Position Cursor */}
-            <g>
-              <circle cx={mapCoord(Math.max(-720, Math.min(720, g.worldPos.x)))} cy={mapCoord(Math.max(-720, Math.min(720, g.worldPos.z)))} r={5.5} fill="none" stroke="#ffffff" strokeWidth={1.6} />
-              <circle cx={mapCoord(Math.max(-720, Math.min(720, g.worldPos.x)))} cy={mapCoord(Math.max(-720, Math.min(720, g.worldPos.z)))} r={2.5} fill="#3ff0ff" />
-            </g>
-          </svg>
-
-          <div style={{ display: 'grid', gap: 8 }}>
-            <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.14em' }}>CACHE CITY QUICK TRAVEL</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-              <button className="clickable btn" style={{ padding: '8px', fontSize: 10, color: '#3ff0ff', borderColor: '#3ff0ff' }} onClick={() => g.fastTravelTo(0, 34, 'CACHE PLAZA')}>
-                CACHE PLAZA
-              </button>
-              <button className="clickable btn" style={{ padding: '8px', fontSize: 10, color: '#ff4fd8', borderColor: '#ff4fd8' }} onClick={() => g.fastTravelTo(0, -48, 'PURGE COLOSSEUM')}>
-                COLOSSEUM GATE
-              </button>
-              <button className="clickable btn" style={{ padding: '8px', fontSize: 10, color: '#ff8a3d', borderColor: '#ff8a3d' }} onClick={() => g.fastTravelTo(-24, -10, 'STACK FORGE')}>
-                STACK FORGE [UPG]
-              </button>
-              <button className="clickable btn" style={{ padding: '8px', fontSize: 10, color: '#4dffa0', borderColor: '#4dffa0' }} onClick={() => g.fastTravelTo(0, 208, 'NORTH/SOUTH RING GATE')}>
-                RING-ROAD EXIT
-              </button>
-            </div>
-
-            <div style={{ fontSize: 10, color: '#ff4fd8', letterSpacing: '.14em', marginTop: 4 }}>
-              DERELICT DRIVE WILD BOSSES (SHARDS + AURA DROPS)
-            </div>
-            {DERELICT_BOSSES.map((b) => {
-              const def = g.defeatedWildBosses.includes(b.id);
-              const dist = Math.round(Math.hypot(b.x - g.worldPos.x, b.z - g.worldPos.z));
-              return (
-                <div key={b.id} style={{ padding: '6px 9px', background: '#07050e', border: `1px solid ${def ? '#4dffa0' : b.color}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10 }}>
-                  <div>
-                    <div style={{ color: def ? '#4dffa0' : b.color, fontWeight: 700 }}>{b.name} {def ? '[CLEARED]' : ''}</div>
-                    <div style={{ color: '#a99dc4', fontSize: 9 }}>{b.sectorName} · +{b.rewardShards} Shards</div>
-                  </div>
-                  <span style={{ color: '#ffc95c' }}>{dist}m</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        <p style={{ fontSize: 10, opacity: 0.55, textAlign: 'center' }}>[M] or [ESC] to close</p>
-      </div>
-    </div>
-  );
-}
-
-function MemoryEchoModal() {
-  const g = useGame();
-  if (!g.activeEchoId) return null;
-  const echo = MEMORY_ECHOES.find((e) => e.id === g.activeEchoId);
-  if (!echo) return null;
-  const bonusWeapon = echo.bonusWeaponId ? WEAPONS.find((w) => w.id === echo.bonusWeaponId) ?? null : null;
-
-  return (
-    <div className="panel clickable">
-      <div
-        className="ps1-box"
-        style={{
-          display: 'grid', gap: 12, width: 'min(540px, 92vw)',
-          borderColor: echo.color, textAlign: 'left',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: `1px solid ${echo.color}55`, paddingBottom: 8 }}>
-          <div>
-            <div style={{ fontSize: 10, color: '#a99dc4', letterSpacing: '.16em' }}>
-              MEMORY ECHO #{echo.index}/{MEMORY_ECHOES.length} · {echo.filename}
-            </div>
-            <h2 className="ps1-heading" style={{ color: echo.color, fontSize: 20, marginTop: 2 }}>{echo.title}</h2>
-          </div>
-          <button className="clickable btn" style={{ padding: '4px 10px', fontSize: 11 }} onClick={() => g.closeEchoModal()}>CLOSE</button>
-        </div>
-
-        <div
-          style={{
-            padding: '12px 14px', background: '#07050e',
-            border: `1px solid ${echo.color}44`, fontSize: 13, lineHeight: 1.55, color: '#e9e6ff',
-          }}
-        >
-          "{echo.transcript}"
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 11 }}>
-          <span style={{ padding: '4px 9px', background: '#12221a', border: '1px solid #4dffa0', color: '#4dffa0' }}>
-            +{echo.rewardCycles} CYCLES
-          </span>
-          <span style={{ padding: '4px 9px', background: '#101d2c', border: '1px solid #3ff0ff', color: '#3ff0ff' }}>
-            +{echo.rewardXp} XP · +1 SPEC PT
-          </span>
-          {bonusWeapon && (
-            <span style={{ padding: '4px 9px', background: '#26142e', border: '1px solid #ffc95c', color: '#ffc95c', fontWeight: 700 }}>
-              RELIC UNLOCKED: {bonusWeapon.name}
-            </span>
-          )}
-        </div>
-
-        <button
-          className="clickable btn"
-          style={{ width: '100%', borderColor: echo.color, color: echo.color }}
-          onClick={() => g.closeEchoModal()}
-        >
-          [ENTER / ESC] CLOSE ARCHIVE
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function StoryAndProtocolModal() {
-  return <StoryAndProtocolModalContent game={useGame()} />;
 }
 
 export function StoryAndProtocolModalContent({ game: g }: { game: ReturnType<typeof useGame.getState> }) {
@@ -1805,7 +1236,7 @@ function KeyCap({ k, label }: { k: string; label: string }) {
 
 function ArenaHud() {
   const {
-    scene, setScene, loadout, gearLevels, flasks, dailyBuffs, selectedCard, spectatorBout, lastResult,
+    scene, setScene, loadout, gearLevels, flasks, winStreak, selectedCard, spectatorBout, lastResult,
     activeColosseumId, day, fame, streakCount, streakPotCycles, streakPotShards, startStreakRound, cashOutStreak,
   } = useGame();
   const a = useArena();
@@ -1885,17 +1316,19 @@ function ArenaHud() {
           >
             [H] RESTORE ×{flasks}
           </div>
-          {dailyBuffs.map((b) => (
-            <div
-              key={b}
-              style={{
-                fontSize: 10, padding: '3px 7px', border: '1px solid #ffc95c88',
-                color: '#ffc95c', background: '#0d0919cc',
-              }}
-            >
-              {b === 'honey_bread' ? '+25 HP' : b === 'iron_wine' ? '+25% BW' : '+15% DMG'}
-            </div>
-          ))}
+          {winStreak > 0 && (() => {
+            const sb = undefeatedBuffOf(winStreak);
+            return (
+              <div
+                style={{
+                  fontSize: 10, padding: '3px 7px', border: `1px solid ${sb.color}99`,
+                  color: sb.color, background: '#0d0919cc',
+                }}
+              >
+                {sb.label} ({winStreak}W)
+              </div>
+            );
+          })()}
         </div>
 
         {a.combo >= 2 && (
@@ -2020,10 +1453,22 @@ function ArenaHud() {
                     UNBANKED STREAK POT ({streakCount} ROUNDS): {streakPotCycles}C + {streakPotShards} SHARDS
                   </div>
                 )}
-                <div style={{ color: '#3ff0ff' }}>+{lastResult.xpEarned} XP COMPILED</div>
+                {lastResult.winStreakAfter !== undefined && lastResult.winStreakAfter > 0 && (() => {
+                  const sb = undefeatedBuffOf(lastResult.winStreakAfter);
+                  return (
+                    <div style={{ color: sb.color, fontWeight: 700, fontSize: 12, letterSpacing: '.08em' }}>
+                      ★ {sb.label} ({lastResult.winStreakAfter}W) — {sb.summary}
+                    </div>
+                  );
+                })()}
+                {lastResult.streakLost && (
+                  <div style={{ color: '#ff6b6b', fontSize: 11 }}>
+                    UNDEFEATED STREAK LOST — WIN TO REIGNITE MOMENTUM
+                  </div>
+                )}
                 {lastResult.beltEarned && (
                   <div style={{ color: '#ffd866', fontWeight: 700, fontSize: 14, letterSpacing: '.12em' }}>
-                    ★ CHAMPION BELT CLAIMED: {lastResult.beltEarned} (+400C & +1 SPEC PT)
+                    ★ CHAMPION BELT CLAIMED: {lastResult.beltEarned} (+400C)
                   </div>
                 )}
                 {lastResult.wagerId && lastResult.wagerId !== 'standard' && (
@@ -2033,16 +1478,11 @@ function ArenaHud() {
                       : `${WAGER_OATHS[lastResult.wagerId].name} MISSED — BASE PURSE PAID.`}
                   </div>
                 )}
-                {lastResult.levelsGained > 0 && (
-                  <div style={{ color: '#4dffa0', fontWeight: 700, fontSize: 14, letterSpacing: '.12em' }}>
-                    BUILD UPGRADED! +{lastResult.levelsGained * 3} SPEC POINTS [PRESS C IN CITY]
-                  </div>
-                )}
                 <div style={{ color: lastResult.fameDelta >= 0 ? '#a78bfa' : '#ff6b6b' }}>
                   SIGNAL {lastResult.fameDelta >= 0 ? `+${lastResult.fameDelta}` : lastResult.fameDelta}
                 </div>
                 {!lastResult.victory && !spectatorBout && (
-                  <p style={{ marginTop: 4 }}>Rebooted inside your Safe Sector Pod. All specs and hard-light gear preserved.</p>
+                  <p style={{ marginTop: 4 }}>Returned to Cache City. All forged gear and upgrades preserved.</p>
                 )}
               </div>
             ) : (
@@ -2092,19 +1532,17 @@ function ArenaHud() {
   );
 }
 
-type CreatorTab = 'origin' | 'race' | 'face' | 'clothes' | 'preset' | 'tags';
+type CreatorTab = 'race' | 'face' | 'clothes' | 'preset';
 const CREATOR_TABS: { id: CreatorTab; label: string; color: string }[] = [
-  { id: 'origin', label: '1. ORIGIN', color: '#ffc95c' },
-  { id: 'race', label: '2. FILE TYPE', color: '#ff8a3d' },
-  { id: 'face', label: '3. FACE', color: '#ff4fd8' },
-  { id: 'clothes', label: '4. CLOTHES', color: '#a78bfa' },
-  { id: 'preset', label: '5. BUILD', color: '#4dffa0' },
-  { id: 'tags', label: '6. TAGS', color: '#3ff0ff' },
+  { id: 'race', label: '1. BODY', color: '#ff8a3d' },
+  { id: 'face', label: '2. FACE', color: '#ff4fd8' },
+  { id: 'clothes', label: '3. OUTFIT', color: '#a78bfa' },
+  { id: 'preset', label: '4. WEAPON', color: '#4dffa0' },
 ];
 
 function CharacterCreatorIntro() {
   const g = useGame();
-  const [tab, setTab] = useState<CreatorTab>('origin');
+  const [tab, setTab] = useState<CreatorTab>('race');
   const [draft, setDraft] = useState<CharacterDraft>(() => buildInitialDraft(g.playerOriginId));
 
   const switchTab = (nextTab: CreatorTab) => {
@@ -2168,14 +1606,8 @@ function CharacterCreatorIntro() {
     });
   };
 
-  const selectOrigin = (originId: OriginId) => {
-    const next = buildInitialDraft(originId);
-    setDraft(next);
-    syncPreview(next);
-  };
-
   const selectPreset = (presetId: PresetId) => {
-    updateDraft({ presetId, allocated: allocFromRecommended(presetId) }, true);
+    updateDraft({ presetId }, true);
   };
 
   const randomizeAppearance = () => {
@@ -2204,29 +1636,9 @@ function CharacterCreatorIntro() {
     });
   };
 
-  const toggleTag = (tid: CharacterTagId) => {
-    if (draft.tags.includes(tid)) {
-      if (draft.tags.length > 1) updateDraft({ tags: draft.tags.filter((x) => x !== tid) });
-      return;
-    }
-    const nextTags = draft.tags.length >= 2 ? [draft.tags[1], tid] : [...draft.tags, tid];
-    updateDraft({ tags: nextTags });
-  };
-
-  const bumpStat = (key: keyof typeof draft.allocated, delta: 1 | -1) => {
-    const used = allocatedTotal(draft.allocated);
-    const cur = draft.allocated[key];
-    if (delta > 0 && used >= STARTER_STAT_POINTS) return;
-    if (delta < 0 && cur <= 0) return;
-    updateDraft({ allocated: { ...draft.allocated, [key]: cur + delta } });
-  };
-
   const fullHandle = formatFullFilename(draft.handleBase, draft.race, draft.corruptedShell, draft.species);
-  const originDef = ORIGIN_CHARACTERS.find((o) => o.id === draft.originId) ?? ORIGIN_CHARACTERS[0];
   const speciesDef = SPECIES_BY_ID[draft.species];
-  const raceDef = RACES[draft.race];
-  const trait = RACIAL_TRAITS[draft.race];
-  const remPts = STARTER_STAT_POINTS - allocatedTotal(draft.allocated);
+  const raceDef = RACE_LIST.find((r) => r.id === draft.race) ?? RACE_LIST[0];
   const curTabIdx = CREATOR_TABS.findIndex((t) => t.id === tab);
 
   return (
@@ -2293,18 +1705,18 @@ function CharacterCreatorIntro() {
             </div>
           </div>
           <div style={{ fontSize: 10, color: '#a99dc4', marginTop: 4 }}>
-            An abandoned computer where forgotten files built ROME-CACHE. Choose who you compile as — nobody suspects you are human.
+            Sculpt your cyber-gladiator silhouette and step straight into the Purge Grid.
           </div>
         </div>
 
-        {/* 6 Morrowind / DOS2 Tabs */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 4 }}>
+        {/* 4 Streamlined Tabs */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
           {CREATOR_TABS.map((t) => (
             <button
               key={t.id}
               className="clickable btn"
               style={{
-                padding: '7px 3px', fontSize: 9, letterSpacing: '.04em', width: '100%',
+                padding: '7px 3px', fontSize: 9.5, letterSpacing: '.06em', width: '100%',
                 borderColor: tab === t.id ? t.color : '#4d3f66',
                 color: tab === t.id ? t.color : '#cfc6e8',
                 background: tab === t.id ? '#1c1530' : '#090713',
@@ -2318,68 +1730,6 @@ function CharacterCreatorIntro() {
 
         {/* Scrollable Tab Body */}
         <div style={{ flex: 1, overflowY: 'auto', display: 'grid', gap: 10, alignContent: 'start', paddingRight: 4 }}>
-          {tab === 'origin' && (
-            <div style={{ display: 'grid', gap: 9 }}>
-              <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.12em' }}>
-                ORIGIN STORY (CUSTOM OR PRE-WRITTEN FILE)
-              </div>
-              <div style={{ display: 'grid', gap: 5 }}>
-                {ORIGIN_CHARACTERS.map((o) => {
-                  const sel = draft.originId === o.id;
-                  const rColor = RACES[o.race].primary;
-                  return (
-                    <button
-                      key={o.id}
-                      className="clickable btn"
-                      style={{
-                        width: '100%', textAlign: 'left', padding: '8px 10px',
-                        borderColor: sel ? rColor : '#4d3f66',
-                        background: sel ? '#18132b' : '#0a0714',
-                        display: 'grid', gap: 2,
-                      }}
-                      onClick={() => selectOrigin(o.id)}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: sel ? rColor : '#e9e6ff' }}>
-                          {sel ? '▶ ' : ''}{o.name}
-                        </span>
-                        <span style={{ fontSize: 9, color: '#cfc6e8' }}>{o.tags.map((x) => x.toUpperCase()).join(' · ')}</span>
-                      </div>
-                      <div style={{ fontSize: 10, color: '#a99dc4' }}>{o.title}</div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div style={{ padding: '9px 11px', background: '#07050e', border: `1px solid ${raceDef.primary}66`, fontSize: 10, color: '#e9e6ff', lineHeight: 1.45 }}>
-                {originDef.backstory}
-              </div>
-
-              <button
-                className="clickable btn"
-                style={{
-                  width: '100%', textAlign: 'left', padding: '8px 10px',
-                  borderColor: draft.corruptedShell ? '#4dffa0' : '#4d3f66',
-                  background: draft.corruptedShell ? '#0e241b' : '#0a0714',
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                }}
-                onClick={() => updateDraft({ corruptedShell: !draft.corruptedShell })}
-              >
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: draft.corruptedShell ? '#4dffa0' : '#cfc6e8' }}>
-                    {draft.corruptedShell ? '☑ ' : '☐ '}CORRUPTED SHELL (.COR UNDEAD MODIFIER)
-                  </div>
-                  <div style={{ fontSize: 9, color: '#a99dc4' }}>
-                    Phosphor-green damaged sector skin when unmasked. Keep a helm on in polite company or embrace the glitch!
-                  </div>
-                </div>
-                <span style={{ fontSize: 10, color: draft.corruptedShell ? '#4dffa0' : '#8e84a8' }}>
-                  {draft.corruptedShell ? 'ACTIVE' : 'OFF'}
-                </span>
-              </button>
-            </div>
-          )}
-
           {tab === 'race' && (
             <div style={{ display: 'grid', gap: 9 }}>
               <div style={{ fontSize: 10, color: '#ff8a3d', letterSpacing: '.12em' }}>
@@ -2504,13 +1854,12 @@ function CharacterCreatorIntro() {
                 </div>
               )}
 
-              {/* Home Cache City District + Racial Trait */}
+              {/* Home Cache City District */}
               <div style={{ fontSize: 10, color: '#3ff0ff', letterSpacing: '.1em', marginTop: 2 }}>
-                HOME DISTRICT (+1 PASSIVE ATTRIBUTE &amp; FACTION TRIM)
+                HOME DISTRICT &amp; FACTION TRIM
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
                 {RACE_LIST.map((r) => {
-                  const rt = RACIAL_TRAITS[r.id];
                   const sel = draft.race === r.id;
                   return (
                     <button
@@ -2524,17 +1873,37 @@ function CharacterCreatorIntro() {
                       }}
                       onClick={() => updateDraft({ race: r.id })}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, color: sel ? r.primary : '#e9e6ff' }}>
-                          {sel ? '▶ ' : ''}{r.name}
-                        </span>
-                        <span style={{ fontSize: 9, fontWeight: 700, color: '#4dffa0' }}>+1 {rt.statKey.toUpperCase()}</span>
+                      <div style={{ fontSize: 10, fontWeight: 700, color: sel ? r.primary : '#e9e6ff' }}>
+                        {sel ? '▶ ' : ''}{r.name}
                       </div>
-                      <div style={{ fontSize: 8.5, color: '#a99dc4' }}>{rt.traitName} · {r.archetype}</div>
+                      <div style={{ fontSize: 8.5, color: '#a99dc4' }}>{r.quarterName} · {r.archetype}</div>
                     </button>
                   );
                 })}
               </div>
+
+              <button
+                className="clickable btn"
+                style={{
+                  width: '100%', textAlign: 'left', padding: '8px 10px',
+                  borderColor: draft.corruptedShell ? '#4dffa0' : '#4d3f66',
+                  background: draft.corruptedShell ? '#0e241b' : '#0a0714',
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                }}
+                onClick={() => updateDraft({ corruptedShell: !draft.corruptedShell })}
+              >
+                <div>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: draft.corruptedShell ? '#4dffa0' : '#cfc6e8' }}>
+                    {draft.corruptedShell ? '☑ ' : '☐ '}CORRUPTED SHELL (.COR PHOSPHOR SKIN)
+                  </div>
+                  <div style={{ fontSize: 8.5, color: '#a99dc4' }}>
+                    Glitch phosphor-green surface modifier when unmasked.
+                  </div>
+                </div>
+                <span style={{ fontSize: 10, color: draft.corruptedShell ? '#4dffa0' : '#8e84a8' }}>
+                  {draft.corruptedShell ? 'ACTIVE' : 'OFF'}
+                </span>
+              </button>
             </div>
           )}
 
@@ -2859,41 +2228,13 @@ function CharacterCreatorIntro() {
                 </div>
               </div>
 
-              {/* Musical Theme Instrument */}
-              <div>
-                <div style={{ fontSize: 9.5, color: '#3ff0ff', letterSpacing: '.1em', marginBottom: 4 }}>THEME INSTRUMENT (CLICK TO AUDITION)</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
-                  {SYNTH_INSTRUMENTS.map((ins) => {
-                    const sel = draft.instrument === ins.id;
-                    return (
-                      <button
-                        key={ins.id}
-                        className="clickable btn"
-                        style={{
-                          padding: '5px 8px', textAlign: 'left', fontSize: 9.5,
-                          borderColor: sel ? '#3ff0ff' : '#4d3f66',
-                          color: sel ? '#3ff0ff' : '#e9e6ff',
-                          background: sel ? '#122238' : '#0a0714',
-                        }}
-                        onClick={() => {
-                          sfx.instrumentPreview(ins.id);
-                          updateDraft({ instrument: ins.id });
-                        }}
-                      >
-                        <div style={{ fontWeight: 700 }}>{sel ? '♪ ' : ''}{ins.label}</div>
-                        <div style={{ fontSize: 8.5, color: '#a99dc4' }}>{ins.note}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
           )}
 
           {tab === 'preset' && (
             <div style={{ display: 'grid', gap: 9 }}>
               <div style={{ fontSize: 10, color: '#4dffa0', letterSpacing: '.12em' }}>
-                FIGHTING PRESET (STARTER WEAPON + MOVESET — CLASSLESS SYSTEM)
+                CHOOSE YOUR STARTER WEAPON STYLE
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                 {CLASS_PRESETS.map((pr) => {
@@ -2903,10 +2244,10 @@ function CharacterCreatorIntro() {
                       key={pr.id}
                       className="clickable btn"
                       style={{
-                        textAlign: 'left', padding: '7px 9px',
+                        textAlign: 'left', padding: '8px 10px',
                         borderColor: sel ? '#4dffa0' : '#4d3f66',
                         background: sel ? '#11241c' : '#0a0714',
-                        display: 'grid', gap: 2,
+                        display: 'grid', gap: 3,
                       }}
                       onClick={() => selectPreset(pr.id)}
                     >
@@ -2919,94 +2260,25 @@ function CharacterCreatorIntro() {
                 })}
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
-                <span style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.1em' }}>
-                  ATTRIBUTES (BASE 1 + {trait.statKey.toUpperCase()} +1 RACIAL)
-                </span>
-                <span style={{ fontSize: 10, fontWeight: 700, color: remPts > 0 ? '#4dffa0' : '#a99dc4' }}>
-                  {remPts} PTS LEFT
-                </span>
-              </div>
-
-              <div style={{ display: 'grid', gap: 5 }}>
-                {STAT_KEYS.map((k) => {
-                  const info = STAT_INFO[k];
-                  const racial = trait.statKey === k ? 1 : 0;
-                  const added = draft.allocated[k];
-                  const totalVal = 1 + racial + added;
-                  return (
-                    <div
-                      key={k}
-                      style={{
-                        display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
-                        padding: '5px 8px', background: '#07050e', border: `1px solid ${racial ? info.color : '#2f2745'}`,
-                      }}
-                    >
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 10, color: info.color, fontWeight: 700 }}>
-                          {info.short} · {info.label} {racial > 0 ? '(+1 RACE)' : ''}
-                        </div>
-                        <div style={{ fontSize: 8.5, color: '#a99dc4' }}>{info.desc}</div>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <button
-                          className="clickable btn"
-                          style={{ width: 22, height: 22, padding: 0, fontSize: 12, opacity: added > 0 ? 1 : 0.35 }}
-                          onClick={() => bumpStat(k, -1)}
-                        >
-                          -
-                        </button>
-                        <span style={{ width: 22, textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#e9e6ff' }}>{totalVal}</span>
-                        <button
-                          className="clickable btn"
-                          style={{ width: 22, height: 22, padding: 0, fontSize: 12, borderColor: info.color, color: info.color, opacity: remPts > 0 ? 1 : 0.35 }}
-                          onClick={() => bumpStat(k, 1)}
-                        >
-                          +
-                        </button>
-                      </div>
+              {(() => {
+                const chosen = CLASS_PRESETS.find((p) => p.id === draft.presetId) ?? CLASS_PRESETS[0];
+                const wDef = WEAPONS.find((w) => w.id === chosen.weaponId);
+                const oDef = OFFHANDS.find((o) => o.id === chosen.offhandId);
+                return (
+                  <div style={{ padding: '9px 11px', background: '#07050e', border: '1px solid #4dffa066', display: 'grid', gap: 4, fontSize: 10 }}>
+                    <div style={{ color: '#4dffa0', fontWeight: 700, letterSpacing: '.1em' }}>
+                      EQUIPPED LOADOUT · {chosen.style.toUpperCase()} STANCE
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {tab === 'tags' && (
-            <div style={{ display: 'grid', gap: 9 }}>
-              <div style={{ fontSize: 10, color: '#3ff0ff', letterSpacing: '.12em' }}>
-                CHOOSE 2 BACKGROUND TAGS ({draft.tags.length}/2) — UNLOCKS UNIQUE NPC DIALOGUE &amp; PERKS
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                {CHARACTER_TAGS.map((tg) => {
-                  const sel = draft.tags.includes(tg.id);
-                  return (
-                    <button
-                      key={tg.id}
-                      className="clickable btn"
-                      style={{
-                        textAlign: 'left', padding: '8px 9px',
-                        borderColor: sel ? tg.color : '#4d3f66',
-                        background: sel ? '#18142b' : '#0a0714',
-                        display: 'grid', gap: 2,
-                      }}
-                      onClick={() => toggleTag(tg.id)}
-                    >
-                      <div style={{ fontSize: 11, fontWeight: 700, color: sel ? tg.color : '#e9e6ff' }}>
-                        {sel ? '★ ' : ''}{tg.label}
-                      </div>
-                      <div style={{ fontSize: 9, color: '#cfc6e8', lineHeight: 1.35 }}>{tg.perk}</div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div style={{ padding: '8px 10px', background: '#07050e', border: '1px solid #3ff0ff55', display: 'grid', gap: 4, fontSize: 10 }}>
-                <div style={{ color: '#ffc95c', fontWeight: 700, letterSpacing: '.1em' }}>READY FOR ROME-CACHE · QUICK CONTROLS</div>
-                <div style={{ color: '#cfc6e8' }}>
-                  <b>[WASD]</b> Run · <b>[V]</b> Summon Light-Cycle · <b>[T]</b> Greet NPCs (Use your Tags!) · <b>[C]</b> Atelier · <b>[ENTER]</b> Colosseum
-                </div>
-              </div>
+                    <div style={{ color: '#e9e6ff' }}>
+                      Main Hand: <span style={{ color: '#ffc95c' }}>{wDef?.name ?? chosen.weaponId}</span>
+                      {' · '}Off-Hand: <span style={{ color: '#3ff0ff' }}>{oDef?.name ?? chosen.offhandId}</span>
+                    </div>
+                    <div style={{ color: '#a99dc4', fontSize: 9.5 }}>
+                      Win Purge Grid bouts to stack Undefeated Momentum buffs and upgrade your steel to Mk.V at the Stack Forge.
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>
@@ -3052,40 +2324,28 @@ function CharacterCreatorIntro() {
 
 export function HUD() {
   const near = useGame((s) => s.near);
-  const nearEchoId = useGame((s) => s.nearEchoId);
   const nearBossId = useGame((s) => s.nearBossId);
-  const activeEchoId = useGame((s) => s.activeEchoId);
   const nearColosseumId = useGame((s) => s.nearColosseumId);
-  const nearSpecialShrine = useGame((s) => s.nearSpecialShrine);
-  const activeStoryId = useGame((s) => s.activeStoryId);
-  const activeSpecialModal = useGame((s) => s.activeSpecialModal);
   const panel = useGame((s) => s.panel);
-  const atlasOpen = useGame((s) => s.atlasOpen);
   const scene = useGame((s) => s.scene);
   const currentRegionName = useGame((s) => s.currentRegionName);
   const arrestPrompt = useGame((s) => s.arrestPrompt);
-  const inJail = useGame((s) => s.inJail);
   const onCycle = useGame((s) => s.onCycle);
   const weaponDrawn = useGame((s) => s.weaponDrawn);
   const nearNpc = useGame((s) => s.nearNpc);
   const introCompleted = useGame((s) => s.introCompleted);
-  const station = near && near !== 'board' ? STATIONS.find((s) => s.id === near) : null;
-  const nearEcho = nearEchoId ? MEMORY_ECHOES.find((e) => e.id === nearEchoId) : null;
+  const station = near ? STATIONS.find((s) => s.id === near) : null;
   const nearBoss = nearBossId ? DERELICT_BOSSES.find((b) => b.id === nearBossId) : null;
   const nearCol = nearColosseumId ? COLOSSEUMS.find((c) => c.id === nearColosseumId) : null;
-  const modalOpen = Boolean(panel || atlasOpen || activeEchoId || activeStoryId || activeSpecialModal || arrestPrompt || inJail);
+  const modalOpen = Boolean(panel || arrestPrompt);
 
-  const hint = nearEcho
-    ? { color: nearEcho.color, text: `[ENTER] DECRYPT MEMORY ECHO · ${nearEcho.title}` }
-    : nearBoss
-      ? { color: nearBoss.color, text: `[ENTER] CHALLENGE WILD BOSS · ${nearBoss.name}` }
-      : nearSpecialShrine
-        ? { color: '#ffd866', text: `[ENTER] ${nearSpecialShrine === 'v01' ? 'WIREFRAME ANOMALY' : 'RESTORE TERMINAL'}` }
-        : nearCol
-          ? { color: nearCol.color, text: `[ENTER] ENTER ${nearCol.name}` }
-          : station
-            ? { color: station.color, text: `[ENTER] ${station.verb}` }
-            : null;
+  const hint = nearBoss
+    ? { color: nearBoss.color, text: `[ENTER] CHALLENGE WILD BOSS · ${nearBoss.name}` }
+    : nearCol
+      ? { color: nearCol.color, text: `[ENTER] ENTER ${nearCol.name}` }
+      : station
+        ? { color: station.color, text: `[ENTER] ${station.verb}` }
+        : null;
 
   const activeColosseumId = useGame((s) => s.activeColosseumId);
   const activeCol = COLOSSEUMS.find((c) => c.id === activeColosseumId) ?? COLOSSEUMS[0];
@@ -3107,7 +2367,7 @@ export function HUD() {
               <KeyCap k="SPACE" label="Drift/Boost" />
               <KeyCap k="LMB" label="Dismount Cleave" />
               <KeyCap k="V" label="Dismount" />
-              <KeyCap k="M" label="Atlas" />
+              <KeyCap k="C" label="Gear & Atelier" />
             </>
           ) : weaponDrawn ? (
             <>
@@ -3115,22 +2375,21 @@ export function HUD() {
               <KeyCap k="SHIFT" label="Parry" />
               <KeyCap k="TAB" label="Lock" />
               <KeyCap k="E" label="Execute" />
+              <KeyCap k="H" label="Restore" />
               <KeyCap k="X" label="Sheathe" />
             </>
-          ) : nearNpc ? (
+          ) : nearNpc && nearNpc.hostile ? (
             <>
-              <KeyCap k="T" label="Greet" />
-              <KeyCap k="G" label="Provoke" />
               <KeyCap k="X" label="Draw Blade" />
-              <KeyCap k="C" label="Atelier" />
+              <KeyCap k="C" label="Gear & Atelier" />
             </>
           ) : (
             <>
               <KeyCap k="WASD" label="Move" />
               <KeyCap k="V" label="Cycle" />
               <KeyCap k="C" label="Gear & Atelier" />
-              <KeyCap k="M" label="Atlas" />
               <KeyCap k="X" label="Blade" />
+              <KeyCap k="H" label="Restore" />
               {hint && <KeyCap k="ENTER" label="Interact" />}
             </>
           )}
@@ -3138,9 +2397,6 @@ export function HUD() {
       )}
       {showIntro && <CharacterCreatorIntro />}
       <StationPanel />
-      <WorldAtlasPanel />
-      <MemoryEchoModal />
-      <StoryAndProtocolModal />
       <ArenaHud />
     </div>
   );

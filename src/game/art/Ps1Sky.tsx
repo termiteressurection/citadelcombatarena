@@ -26,12 +26,12 @@ export function Ps1Sky({
     const isPurge = mood === 'city_purge';
     const isCity = mood === 'city_cycle' || isPurge;
 
-    const zenith = new THREE.Color(isMorning ? '#131b36' : isPurge ? '#120e24' : isCity ? '#131b36' : '#120f24');
+    const zenith = new THREE.Color(isMorning ? '#34476e' : isPurge ? '#32294a' : isCity ? '#2e3b5e' : '#302948');
     const mid = new THREE.Color(
-      isMorning ? '#445d8c' : isPurge ? '#2e2248' : isCity ? '#2b416e' : mood === 'arena' ? '#281e3e' : '#241e3c',
+      isMorning ? '#5873a0' : isPurge ? '#4c3f6b' : isCity ? '#47608c' : mood === 'arena' ? '#44385c' : '#3f3659',
     );
     const horizon = new THREE.Color(
-      isMorning ? '#cfa082' : isPurge ? '#8c4c5a' : isCity ? '#8e7b86' : mood === 'arena' ? '#7a4648' : '#584468',
+      isMorning ? '#dab296' : isPurge ? '#aa6f7e' : isCity ? '#a6939f' : mood === 'arena' ? '#966266' : '#786388',
     );
     const tmp = new THREE.Color();
 
@@ -60,7 +60,7 @@ export function Ps1Sky({
   const isPurge = mood === 'city_purge';
   const isCity = mood === 'city_cycle' || isPurge;
 
-  const silColor = isPurge ? '#241936' : isCity ? '#1c2038' : mood === 'arena' ? '#22182b' : '#1d1832';
+  const silColor = isPurge ? '#423558' : isCity ? '#383f5c' : mood === 'arena' ? '#3e324a' : '#393352';
   const rimColor = isPurge ? '#c9627a' : isCity ? '#5cb4c2' : '#9482c4';
   const coreColor = isMorning ? '#ffe8b8' : isPurge ? '#ffd0a0' : isCity ? '#d8eff5' : '#f4ecd2';
   const haloColor = isPurge ? '#d47c8c' : isCity ? '#7ac0cc' : '#dfb76a';

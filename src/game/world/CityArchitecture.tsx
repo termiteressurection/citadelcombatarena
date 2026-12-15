@@ -115,7 +115,7 @@ function windowColor(idx: number, seed: number): string {
   if (h > 0.62) return '#ffde8a'; // warm lit amber interior
   if (h > 0.48) return '#fff1c4'; // cozy cream room light
   if (h > 0.36) return '#94e4ff'; // cool interior office pane
-  return h > 0.18 ? '#23384f' : '#18283a'; // dark reflective twilight glass
+  return h > 0.18 ? '#44607c' : '#364f68'; // muted twilight slate glass
 }
 
 function addFacadeWindows(
@@ -213,7 +213,7 @@ export function getArchGeos(): ArchGeoBundle {
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(0.22, 0.12, 0.016);
     dummy.updateMatrix();
-    arcWinPieces.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: '#1b181c' });
+    arcWinPieces.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: '#383034' });
     // Lit transom over door + flanking storefront shop windows
     dummy.position.set(0, 0.145, sz * 0.688);
     dummy.scale.set(0.24, 0.032, 0.014);
@@ -319,7 +319,7 @@ export function getArchGeos(): ArchGeoBundle {
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(0.24, 0.115, 0.016);
     dummy.updateMatrix();
-    tenWinPieces.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: '#1b171b' });
+    tenWinPieces.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: '#383034' });
     for (const sx of [-0.38, 0.38] as const) {
       dummy.position.set(sx, 0.085, sz * 0.576);
       dummy.scale.set(0.32, 0.085, 0.014);
@@ -684,22 +684,22 @@ export function DenseCityDistrict({
         color: wallTint,
         vertexColors: true,
         map: cloneTex(getPs1Texture('building_tower'), 1, 1),
-        emissive: '#1e1914',
-        emissiveIntensity: 0.16,
+        emissive: '#2c251e',
+        emissiveIntensity: 0.22,
       }),
       t: makePs1Material({
         color: wallTint,
         vertexColors: true,
         map: cloneTex(getPs1Texture('building_tenement'), 1, 1),
-        emissive: '#1e1914',
-        emissiveIntensity: 0.16,
+        emissive: '#2c251e',
+        emissiveIntensity: 0.22,
       }),
       s: makePs1Material({
         color: wallTint,
         vertexColors: true,
         map: cloneTex(getPs1Texture('building_spire'), 1, 1),
-        emissive: '#1e1914',
-        emissiveIntensity: 0.16,
+        emissive: '#2c251e',
+        emissiveIntensity: 0.22,
       }),
     }),
     [wallTint],
@@ -721,7 +721,7 @@ export function DenseCityDistrict({
     [],
   );
   const ringRoadMat = useMemo(
-    () => patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#1d212a' })),
+    () => patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#3e4454' })),
     [],
   );
   const ringBorderMat = useMemo(

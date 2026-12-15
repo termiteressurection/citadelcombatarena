@@ -158,7 +158,7 @@ export function RomanCacheLandmarks() {
     const brickTex = cloneTex(getPs1Texture('armor_plate'), 4, 2);
     return {
       stone: makeRelicMaterial({ color: '#ded4c3', map: stoneTex, matcap: 'obsidian', matcapStrength: 0.34, emissive: '#1e1812', emissiveIntensity: 0.24 }),
-      darkStone: makeRelicMaterial({ color: '#453c36', map: brickTex, matcap: 'obsidian', matcapStrength: 0.44, emissive: '#120e0b', emissiveIntensity: 0.22 }),
+      darkStone: makeRelicMaterial({ color: '#625750', map: brickTex, matcap: 'obsidian', matcapStrength: 0.36, emissive: '#221c18', emissiveIntensity: 0.24 }),
       marble: makeRelicMaterial({ color: '#ede5d6', map: stoneTex, matcap: 'steel', matcapStrength: 0.3, emissive: '#241e16', emissiveIntensity: 0.26 }),
       gold: makeRelicMaterial({ color: '#ffd880', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.82, emissive: '#785212', emissiveIntensity: 0.28 }),
       water: makePs1Material({ color: '#9cf6ff', map: waterTex, emissive: '#1ec4e8', emissiveIntensity: 0.65 }),
@@ -167,8 +167,8 @@ export function RomanCacheLandmarks() {
       amber: makeCurvedBasicMaterial({ color: '#ff8a3d' }),
       emerald: makeCurvedBasicMaterial({ color: '#4dffa0' }),
       goldHolo: makeCurvedBasicMaterial({ color: '#ffd866' }),
-      navonaFloor: patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#222632' })),
-      appiaFloor: patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#252330' })),
+      navonaFloor: patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#444b5e' })),
+      appiaFloor: patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#47445a' })),
       waterTex,
     };
   }, []);
@@ -225,7 +225,7 @@ export function RomanCacheLandmarks() {
         <mesh position={[0, 10.2, 0]} material={mats.gold}><boxGeometry args={[16.2, 0.55, 2.85]} /></mesh>
         <mesh position={[0, 8.95, 1.32]} material={mats.cyan}><boxGeometry args={[14.8, 0.16, 0.12]} /></mesh>
         <mesh position={[0, 8.95, -1.32]} material={mats.mag}><boxGeometry args={[14.8, 0.16, 0.12]} /></mesh>
-        <SpriteText position={[0, 11.6, 0]} fontSize={0.44} hideWithin={5} fadeBeyond={55} maxWorldWidth={6.5} color="#ffd866" outlineWidth={0.04} outlineColor="#05030a">
+        <SpriteText position={[0, 11.6, 0]} fontSize={0.44} hideWithin={5} fadeBeyond={55} maxWorldWidth={6.5} color="#ffd866" outlineWidth={0.04} outlineColor="#252036">
           VIA DEI FORI IMPERIALI
         </SpriteText>
       </group>
@@ -265,7 +265,7 @@ export function RomanCacheLandmarks() {
           <mesh position={[0, 9.45, 0]} material={mats.cyan} frustumCulled={false}>
             <boxGeometry args={[26.5, 0.24, 3.35]} />
           </mesh>
-          <SpriteText position={[0, 14.0, 0]} fontSize={0.55} hideWithin={6} fadeBeyond={75} maxWorldWidth={8.5} color={g.color} outlineWidth={0.05} outlineColor="#05030a">
+          <SpriteText position={[0, 14.0, 0]} fontSize={0.55} hideWithin={6} fadeBeyond={75} maxWorldWidth={8.5} color={g.color} outlineWidth={0.05} outlineColor="#252036">
             {g.name}
           </SpriteText>
         </group>
@@ -330,7 +330,7 @@ export function RomanCacheLandmarks() {
         <mesh ref={obeliskOrb} position={[0, 17.6, 0]} material={mats.goldHolo}>
           <octahedronGeometry args={[0.78, 0]} />
         </mesh>
-        <SpriteText position={[0, 19.4, 0]} fontSize={0.5} hideWithin={5} fadeBeyond={60} maxWorldWidth={7} color="#ffc95c" outlineWidth={0.05} outlineColor="#05030a">
+        <SpriteText position={[0, 19.4, 0]} fontSize={0.5} hideWithin={5} fadeBeyond={60} maxWorldWidth={7} color="#ffc95c" outlineWidth={0.05} outlineColor="#252036">
           PIAZZA NAVONA · VAULT CIRCUS
         </SpriteText>
       </group>
@@ -350,7 +350,7 @@ export function RomanCacheLandmarks() {
             <mesh position={[0, 6.9, 0]} material={mats.amber}><octahedronGeometry args={[0.68, 0]} /></mesh>
           </group>
         ))}
-        <SpriteText position={[0, 9.2, 0]} fontSize={0.48} hideWithin={5} fadeBeyond={55} maxWorldWidth={6.8} color="#ff8a3d" outlineWidth={0.05} outlineColor="#05030a">
+        <SpriteText position={[0, 9.2, 0]} fontSize={0.48} hideWithin={5} fadeBeyond={55} maxWorldWidth={6.8} color="#ff8a3d" outlineWidth={0.05} outlineColor="#252036">
           CIRCUS MAXIMUS · STACK FORGE
         </SpriteText>
       </group>
@@ -375,7 +375,7 @@ export function RomanCacheLandmarks() {
           <mesh position={[0, 8.0, 0]} material={idx % 2 === 0 ? mats.mag : mats.cyan}><octahedronGeometry args={[0.42, 0]} /></mesh>
         </group>
       ))}
-      <SpriteText position={[103, 9.6, 103]} fontSize={0.48} hideWithin={5} fadeBeyond={55} maxWorldWidth={6.5} color="#ff4fd8" outlineWidth={0.05} outlineColor="#05030a">
+      <SpriteText position={[103, 9.6, 103]} fontSize={0.48} hideWithin={5} fadeBeyond={55} maxWorldWidth={6.5} color="#ff4fd8" outlineWidth={0.05} outlineColor="#252036">
         VIA APPIA · NEON PROMENADE
       </SpriteText>
 
@@ -394,7 +394,7 @@ export function RomanCacheLandmarks() {
         ))}
         <mesh position={[0, 7.6, 0]} material={mats.marble}><boxGeometry args={[14.8, 1.4, 2.0]} /></mesh>
         <mesh position={[0, 8.45, 0]} material={mats.emerald}><boxGeometry args={[15.2, 0.25, 2.15]} /></mesh>
-        <SpriteText position={[0, 10.0, 0]} fontSize={0.46} hideWithin={5} fadeBeyond={52} maxWorldWidth={6.4} color="#4dffa0" outlineWidth={0.05} outlineColor="#05030a">
+        <SpriteText position={[0, 10.0, 0]} fontSize={0.46} hideWithin={5} fadeBeyond={52} maxWorldWidth={6.4} color="#4dffa0" outlineWidth={0.05} outlineColor="#252036">
           ESQUILINO · SWAP-ALLEYS
         </SpriteText>
       </group>

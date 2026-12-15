@@ -1174,12 +1174,16 @@ export function stepSpringChain(links: SpringLinkState[], params: SpringChainPar
 export interface GladiatorAnimRuntime {
   phase: number;
   breathPhase: number;
-  prevSinL: number;
   prevMoveMag: number;
   stopSettleT: number;
   prevChestYaw: number;
   chestYawVel: number;
-  skidDust: boolean;
+  footLShadowX: number;
+  footLShadowZ: number;
+  footLGround01: number;
+  footRShadowX: number;
+  footRShadowZ: number;
+  footRGround01: number;
   capeChain: SpringLinkState[];
   tailChain: SpringLinkState[];
   ribbonLChain: SpringLinkState[];
@@ -1191,12 +1195,16 @@ export function createGladiatorAnimRuntime(): GladiatorAnimRuntime {
   return {
     phase: 0,
     breathPhase: 0,
-    prevSinL: 0,
     prevMoveMag: 0,
     stopSettleT: 0,
     prevChestYaw: 0,
     chestYawVel: 0,
-    skidDust: false,
+    footLShadowX: 0.095,
+    footLShadowZ: 0,
+    footLGround01: 1,
+    footRShadowX: -0.095,
+    footRShadowZ: 0,
+    footRGround01: 1,
     capeChain: createSpringChain(3),
     tailChain: createSpringChain(3),
     ribbonLChain: createSpringChain(2),
@@ -1397,8 +1405,6 @@ export function evaluateLocomotion(
   const cosP = Math.cos(phase);
   const breath = Math.sin(runtime.breathPhase);
 
-  runtime.skidDust = false;
-
   const strafeDominance = moveMag > 0.08
     ? THREE.MathUtils.clamp((Math.abs(lvx) - Math.abs(lvz) * 0.65) / Math.max(0.25, moveMag), 0, 1)
     : 0;
@@ -1443,6 +1449,17 @@ export function evaluateLocomotion(
   const footLZ_local = footL.travel * travelDirZ;
   const footRX_local = footR.travel * travelDirX - footXBase;
   const footRZ_local = footR.travel * travelDirZ;
+
+  // Ground-contact foot coordinates & proximity for per-boot contact shadows
+  const airProx = Math.max(0, 1 - Math.max(0, input.airY) / 0.35);
+  const lProxWalk = THREE.MathUtils.clamp(1 - (footL.ankleY - ANKLE_GROUND_Y) / 0.18, 0, 1);
+  const rProxWalk = THREE.MathUtils.clamp(1 - (footR.ankleY - ANKLE_GROUND_Y) / 0.18, 0, 1);
+  runtime.footLShadowX = HIP_OFFSET_X + THREE.MathUtils.lerp(stanceW * 0.25, footLX_local, gaitScale);
+  runtime.footLShadowZ = footLZ_local * gaitScale;
+  runtime.footLGround01 = THREE.MathUtils.lerp(1, lProxWalk, gaitScale) * airProx;
+  runtime.footRShadowX = -HIP_OFFSET_X + THREE.MathUtils.lerp(-stanceW * 0.25, footRX_local, gaitScale);
+  runtime.footRShadowZ = footRZ_local * gaitScale;
+  runtime.footRGround01 = THREE.MathUtils.lerp(1, rProxWalk, gaitScale) * airProx;
 
   // Clamp pelvisY against the max reach of the lower supporting foot so boots never pull off the floor
   if (gaitScale > 0.15) {
@@ -1938,6 +1955,8 @@ export function evaluateGladiatorPose(
 
   // Seated Akira / Tron Light-Cycle riding pose
   if (input.ridingCycle) {
+    runtime.footLGround01 = 0;
+    runtime.footRGround01 = 0;
     copyRigPose(out, createDefaultRigPose());
     const spd01 = THREE.MathUtils.clamp(input.cycleSpeed01, 0, 1);
     const lean = THREE.MathUtils.clamp(input.cycleLean, -0.6, 0.6);

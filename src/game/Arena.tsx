@@ -31,7 +31,7 @@ import {
 import type { HairKind } from './rpg/characterCreation';
 import type { DemonHornStyle, SpeciesId } from './rpg/species';
 import type { RaceId } from './world/races';
-import { buildPlayerMods } from './rpg/stats';
+import { buildPlayerMods, DEFAULT_STATS } from './rpg/stats';
 import type { FightCard } from './rpg/quests';
 import { DERELICT_BOSSES } from './world/derelictBosses';
 import { COLOSSEUMS, type CapitalId } from './world/universe';
@@ -170,7 +170,7 @@ function newWorld(
   } else {
     const playerGear = queryStyle ? gearFromStyle(queryStyle) : resolveLoadout(gs.loadout, gs.gearLevels);
     upgradeGlow = Math.max(0, (playerGear.avgUpgradeTier - 1) / 4);
-    const mods = buildPlayerMods(gs.stats, playerGear, gs.dailyBuffs, modsFor(boons));
+    const mods = buildPlayerMods(DEFAULT_STATS, playerGear, [], modsFor(boons), gs.winStreak);
     const player = makeFighter(0, 'player', -4.2, 0, mods, queryStyle ?? gs.style, playerGear);
     player.yaw = Math.PI / 2;
     player.stats = { ...player.stats, color: dyeHex, name: gs.playerHandle || player.stats.name };
@@ -1090,11 +1090,11 @@ export function ArenaRing() {
 const CROWD_COLORS = ['#3ff0ff', '#ff4fd8', '#ffc95c', '#a78bfa', '#4dffa0'];
 
 export const ARENA_THEME: Record<CapitalId, { bg: string; fog: string; hemi: string; key: string; fill: string; brazier: string }> = {
-  cache_city: { bg: '#151029', fog: '#22173a', hemi: '#aba0e6', key: '#ffe4bd', fill: '#80d4ff', brazier: '#3ff0ff' },
-  drift_bazaars: { bg: '#26140c', fog: '#3b1f10', hemi: '#ffcc8c', key: '#ffe09e', fill: '#ff9d57', brazier: '#ffc95c' },
-  cold_vaults: { bg: '#101430', fog: '#1c224f', hemi: '#cbc4ff', key: '#f5f8ff', fill: '#b8a0ff', brazier: '#a78bfa' },
-  rust_citadel: { bg: '#260a12', fog: '#3d0e1a', hemi: '#ff8591', key: '#ffb091', fill: '#ff5270', brazier: '#ff3b5c' },
-  kernel_spire: { bg: '#1f1a0d', fog: '#332a14', hemi: '#ffefb3', key: '#fffae6', fill: '#ffe07d', brazier: '#ffd866' },
+  cache_city: { bg: '#2e2845', fog: '#42385c', hemi: '#aba0e6', key: '#ffe4bd', fill: '#80d4ff', brazier: '#3ff0ff' },
+  drift_bazaars: { bg: '#473124', fog: '#614432', hemi: '#ffcc8c', key: '#ffe09e', fill: '#ff9d57', brazier: '#ffc95c' },
+  cold_vaults: { bg: '#2a3154', fog: '#3e4770', hemi: '#cbc4ff', key: '#f5f8ff', fill: '#b8a0ff', brazier: '#a78bfa' },
+  rust_citadel: { bg: '#47242e', fog: '#633240', hemi: '#ff8591', key: '#ffb091', fill: '#ff5270', brazier: '#ff3b5c' },
+  kernel_spire: { bg: '#3d3624', fog: '#594f36', hemi: '#ffefb3', key: '#fffae6', fill: '#ffe07d', brazier: '#ffd866' },
 };
 
 export function ArenaStands({ w, accentColor }: { w?: { shake: number; fighters: { comboStep?: number }[]; phase: string }; accentColor: string }) {
@@ -1565,7 +1565,7 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
     <>
       <color attach="background" args={[theme.bg]} />
       <fog attach="fog" args={[theme.fog, 24, 78]} />
-      <hemisphereLight args={[theme.hemi, '#4a2e22', 1.15]} />
+      <hemisphereLight args={[theme.hemi, '#684c40', 1.35]} />
       <directionalLight
         castShadow
         position={[18, 30, 14]}

@@ -24,14 +24,13 @@ import { DashGhosts, GhostPool, ImpactFlashes, ImpactPool, ShardPool, SlashPool,
 import { WeaponMesh } from './art/WeaponMesh';
 import { getWeaponModel } from './art/weaponModels';
 import { type ArmorKey } from './arena/styles';
-import { buildPlayerMods } from './rpg/stats';
+import { buildPlayerMods, DEFAULT_STATS } from './rpg/stats';
 import { gearFromStyle, resolveLoadout } from './rpg/items';
 import { resolveDyeHex, resolveTrailHex, resolveTrimHex } from './rpg/cosmetics';
 import { resolveSpeciesScale } from './rpg/species';
-import { COMPANIONS, type CompanionDef } from './rpg/stories';
 import { clampBounds, resolveBoxes, resolveCircles } from './world/colliders';
 import {
-  AQUEDUCT_PIERS, AQUEDUCT_YAW, BASIN, CITY_TOWERS, COLUMNS, JAIL_CELL,
+  AQUEDUCT_PIERS, AQUEDUCT_YAW, BASIN, CITY_TOWERS, COLUMNS,
   nearestStation,
 } from './world/layout';
 import {
@@ -40,11 +39,10 @@ import {
 } from './world/universe';
 import { nearestDerelictBoss } from './world/derelictBosses';
 import { quarterAt, RACE_LIST } from './world/races';
-import { boostRingsNear, nearestMemoryEcho } from './world/MemoryWoods';
+import { boostRingsNear } from './world/MemoryWoods';
 import { InfiniteCurvedFloor, NearestColosseumBeacon, StreamingSettlements } from './world/WorldRenderer';
 import {
-  advanceNpcSchedule, antagonizeNpc, createCityPopulation, greetNpc, pickCityPoint,
-  stepNpcTrafficYield, triggerStreetEvent, type CityNpc,
+  createCityPopulation, pickCityPoint, triggerStreetEvent, type CityNpc,
 } from './world/citizens';
 import { CityCrowds, CitySkyTraffic } from './world/CityCrowds';
 import { CACHE_CITY_OUTER_R, CitySearchlights, DenseCityDistrict } from './world/CityArchitecture';
@@ -94,9 +92,9 @@ function NeonCityFloor() {
     const waterTex = cloneTex(getPs1Texture('water'), 2, 4);
     const waterMat = makePs1Material({ color: '#ffffff', map: waterTex, emissive: '#22c8e8', emissiveIntensity: 0.55 });
     return {
-      plaza: makePs1Material({ color: '#505868', map: cloneTex(getPs1Texture('grid'), 22, 22), emissive: '#0b0e16', emissiveIntensity: 0.08 }),
-      avenue: makePs1Material({ color: '#cfc5b4', map: cloneTex(getPs1Texture('marble_silicon'), 2, 28), emissive: '#1c1824', emissiveIntensity: 0.06 }),
-      cross: makePs1Material({ color: '#cfc5b4', map: cloneTex(getPs1Texture('marble_silicon'), 16, 1), emissive: '#1c1824', emissiveIntensity: 0.06 }),
+      plaza: makePs1Material({ color: '#788296', map: cloneTex(getPs1Texture('grid'), 22, 22), emissive: '#202636', emissiveIntensity: 0.16 }),
+      avenue: makePs1Material({ color: '#d8cfc0', map: cloneTex(getPs1Texture('marble_silicon'), 2, 28), emissive: '#2a2520', emissiveIntensity: 0.12 }),
+      cross: makePs1Material({ color: '#d8cfc0', map: cloneTex(getPs1Texture('marble_silicon'), 16, 1), emissive: '#2a2520', emissiveIntensity: 0.12 }),
       cyanStrip: makeCurvedBasicMaterial({ color: '#5caeb8' }),
       magStrip: makeCurvedBasicMaterial({ color: '#d4a254' }),
       goldHolo: makeCurvedBasicMaterial({ color: '#e8c474' }),
@@ -268,14 +266,14 @@ function NightCityArchitecture() {
     return {
       tower: towerConcrete,
       towerMats: [towerTerracotta, towerSandstone, towerConcrete, towerBrick, towerLimestone],
-      podium: makePs1Material({ color: '#585049', map: cloneTex(getPs1Texture('building_podium'), 2, 1), emissive: '#12100d', emissiveIntensity: 0.12 }),
-      cornice: makePs1Material({ color: '#ddd4c4', emissive: '#1e1a14', emissiveIntensity: 0.12 }),
-      rooftop: makePs1Material({ color: '#706d68', emissive: '#121210', emissiveIntensity: 0.10 }),
+      podium: makePs1Material({ color: '#726860', map: cloneTex(getPs1Texture('building_podium'), 2, 1), emissive: '#221e1a', emissiveIntensity: 0.16 }),
+      cornice: makePs1Material({ color: '#e5ddd0', emissive: '#28231c', emissiveIntensity: 0.14 }),
+      rooftop: makePs1Material({ color: '#85817b', emissive: '#201e1c', emissiveIntensity: 0.14 }),
       winWarm: makeCurvedBasicMaterial({ color: '#ffdf90' }),
       winSoft: makeCurvedBasicMaterial({ color: '#ffecc2' }),
       winCool: makeCurvedBasicMaterial({ color: '#96e8ff' }),
-      winDark: makeCurvedBasicMaterial({ color: '#1e3044' }),
-      doorDark: makeCurvedBasicMaterial({ color: '#171315' }),
+      winDark: makeCurvedBasicMaterial({ color: '#344d66' }),
+      doorDark: makeCurvedBasicMaterial({ color: '#352e34' }),
       awningA: makePs1Material({ color: '#b84238', emissive: '#220b09', emissiveIntensity: 0.15 }),
       awningB: makePs1Material({ color: '#2d786c', emissive: '#091b18', emissiveIntensity: 0.15 }),
       awningC: makePs1Material({ color: '#c48832', emissive: '#221708', emissiveIntensity: 0.15 }),
@@ -586,10 +584,6 @@ function syncGladiatorView(h: GladiatorHandle, f: Fighter, stanceTarget: number,
 
 function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
   const g = useRef<GladiatorHandle>(null!);
-  const npcBikeRef = useRef<THREE.Group>(null!);
-  const parkedBikeRef = useRef<THREE.Group>(null!);
-  const wheelFRef = useRef<THREE.Mesh>(null!);
-  const wheelRRef = useRef<THREE.Mesh>(null!);
   const labelGroup = useRef<THREE.Group>(null!);
   const limbPose = useRef<LimbPose>(makeLimbPose());
   const armorPose = useRef<Record<ArmorKey, boolean>>({ helm: true, pauldron: true, shield: true });
@@ -597,14 +591,7 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
     visible: false, text: npc.filename, color: npc.color,
   });
 
-  const bikeMats = useMemo(() => ({
-    hull: makePs1Material({ color: '#1e284d', map: getPs1Texture('conduit'), emissive: '#102446', emissiveIntensity: 0.45 }),
-    trim: makeCurvedBasicMaterial({ color: npc.color }),
-    core: makeCurvedBasicMaterial({ color: '#e8fbff' }),
-  }), [npc.color]);
-
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
+  useFrame(() => {
     const h = g.current;
     if (!h) return;
     for (const k of LIMB_KEYS) {
@@ -618,7 +605,6 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
     h.pose.armor = armorPose.current;
 
     if (npc.mood === 'dead') {
-      if (npcBikeRef.current) npcBikeRef.current.visible = false;
       const rem = npc.collapseT ?? 0;
       if (rem > 0) {
         h.group.visible = true;
@@ -632,40 +618,19 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
       return;
     }
     const armed = npc.mood === 'hostile' || npc.role === 'corrupted';
-    const riding = npc.onVehicle && npc.mood === 'calm';
-    syncGladiatorView(h, npc.fighter, armed ? 1 : riding ? 0.65 : 0, npc.gear.speedMul);
-    const npcSpd = Math.hypot(npc.fighter.vx, npc.fighter.vz);
-    h.pose.ridingCycle = riding;
-    h.pose.cycleLean = riding ? npc.vehicleLean : 0;
-    h.pose.cycleSpeed01 = riding ? THREE.MathUtils.clamp(npcSpd / 14, 0, 1) : 0;
+    syncGladiatorView(h, npc.fighter, armed ? 1 : 0, npc.gear.speedMul);
+    h.pose.ridingCycle = false;
+    h.pose.cycleLean = 0;
+    h.pose.cycleSpeed01 = 0;
     h.pose.cycleTurbo = false;
     h.pose.cycleDrift = false;
-
-    if (npcBikeRef.current) {
-      npcBikeRef.current.visible = riding;
-      if (riding) {
-        npcBikeRef.current.position.set(npc.x, 0, npc.z);
-        npcBikeRef.current.rotation.set(0, npc.yaw, npc.vehicleLean);
-        const wSpin = npcSpd * dt * 1.45;
-        if (wheelFRef.current) wheelFRef.current.rotation.x += wSpin;
-        if (wheelRRef.current) wheelRRef.current.rotation.x += wSpin;
-      }
-    }
-    if (parkedBikeRef.current) {
-      const showParked = !riding && Boolean(npc.parkedCycle) && npc.mood === 'calm';
-      parkedBikeRef.current.visible = showParked;
-      if (showParked && npc.parkedCycle) {
-        parkedBikeRef.current.position.set(npc.parkedCycle.x, 0, npc.parkedCycle.z);
-        parkedBikeRef.current.rotation.set(0, npc.parkedCycle.yaw, 0.16);
-      }
-    }
 
     if (labelGroup.current) labelGroup.current.position.set(npc.x, 0, npc.z);
     const pdx = npc.x - playerPos.current.x;
     const pdz = npc.z - playerPos.current.z;
-    const nearPlayer = pdx * pdx + pdz * pdz < 18 * 18;
-    const desiredVis = armed || npc.role === 'enforcer' || npc.role === 'gladiator' || riding || nearPlayer;
-    const text = armed ? `${npc.filename} [!]` : npc.filename;
+    const nearPlayer = pdx * pdx + pdz * pdz < 14 * 14;
+    const desiredVis = armed || npc.role === 'enforcer' || (npc.role === 'gladiator' && nearPlayer);
+    const text = armed ? `${npc.filename} [!]` : npc.role === 'enforcer' ? `SYSWATCH · ${npc.filename}` : npc.filename;
     const col = armed ? '#ff4f6d' : npc.color;
     if (desiredVis !== labelInfo.visible || (desiredVis && (text !== labelInfo.text || col !== labelInfo.color))) {
       setLabelInfo({ visible: desiredVis, text, color: col });
@@ -675,44 +640,6 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
   const armed = npc.mood === 'hostile' || npc.role === 'enforcer' || npc.role === 'corrupted';
   return (
     <group>
-      <group ref={npcBikeRef} visible={false}>
-        <mesh position={[0, 0.44, 0]} material={bikeMats.hull}><boxGeometry args={[0.52, 0.34, 2.2]} /></mesh>
-        <mesh position={[0, 0.66, 0.42]} rotation={[0.24, 0, 0]} material={bikeMats.hull}><boxGeometry args={[0.48, 0.24, 1.05]} /></mesh>
-        <mesh position={[0, 0.78, 0.55]} rotation={[0.42, 0, 0]} material={bikeMats.trim}><boxGeometry args={[0.38, 0.12, 0.68]} /></mesh>
-        {/* Steering clip-on handlebars + twin footpegs for seated NPC PS1 riders */}
-        <mesh position={[0, 0.84, 0.46]} material={bikeMats.hull}><boxGeometry args={[0.56, 0.04, 0.05]} /></mesh>
-        {([-0.30, 0.30] as const).map((gx) => (
-          <mesh key={`nb-grip-${gx}`} position={[gx, 0.82, 0.42]} rotation={[0.1, gx > 0 ? -0.22 : 0.22, Math.PI / 2]} material={bikeMats.trim}>
-            <cylinderGeometry args={[0.024, 0.024, 0.14, 6]} />
-          </mesh>
-        ))}
-        {([-0.30, 0.30] as const).map((px) => (
-          <mesh key={`nb-peg-${px}`} position={[px, 0.30, -0.20]} rotation={[0, 0, Math.PI / 2]} material={bikeMats.core}>
-            <cylinderGeometry args={[0.02, 0.02, 0.13, 6]} />
-          </mesh>
-        ))}
-        {([-0.22, 0.22] as const).map((lx) => (
-          <mesh key={lx} position={[lx, 0.48, 0]} material={bikeMats.trim}><boxGeometry args={[0.08, 0.09, 2.05]} /></mesh>
-        ))}
-        <mesh ref={wheelFRef} position={[0, 0.4, 0.98]} rotation={[0, 0, Math.PI / 2]} material={bikeMats.trim}>
-          <cylinderGeometry args={[0.4, 0.4, 0.22, 8]} />
-        </mesh>
-        <mesh position={[0, 0.4, 0.98]} rotation={[0, 0, Math.PI / 2]} material={bikeMats.core}>
-          <cylinderGeometry args={[0.19, 0.19, 0.24, 8]} />
-        </mesh>
-        <mesh ref={wheelRRef} position={[0, 0.4, -0.92]} rotation={[0, 0, Math.PI / 2]} material={bikeMats.trim}>
-          <cylinderGeometry args={[0.42, 0.42, 0.28, 8]} />
-        </mesh>
-        <mesh position={[0, 0.4, -0.92]} rotation={[0, 0, Math.PI / 2]} material={bikeMats.core}>
-          <cylinderGeometry args={[0.2, 0.2, 0.3, 8]} />
-        </mesh>
-      </group>
-      <group ref={parkedBikeRef} visible={false}>
-        <mesh position={[0, 0.44, 0]} material={bikeMats.hull}><boxGeometry args={[0.48, 0.3, 2.0]} /></mesh>
-        <mesh position={[0, 0.56, 0]} material={bikeMats.trim}><boxGeometry args={[0.14, 0.12, 1.9]} /></mesh>
-        <mesh position={[0, 0.38, 0.9]} rotation={[0, 0, Math.PI / 2]} material={bikeMats.trim}><cylinderGeometry args={[0.38, 0.38, 0.2, 8]} /></mesh>
-        <mesh position={[0, 0.38, -0.85]} rotation={[0, 0, Math.PI / 2]} material={bikeMats.trim}><cylinderGeometry args={[0.4, 0.4, 0.24, 8]} /></mesh>
-      </group>
       <Gladiator
         key={`${npc.id}-${npc.civilian ? 'civ' : 'arm'}-${npc.role}-${npc.race}-${npc.species}`}
         ref={g}
@@ -737,7 +664,7 @@ function NpcActor({ npc, playerPos }: { npc: CityNpc; playerPos: PosRef }) {
             maxWorldWidth={2.6}
             color={labelInfo.color}
             outlineWidth={0.04}
-            outlineColor="#05030a"
+            outlineColor="#252036"
           >
             {labelInfo.text}
           </SpriteText>
@@ -873,7 +800,7 @@ function StreetWeaponPropView({ prop }: { prop: ArenaWeaponProp }) {
   const dent = useRef<THREE.Mesh>(null!);
   const mats = useMemo(() => ({
     ring: makeCurvedBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
-    shadow: makeCurvedBasicMaterial({ color: '#04020a', transparent: true, opacity: 0.72 }),
+    shadow: makeCurvedBasicMaterial({ color: '#262838', transparent: true, opacity: 0.40, depthWrite: false }),
     dent: makeCurvedBasicMaterial({ color: prop.color, transparent: true, opacity: 0.42, side: THREE.DoubleSide }),
   }), [prop.color]);
 
@@ -948,129 +875,6 @@ function StreetWeaponPropView({ prop }: { prop: ArenaWeaponProp }) {
   );
 }
 
-/** Recruitable Wingman Ally riding a synchronized Light-Cycle beside you and fighting alongside in street/frontier skirmishes. */
-function WingmanActor({
-  comp,
-  playerRef,
-  hostilesRef,
-  fx,
-}: {
-  comp: CompanionDef;
-  playerRef: React.MutableRefObject<Fighter | null>;
-  hostilesRef: React.MutableRefObject<CityNpc[]>;
-  fx: { shards: ShardPool; slashes: SlashPool };
-}) {
-  const g = useRef<GladiatorHandle>(null!);
-  const limbPose = useRef<LimbPose>(makeLimbPose());
-  const armorPose = useRef<Record<ArmorKey, boolean>>({ helm: true, pauldron: true, shield: true });
-  const gear = useMemo(() => gearFromStyle(comp.style), [comp.style]);
-  const fighter = useMemo(() => {
-    const f = makeFighter(999, 'skirmisher', 2.6, 36, defaultMods(), comp.style, gear);
-    f.team = 'p';
-    f.hp = 160;
-    f.maxHp = 160;
-    f.stats = { ...f.stats, name: comp.name, color: comp.color, speed: 12.5 };
-    return f;
-  }, [comp, gear]);
-  const cycleState = useRef<CycleRenderState>({ active: false, x: 2.6, z: 36, yaw: 0, lean: 0, speed: 0, turbo: false });
-  const lastTeleportDist = useRef(0);
-
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
-    const p = playerRef.current;
-    const h = g.current;
-    if (!p || !h) return;
-    const gs = useGame.getState();
-
-    // Snap if player fast-traveled far away
-    const distP = Math.hypot(p.x - fighter.x, p.z - fighter.z);
-    if (distP > 48 || lastTeleportDist.current > 48) {
-      fighter.x = p.x + Math.cos(p.yaw) * 3.0;
-      fighter.z = p.z - Math.sin(p.yaw) * 3.0;
-      fighter.yaw = p.yaw;
-    }
-    lastTeleportDist.current = distP;
-
-    const riding = gs.onCycle && !gs.inJail;
-    const hostiles = hostilesRef.current.filter((n) => n.mood === 'hostile' && n.fighter.state !== 'dead' && Math.hypot(n.x - p.x, n.z - p.z) < 22);
-
-    if (riding) {
-      const formX = p.x + Math.cos(p.yaw) * 3.2 - Math.sin(p.yaw) * 2.2;
-      const formZ = p.z - Math.sin(p.yaw) * 3.2 - Math.cos(p.yaw) * 2.2;
-      const dx = formX - fighter.x;
-      const dz = formZ - fighter.z;
-      fighter.x += dx * Math.min(1, dt * 7.5);
-      fighter.z += dz * Math.min(1, dt * 7.5);
-      fighter.yaw = p.yaw;
-      fighter.vx = p.vx;
-      fighter.vz = p.vz;
-      fighter.state = 'idle';
-      fighter.atk = null;
-      cycleState.current.active = true;
-      cycleState.current.x = fighter.x;
-      cycleState.current.z = fighter.z;
-      cycleState.current.yaw = fighter.yaw;
-      cycleState.current.speed = Math.hypot(p.vx, p.vz);
-      cycleState.current.turbo = cycleState.current.speed > 48;
-      cycleState.current.lean = THREE.MathUtils.lerp(cycleState.current.lean, 0, dt * 8);
-    } else if (hostiles.length > 0 && !gs.inJail) {
-      cycleState.current.active = false;
-      const foe = hostiles[0];
-      const intent = aiIntent(fighter, foe.fighter, dt);
-      const strike = stepFighter(fighter, intent, dt, foe.fighter);
-      if (strike && fighter.atk) {
-        fx.slashes.spawn(fighter.x, fighter.z, fighter.yaw, fighter.atk, comp.color, fighter.style, gear.moves[fighter.atk].motion);
-        for (const ev of resolveStrike(fighter, hostiles.map((n) => n.fighter))) {
-          fx.shards.burst(ev.x, 1.3, ev.z, 12, 6, comp.color, ev.dx, ev.dz);
-          if (ev.type === 'kill') {
-            foe.mood = 'dead';
-            foe.respawnT = 20;
-            foe.collapseT = 1.35;
-            gs.awardStreetReward(foe.bountyReward, 16, 8);
-          }
-        }
-      }
-    } else {
-      cycleState.current.active = false;
-      fighter.state = 'idle';
-      fighter.atk = null;
-      const followX = p.x - Math.cos(p.yaw) * 2.4 - Math.sin(p.yaw) * 2.2;
-      const followZ = p.z + Math.sin(p.yaw) * 2.4 - Math.cos(p.yaw) * 2.2;
-      const dx = followX - fighter.x;
-      const dz = followZ - fighter.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 0.65) {
-        const spd = Math.min(20, d * 5.2);
-        fighter.vx = (dx / d) * spd;
-        fighter.vz = (dz / d) * spd;
-        fighter.x += fighter.vx * dt;
-        fighter.z += fighter.vz * dt;
-        fighter.yaw = Math.atan2(dx, dz);
-        fighter.localVz = Math.min(1, spd / 14);
-      } else {
-        fighter.vx = 0;
-        fighter.vz = 0;
-        fighter.localVz = 0;
-      }
-    }
-
-    h.pose.limbs = limbPose.current;
-    h.pose.armor = armorPose.current;
-    syncGladiatorView(h, fighter, hostiles.length > 0 ? 1 : riding ? 0.65 : 0, gear.speedMul);
-    if (riding) h.group.position.y = 0.42;
-  });
-
-  return (
-    <group>
-      <LightCycle stateRef={cycleState} color={comp.cycleColor} />
-      <Gladiator ref={g} sheathed={false} style={comp.style} gear={gear.visuals} color={comp.color} accent="#ffc95c" scale={gear.scale} />
-      <SpriteText position={[fighter.x, 2.55, fighter.z]} fontSize={0.26} color={comp.color} outlineWidth={0.04} outlineColor="#05030a">
-        {`${comp.name} · WINGMAN`}
-      </SpriteText>
-    </group>
-  );
-}
-
 /** Interactive Curved R=200 TRON Continent simulation: Player + Light-Cycle + Living Towns + Sky Beacon + Properties. */
 function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
   const g = useRef<GladiatorHandle>(null!);
@@ -1086,16 +890,12 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
   const loadout = useGame((s) => s.loadout);
   const gearLevels = useGame((s) => s.gearLevels);
   const cosmetics = useGame((s) => s.cosmetics);
-  const stats = useGame((s) => s.stats);
-  const dailyBuffs = useGame((s) => s.dailyBuffs);
+  const winStreak = useGame((s) => s.winStreak);
   const style = useGame((s) => s.style);
   const weaponDrawn = useGame((s) => s.weaponDrawn);
-  const inJail = useGame((s) => s.inJail);
-  const activeCompanionId = useGame((s) => s.activeCompanionId);
   const playerRace = useGame((s) => s.playerRace);
   const playerSpecies = useGame((s) => s.playerSpecies);
   const corruptedShell = useGame((s) => s.corruptedShell);
-  const activeCompanion = useMemo(() => COMPANIONS.find((c) => c.id === activeCompanionId) ?? null, [activeCompanionId]);
   const playerRef = useRef<Fighter | null>(null);
   const hostilesRef = useRef<CityNpc[]>([]);
   const studioLight = useRef<THREE.PointLight>(null!);
@@ -1176,7 +976,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
 
   if (!sim.current) {
     const start = useGame.getState().lastWorldPos;
-    const mods = buildPlayerMods(stats, playerGear, dailyBuffs);
+    const mods = buildPlayerMods(DEFAULT_STATS, playerGear, [], undefined, winStreak);
     const p = makeFighter(0, 'player', start.x, start.z, mods, style, playerGear);
     p.stats = { ...p.stats, speed: PLAYER_COMBAT_SPEED, color: playerDyeHex };
     playerPos.current.set(start.x, 0, start.z);
@@ -1234,18 +1034,18 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
     };
   }
 
-  // Keep player Fighter stats/gear live-updated whenever player buys/upgrades in Locker/Shops
+  // Keep player Fighter stats/gear live-updated whenever player buys/upgrades in Locker/Shops or shifts Win-Streak
   useEffect(() => {
     const s = sim.current;
     if (!s) return;
     const prevRatio = s.player.maxHp > 0 ? s.player.hp / s.player.maxHp : 1;
-    const mods = buildPlayerMods(stats, playerGear, dailyBuffs);
+    const mods = buildPlayerMods(DEFAULT_STATS, playerGear, [], undefined, winStreak);
     const next = makeFighter(0, 'player', s.player.x, s.player.z, mods, style, playerGear);
     next.hp = Math.max(10, Math.round(next.maxHp * prevRatio));
     next.yaw = s.player.yaw;
     next.stats = { ...next.stats, speed: PLAYER_COMBAT_SPEED, color: playerDyeHex };
     s.player = next;
-  }, [playerGear, stats, dailyBuffs, playerDyeHex, style]);
+  }, [playerGear, winStreak, playerDyeHex, style]);
 
   // Reset global horizon curvature & camera FOV when leaving open-world scene
   useEffect(() => {
@@ -1313,52 +1113,30 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
 
     const activeNpcs = cacheNpcs;
     if (cacheNpcGroup.current) cacheNpcGroup.current.visible = Math.hypot(p.x, p.z) < 220;
+    s.wasInJail = false;
 
-    // Handle Quarantine transitions
-    if (game.inJail && !s.wasInJail) {
-      p.x = JAIL_CELL.x;
-      p.z = JAIL_CELL.z;
-      p.state = 'idle';
-      s.lockedId = null;
-      game.setOnCycle(false);
-      for (const n of cacheNpcs) if (n.role === 'enforcer') n.mood = 'calm';
-    }
-    s.wasInJail = game.inJail;
-
-    // Detect Resist Arrest (arrestPrompt dismissed without going to jail and bounty still > 0)
-    if (s.wasArrestOpen && !game.arrestPrompt && !game.inJail && game.bounty > 0) {
+    // Detect Resist Arrest (arrestPrompt dismissed while bounty still > 0 -> SysWatch enforcers attack)
+    if (s.wasArrestOpen && !game.arrestPrompt && game.bounty > 0) {
       s.resistUntil = s.time + 14;
       for (const n of activeNpcs) {
-        if (n.role === 'enforcer' && Math.hypot(n.x - p.x, n.z - p.z) < 28) n.mood = 'hostile';
+        if (n.role === 'enforcer' && Math.hypot(n.x - p.x, n.z - p.z) < 32) n.mood = 'hostile';
       }
-      game.setStreetToast({ speaker: 'SysWatch', text: 'SUSPECT RESISTING DELETION! ENGAGE FORCE!', color: '#ff3b5c' });
+      game.setStreetToast({ speaker: 'SysWatch', text: 'SUSPECT RESISTING ARREST! ENGAGE FORCE!', color: '#ff3b5c' });
     }
     s.wasArrestOpen = Boolean(game.arrestPrompt);
 
-    // Panel / Modal Toggles ([ESC], [C], [M], [V], [X], [B]) — suspended during Character Creation intro
+    // Panel Toggles ([ESC], [C], [V], [X]) — suspended during Character Creation intro
     if (game.introCompleted) {
-      if (pressed('Escape') || (game.activeEchoId && pressed('Enter'))) {
-        if (game.activeEchoId) game.closeEchoModal();
-        else if (game.activeStoryId) game.openStoryModal(null);
-        else if (game.activeSpecialModal && game.activeSpecialModal !== 'restore_choice') game.openSpecialModal(null);
-        else if (game.activePropertyId) game.openPropertyPanel(null);
-        else if (game.atlasOpen) game.setAtlasOpen(false);
-        else if (game.panel) game.openPanel(null);
+      if (pressed('Escape')) {
+        if (game.panel) game.openPanel(null);
       }
-      if (!game.arrestPrompt && !game.activeEchoId && !game.activeStoryId && !game.activeSpecialModal && pressed('KeyC')) {
+      if (!game.arrestPrompt && pressed('KeyC')) {
         if (game.panel === 'locker') game.openPanel(null);
-        else if (!game.panel && !game.atlasOpen && !game.activePropertyId) game.openPanel('locker');
-      }
-      if (!game.arrestPrompt && !game.activeEchoId && !game.activeStoryId && !game.activeSpecialModal && pressed('KeyM')) {
-        if (game.atlasOpen) game.setAtlasOpen(false);
-        else if (!game.panel && !game.activePropertyId) game.setAtlasOpen(true);
+        else if (!game.panel) game.openPanel('locker');
       }
     }
 
-    const frozen = !game.introCompleted || game.panel !== null || game.arrestPrompt !== null || game.atlasOpen || game.activePropertyId !== null || game.activeEchoId !== null || game.activeStoryId !== null || game.activeSpecialModal !== null;
-    if (!frozen && pressed('KeyB')) {
-      game.toggleCompanion();
-    }
+    const frozen = !game.introCompleted || game.panel !== null || game.arrestPrompt !== null;
     if (!frozen && pressed('KeyV')) {
       game.toggleCycle();
       const nowCycle = useGame.getState().onCycle;
@@ -1619,39 +1397,12 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       ? screenRightZ * side
       : (moveLen > 0 ? (fzDir * fwd + rzDir * side) / moveLen : 0);
 
-    // Proximity interactables check (needed before Space jump/interact arbitration)
+    // Proximity interactables check (Wild Bosses, Colosseum Gates, City Stations)
     const isNearCache = Math.hypot(p.x, p.z) < 185;
-    const nearEchoHit = curGamePre.inJail ? null : nearestMemoryEcho(p.x, p.z, curGamePre.claimedEchoes, 4.5);
-    const nearBossHit = curGamePre.inJail ? null : nearestDerelictBoss(p.x, p.z, curGamePre.defeatedWildBosses, 5.8);
-    const nearColGate = curGamePre.inJail ? null : nearestWorldColosseumGate(p.x, p.z);
-    const rawCacheStation = !curGamePre.inJail && isNearCache ? nearestStation(p.x, p.z) : null;
-    const nearCacheStation = rawCacheStation?.id === 'board' ? null : rawCacheStation;
-    const hasInteractPrompt = Boolean(nearEchoHit || nearBossHit || nearColGate || nearCacheStation);
-
-    // Handle Pending Story Duel Challenger
-    if (curGamePre.pendingStoryDuel && activeNpcs.length > 0) {
-      const sd = curGamePre.pendingStoryDuel;
-      const host = activeNpcs.find((n) => n.mood !== 'dead' && n.role !== 'enforcer') ?? activeNpcs[0];
-      host.filename = sd.name;
-      host.style = sd.style;
-      host.color = sd.color;
-      host.gear = gearFromStyle(sd.style);
-      host.mood = 'hostile';
-      host.civilian = false;
-      host.onVehicle = false;
-      host.bountyReward = sd.rewardCycles;
-      host.x = p.x + Math.sin(p.yaw) * 4.5;
-      host.z = p.z + Math.cos(p.yaw) * 4.5;
-      host.fighter.hp = 125;
-      host.fighter.maxHp = 125;
-      host.fighter.x = host.x;
-      host.fighter.z = host.z;
-      host.fighter.stats = { ...host.fighter.stats, name: sd.name, color: sd.color };
-      host.bark = `${sd.name} challenges you!`;
-      host.barkT = 5.0;
-      game.setWeaponDrawn(true);
-      game.clearPendingStoryDuel();
-    }
+    const nearBossHit = nearestDerelictBoss(p.x, p.z, curGamePre.defeatedWildBosses, 5.8);
+    const nearColGate = nearestWorldColosseumGate(p.x, p.z);
+    const nearCacheStation = isNearCache ? nearestStation(p.x, p.z) : null;
+    const hasInteractPrompt = Boolean(nearBossHit || nearColGate || nearCacheStation);
 
     // Input buffering + Flying Dismount Cleave + Weapon Throw / Pickup + Jump / Sidestep
     const b = s.buf;
@@ -1737,31 +1488,6 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         game.consumeFlaskInBout();
         fx.shards.burst(p.x, 1.35, p.z, 22, 7.5, '#4dffa0');
         game.setStreetToast({ speaker: 'RESTORE', text: 'Integrity Flask patched +45% HP.', color: '#4dffa0' });
-      }
-    }
-
-    // Nearest NPC discovery for RDR2 [T] Greet / [G] Antagonize
-    if (!frozen && !useGame.getState().onCycle && closestNpc) {
-      if (pressed('KeyT')) {
-        const out = greetNpc(closestNpc, game.fame, Math.random(), game.playerTags);
-        closestNpc.bark = out.bark;
-        closestNpc.barkT = 5.5;
-        game.setStreetToast({ speaker: closestNpc.filename, text: out.bark, color: out.turnHostile ? '#ff4f6d' : closestNpc.color });
-        if (out.cyclesDelta > 0 || out.xpDelta > 0 || out.signalDelta > 0) {
-          game.awardStreetReward(out.cyclesDelta, out.xpDelta, out.signalDelta);
-        }
-        if (out.healPct > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * out.healPct);
-      } else if (pressed('KeyG')) {
-        const out = antagonizeNpc(closestNpc, useGame.getState().weaponDrawn);
-        closestNpc.bark = out.bark;
-        closestNpc.barkT = 5.5;
-        game.setStreetToast({
-          speaker: closestNpc.filename,
-          text: out.bark,
-          color: out.turnHostile ? '#ff4f6d' : '#ffc95c',
-        });
-        if (out.cyclesDelta > 0) game.awardStreetReward(out.cyclesDelta, 8, 0);
-        if (out.addBounty > 0) game.addBounty(out.addBounty);
       }
     }
 
@@ -1926,7 +1652,6 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
           p.airVy = 0;
           if (s.wasInAir) {
             s.landSquash = 1.0;
-            fx.shards.burst(p.x, 0.12, p.z, 6, 3.2, playerDyeHex);
           }
         }
       }
@@ -1944,9 +1669,6 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       p.vx = moveX * s.lastMoveSpeed;
       p.vz = moveZ * s.lastMoveSpeed;
       p.localVz = Math.min(1, s.lastMoveSpeed / UNARMED_JOG_SPEED);
-      if (sprintingUnarmed && p.airY === 0 && Math.random() < 0.22) {
-        fx.shards.burst(p.x, 0.14, p.z, 1, 2.4, playerDyeHex, -moveX, -moveZ);
-      }
 
       p.x += (p.vx + p.kx) * dt;
       p.z += (p.vz + p.kz) * dt;
@@ -1984,18 +1706,13 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         fx.shards.burst(posTmp.x, 0.6, posTmp.z, 6, 5.2, '#ffc95c');
       }
     }
-    if (curGame.inJail) {
-      posTmp.x = THREE.MathUtils.clamp(posTmp.x, JAIL_CELL.x - 2.3, JAIL_CELL.x + 2.3);
-      posTmp.z = THREE.MathUtils.clamp(posTmp.z, JAIL_CELL.z - 2.3, JAIL_CELL.z + 2.3);
-    }
     p.x = posTmp.x;
     p.z = posTmp.z;
 
     // Wilderness Overclock Boost-Archways
     if (s.ringCd > 0) s.ringCd = Math.max(0, s.ringCd - rawDt);
     else s.lastRingId = null;
-    if (!curGame.inJail) {
-      for (const rg of boostRingsNear(p.x, p.z, 24)) {
+    for (const rg of boostRingsNear(p.x, p.z, 24)) {
         if (Math.hypot(p.x - rg.x, p.z - rg.z) < 2.8 && s.lastRingId !== rg.id) {
           s.lastRingId = rg.id;
           s.ringCd = 1.6;
@@ -2016,9 +1733,8 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
           break;
         }
       }
-    }
 
-    cycleState.current.active = curGame.onCycle && !curGame.inJail;
+    cycleState.current.active = curGame.onCycle;
     cycleState.current.x = p.x;
     cycleState.current.z = p.z;
     cycleState.current.yaw = p.yaw;
@@ -2144,7 +1860,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
           }
         }
       } else {
-        if (n.mood !== 'calm') n.onVehicle = false;
+        n.onVehicle = false;
         f.state = 'idle'; f.atk = null; f.blocking = false;
         let spd = n.civilian ? 1.85 : n.role === 'enforcer' ? 3.2 : 2.35;
         if (n.mood === 'fleeing' && dToPlayer < 22) {
@@ -2155,42 +1871,27 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         }
         if (n.wait > 0 && n.mood !== 'fleeing') {
           n.wait -= dt;
-          n.onVehicle = false;
           n.vehicleLean = 0;
           f.vx = 0; f.vz = 0; f.localVz = 0;
         } else {
           const dx = n.targetX - f.x, dz = n.targetZ - f.z;
           const dist = Math.hypot(dx, dz);
-          const arriveR = n.onVehicle ? 2.2 : 0.9;
-          if (dist < arriveR) {
+          if (dist < 0.9) {
             if (n.mood === 'fleeing' && dToPlayer > 22) n.mood = 'calm';
             const nextPt = pickCityPoint(n.role === 'corrupted' ? 'heap' : n.role === 'hustler' ? 'alley' : 'plaza', n.race);
-            n.onVehicle = false;
-            n.vehicleLean = 0;
-            advanceNpcSchedule(n, nextPt);
+            n.targetX = nextPt.x;
+            n.targetZ = nextPt.z;
             n.wait = 1.4 + Math.random() * 4;
             f.vx = 0; f.vz = 0; f.localVz = 0;
           } else {
-            if (n.hasVehicle && n.mood === 'calm' && dist > 16) n.onVehicle = true;
-            const traffic = stepNpcTrafficYield(n, p.x, p.z, activeNpcs);
-            if (n.onVehicle) spd = (n.role === 'enforcer' ? 12.5 : 10.5) * traffic.speedMul;
             const desiredYaw = Math.atan2(dx, dz);
-            const dyaw = Math.atan2(Math.sin(desiredYaw - f.yaw), Math.cos(desiredYaw - f.yaw));
-            if (n.onVehicle) {
-              const turnStep = THREE.MathUtils.clamp(dyaw, -4.2 * dt, 4.2 * dt);
-              f.yaw += turnStep;
-              n.vehicleLean = THREE.MathUtils.lerp(n.vehicleLean, THREE.MathUtils.clamp(-dyaw * 0.45, -0.35, 0.35), 1 - Math.exp(-8 * dt));
-              f.vx = Math.sin(f.yaw) * spd + Math.cos(f.yaw) * traffic.laneOffset * 0.25;
-              f.vz = Math.cos(f.yaw) * spd - Math.sin(f.yaw) * traffic.laneOffset * 0.25;
-            } else {
-              n.vehicleLean = 0;
-              f.vx = (dx / dist) * spd;
-              f.vz = (dz / dist) * spd;
-              f.yaw = desiredYaw;
-            }
+            n.vehicleLean = 0;
+            f.vx = (dx / dist) * spd;
+            f.vz = (dz / dist) * spd;
+            f.yaw = desiredYaw;
             f.x += f.vx * dt;
             f.z += f.vz * dt;
-            f.localVz = n.onVehicle ? 0.5 : n.mood === 'fleeing' ? 0.9 : 0.35;
+            f.localVz = n.mood === 'fleeing' ? 0.9 : 0.35;
           }
         }
       }
@@ -2216,7 +1917,8 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       clampBounds(np, 0.55, WORLD_BOUNDS);
       if (Math.hypot(np.x - n.x, np.z - n.z) < 0.008 && n.wait <= 0 && n.mood !== 'hostile') {
         const nextPt = pickCityPoint(n.role === 'corrupted' ? 'heap' : 'plaza', n.race);
-        advanceNpcSchedule(n, nextPt);
+        n.targetX = nextPt.x;
+        n.targetZ = nextPt.z;
       }
       f.x = np.x; f.z = np.z;
       n.x = np.x; n.z = np.z;
@@ -2368,9 +2070,9 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       });
     }
 
-    // Interactions: Memory Echo > Wild Boss > Colosseum Gate > Station
+    // Interactions: Wild Boss > Colosseum Gate > Station
     if (!frozen) {
-      game.setNearEcho(nearEchoHit?.echo.id ?? null);
+      game.setNearEcho(null);
       game.setNearBoss(nearBossHit?.boss.id ?? null);
       game.setNearStory(null);
       game.setNearSpecialShrine(null);
@@ -2381,10 +2083,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
 
       const interactPressed = pressed('Enter') || (!curGame.onCycle && !curGame.weaponDrawn && hasInteractPrompt && pressed('Space'));
       if (interactPressed) {
-        if (nearEchoHit && game.claimMemoryEcho(nearEchoHit.echo.id)) {
-          sfx.execute();
-          fx.shards.burst(nearEchoHit.echo.x, 2.2, nearEchoHit.echo.z, 32, 9.5, nearEchoHit.echo.color);
-        } else if (nearBossHit) {
+        if (nearBossHit) {
           game.setLastWorldPos(p.x, p.z);
           game.startWildBossBout(nearBossHit.boss.id);
         } else if (nearColGate) {
@@ -2410,7 +2109,6 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       const dxC = nc.colosseum.x - p.x;
       const dzC = nc.colosseum.z - p.z;
       const bearingC = `${Math.abs(dzC) > 8 ? (dzC < 0 ? 'N' : 'S') : ''}${Math.abs(dxC) > 8 ? (dxC > 0 ? 'E' : 'W') : ''}` || 'HERE';
-      const ne = nearestMemoryEcho(p.x, p.z, curGame.claimedEchoes);
       game.setWorldTelemetry({
         beacon: {
           id: nc.colosseum.id,
@@ -2423,9 +2121,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
         regionName: qInfo.label,
         x: p.x,
         z: p.z,
-        nearestEcho: ne
-          ? { id: ne.echo.id, title: ne.echo.title, color: ne.echo.color, dist: ne.dist, bearing: ne.bearing }
-          : null,
+        nearestEcho: null,
       });
       game.setStreetVitals({ hp: Math.ceil(p.hp), maxHp: p.maxHp, st: Math.floor(p.stamina), maxSt: p.maxStamina });
       game.setNearNpc(
@@ -2450,7 +2146,6 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       <group ref={cacheNpcGroup}>
         {cacheNpcs.map((n) => <NpcActor key={n.id} npc={n} playerPos={playerPos} />)}
       </group>
-      {activeCompanion && <WingmanActor comp={activeCompanion} playerRef={playerRef} hostilesRef={hostilesRef} fx={fx} />}
       <StreetReticle targetRef={reticleTarget} />
       <LightCycle stateRef={cycleState} color={playerTrimHex} />
       <pointLight ref={studioLight} visible={false} color="#ffe8c2" intensity={3.2} distance={10} decay={1.2} />
@@ -2458,7 +2153,7 @@ function CityWorldSimulation({ playerPos }: { playerPos: PosRef }) {
       <Gladiator
         key={`${playerRace}-${playerSpecies}-${cosmetics.demonHorns}-${Math.round(cosmetics.elfOrcMorph * 20)}-${corruptedShell ? 1 : 0}-${cosmetics.skinColor}-${cosmetics.facePreset}-${cosmetics.hairKind}-${cosmetics.hairColor}-${cosmetics.topStyle}-${cosmetics.bottomStyle}-${cosmetics.pantsColor}-${cosmetics.bootStyle}-${cosmetics.bootColor}-${cosmetics.accessoryStyle}-${playerDyeHex}-${playerTrimHex}-${cosmetics.visorColor}-${cosmetics.auraId}-${cosmetics.trailId}-${loadout.weaponId}-${loadout.offhandId}-${loadout.helmId}-${loadout.bodyId}-${loadout.capeId}`}
         ref={g}
-        sheathed={!weaponDrawn || inJail}
+        sheathed={!weaponDrawn}
         style={style}
         race={playerRace}
         species={playerSpecies}
@@ -2494,7 +2189,7 @@ function OrbitalMonorailRing() {
   const train1 = useRef<THREE.Group>(null!);
   const train2 = useRef<THREE.Group>(null!);
   const mats = useMemo(() => ({
-    track: makePs1Material({ color: '#1b2347', map: cloneTex(getPs1Texture('conduit'), 18, 1), emissive: '#0a1d36', emissiveIntensity: 0.45 }),
+    track: makePs1Material({ color: '#384266', map: cloneTex(getPs1Texture('conduit'), 18, 1), emissive: '#1a2d4a', emissiveIntensity: 0.45 }),
     rail: makeCurvedBasicMaterial({ color: '#3ff0ff' }),
     tram: makeCurvedBasicMaterial({ color: '#ff4fd8' }),
     gold: makeCurvedBasicMaterial({ color: '#ffd866' }),
@@ -2587,7 +2282,7 @@ function CacheCityDistrict({ playerPos }: { playerPos: PosRef }) {
               maxWorldWidth={3.8}
               color={r.primary}
               outlineWidth={0.04}
-              outlineColor="#05030a"
+              outlineColor="#252036"
             >
               {r.quarterName}
             </SpriteText>
@@ -2633,7 +2328,7 @@ function PlayerSunLight({ playerPos, morning }: { playerPos: PosRef; morning: bo
         ref={lightRef}
         castShadow
         position={morning ? [26, 38, 22] : [-24, 24, -22]}
-        intensity={morning ? 2.15 : 2.05}
+        intensity={morning ? 2.3 : 2.15}
         color={morning ? '#ffdfa8' : '#ffad72'}
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0008}
@@ -2657,22 +2352,22 @@ export function Ludus() {
   const morning = timeOfDay === 'morning';
   const curBiome = biomeAt(playerPos.current.x, playerPos.current.z);
   const fogHex =
-    curBiome === 'bazaar' ? '#362318'
-    : curBiome === 'vault' ? '#1e2242'
-    : curBiome === 'frontier' ? '#3a1a22'
-    : curBiome === 'kernel' ? '#362e1e'
-    : morning ? '#2b3452' : '#2a1d38';
+    curBiome === 'bazaar' ? '#5c4536'
+    : curBiome === 'vault' ? '#3d4466'
+    : curBiome === 'frontier' ? '#5c3842'
+    : curBiome === 'kernel' ? '#5a503c'
+    : morning ? '#4b5a7c' : '#463b5c';
   void currentRegionName;
 
   return (
     <>
-      <color attach="background" args={[morning ? '#1b2238' : '#1b1429']} />
+      <color attach="background" args={[morning ? '#354260' : '#322944']} />
       <fog attach="fog" args={[fogHex, morning ? 44 : 36, morning ? 215 : 185]} />
-      <hemisphereLight args={morning ? ['#8da8d8', '#2a2438', 1.05] : ['#9a82ba', '#22182e', 0.96]} />
+      <hemisphereLight args={morning ? ['#b8cce8', '#524b60', 1.38] : ['#beb0dc', '#4a3f5c', 1.28]} />
       <PlayerSunLight playerPos={playerPos} morning={morning} />
       <directionalLight
         position={morning ? [-22, 18, -26] : [22, 18, 22]}
-        intensity={0.55}
+        intensity={0.75}
         color={morning ? '#7bbbe6' : '#b49be8'}
       />
       <Ps1Sky mood={morning ? 'city_cycle' : 'city_purge'} playerPosRef={playerPos} openWorld />

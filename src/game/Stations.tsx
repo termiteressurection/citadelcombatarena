@@ -8,9 +8,7 @@ import { OffhandMesh, WeaponMesh } from './art/WeaponMesh';
 import { makeCurvedBasicMaterial } from './art/curvature';
 import { cloneTex, getPs1Texture, makePs1Material } from './art/ps1Textures';
 import { makeRelicMaterial } from './art/relicMaterials';
-import { JAIL_CELL, STATIONS, type Station } from './world/layout';
-import { useGame } from './store';
-import { generateDailyQuests } from './rpg/quests';
+import { STATIONS, type Station } from './world/layout';
 
 interface StationMats {
   hull: THREE.Material;
@@ -51,48 +49,6 @@ function NeonStrip({ position, args, color }: { position: [number, number, numbe
   );
 }
 
-export function Bunk({ s }: { s: Station }) {
-  const m = useMemo(getMats, []);
-  const belts = useGame((g) => g.championBelts);
-  const echoes = useGame((g) => g.claimedEchoes);
-  return (
-    <group>
-      {/* Walk-inside Open-Front Trophy Sanctuary Pavilion */}
-      <mesh position={[0, 0.14, 0]} material={m.hullDark}><boxGeometry args={[5.2, 0.28, 4.6]} /></mesh>
-      <mesh position={[0, 0.29, 0.35]} material={m.grid}><boxGeometry args={[4.2, 0.04, 3.6]} /></mesh>
-      {/* Back Trophy Wall & Side Pillars */}
-      <mesh position={[0, 1.85, -1.75]} material={m.hull}><boxGeometry args={[4.8, 3.1, 0.42]} /></mesh>
-      <mesh position={[-2.15, 1.85, -0.25]} material={m.conduit}><boxGeometry args={[0.45, 3.1, 3.2]} /></mesh>
-      <mesh position={[2.15, 1.85, -0.25]} material={m.conduit}><boxGeometry args={[0.45, 3.1, 3.2]} /></mesh>
-      <mesh position={[-2.15, 1.85, 1.65]} material={m.gold}><boxGeometry args={[0.42, 3.2, 0.42]} /></mesh>
-      <mesh position={[2.15, 1.85, 1.65]} material={m.gold}><boxGeometry args={[0.42, 3.2, 0.42]} /></mesh>
-      <mesh position={[0, 3.55, 0]} material={m.circuit}><boxGeometry args={[5.1, 0.36, 4.2]} /></mesh>
-      <mesh position={[0, 4.35, -0.1]} rotation={[0, Math.PI / 4, 0]} material={m.circuit}><coneGeometry args={[3.6, 1.4, 4]} /></mesh>
-      {/* Interior Defrag Pod & Wall Weapon Rack */}
-      <mesh position={[-1.05, 0.56, -0.45]} material={m.conduit}><boxGeometry args={[1.65, 0.48, 0.95]} /></mesh>
-      <mesh position={[-1.05, 0.85, -0.45]} material={m.banner}><boxGeometry args={[1.45, 0.14, 0.85]} /></mesh>
-      <group position={[1.15, 2.35, -1.42]} rotation={[0.04, 0.18, 0]}>
-        <WeaponMesh weaponId="proto_wire_blade" accentColor="#4dffa0" coreColor="#4dffa0" weaponTier={4} />
-      </group>
-      <mesh position={[1.15, 1.25, -1.46]} material={m.gold}><boxGeometry args={[0.42, 0.08, 0.14]} /></mesh>
-      {/* Mounted Sector Champion Belts on Back Wall */}
-      {belts.slice(0, 5).map((bId, i) => (
-        <mesh key={bId} position={[-1.2 + i * 0.6, 2.55, -1.48]} material={m.gold}>
-          <torusGeometry args={[0.19, 0.055, 5, 10]} />
-        </mesh>
-      ))}
-      {/* Spinning Decrypted Memory Echo Trophy Crystals */}
-      {echoes.slice(0, 6).map((eId, i) => (
-        <mesh key={eId} position={[-1.3 + i * 0.52, 1.78, -1.48]} material={m.banner}>
-          <octahedronGeometry args={[0.13, 0]} />
-        </mesh>
-      ))}
-      <NeonStrip position={[0, 3.28, 1.95]} args={[4.4, 0.12, 0.14]} color={s.color} />
-      <pointLight position={[0, 2.4, 0.2]} color={s.color} intensity={10} distance={14} decay={1.5} />
-    </group>
-  );
-}
-
 export function Locker({ s }: { s: Station }) {
   const m = useMemo(getMats, []);
   return (
@@ -109,41 +65,6 @@ export function Locker({ s }: { s: Station }) {
         <WeaponMesh weaponId="steel_gladius" accentColor="#3ff0ff" coreColor="#3ff0ff" weaponTier={3} />
       </group>
       <NeonStrip position={[0, 0.45, 0.55]} args={[1.1, 0.1, 0.5]} color={s.color} />
-    </group>
-  );
-}
-
-function Yard({ s }: { s: Station }) {
-  const m = useMemo(getMats, []);
-  const ringMat = useMemo(() => makeCurvedBasicMaterial({ color: s.color, transparent: true, opacity: 0.72 }), [s.color]);
-  return (
-    <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} material={m.grid}><circleGeometry args={[4.6, 16]} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]} material={ringMat}><ringGeometry args={[4.45, 4.7, 16]} /></mesh>
-      {Array.from({ length: 8 }, (_, i) => {
-        const a = (i / 8) * Math.PI * 2;
-        if (Math.cos(a) > 0.7 && Math.abs(Math.sin(a)) < 0.4) return null;
-        return (
-          <mesh key={i} position={[Math.cos(a) * 4.7, 0.55, Math.sin(a) * 4.7]} material={m.conduit}>
-            <cylinderGeometry args={[0.1, 0.12, 1.1, 5]} />
-          </mesh>
-        );
-      })}
-      {([-2.5, 2.5] as const).map((x) => (
-        <group key={x} position={[x, 0, 0]}>
-          <mesh position={[0, 0.95, 0]} material={m.conduit}><cylinderGeometry args={[0.075, 0.11, 1.9, 6]} /></mesh>
-          <mesh position={[0, 1.65, 0]} material={m.hullDark}><boxGeometry args={[1.18, 0.12, 0.12]} /></mesh>
-          <group position={[0, 1.24, 0]}>
-            <BodyArmorMesh visual="tunic" accentColor="#3ff0ff" curved={false} />
-          </group>
-          <group position={[0, 1.84, 0]}>
-            <HelmMesh visual="leather" accentColor="#ffd27a" curved={false} />
-          </group>
-          <group position={[0.52, 1.56, 0.18]} rotation={[0, -0.35, 0]}>
-            <OffhandMesh offhandId="wooden_buckler" visual="buckler" accentColor="#ffd27a" curved={false} />
-          </group>
-        </group>
-      ))}
     </group>
   );
 }
@@ -254,45 +175,6 @@ function Apothecary({ s }: { s: Station }) {
   );
 }
 
-function Board({ s }: { s: Station }) {
-  const m = useMemo(getMats, []);
-  const marker = useRef<THREE.Mesh>(null!);
-  const day = useGame((g) => g.day);
-  const active = useGame((g) => g.activeQuests);
-  const completed = useGame((g) => g.completedQuestIds);
-
-  const hasReady = active.some((q) => q.progress >= q.target && !q.claimed);
-  const daily = generateDailyQuests(day);
-  const hasNew = daily.some((q) => !active.some((a) => a.id === q.id) && !completed.includes(q.id));
-  const markerMat = useMemo(
-    () => makeCurvedBasicMaterial({ color: hasReady ? '#4dffa0' : s.color }),
-    [hasReady, s.color],
-  );
-
-  useFrame(({ clock }) => {
-    if (!marker.current) return;
-    marker.current.visible = hasReady || hasNew;
-    marker.current.rotation.y = clock.elapsedTime * 2.2;
-    marker.current.position.y = 3.7 + Math.sin(clock.elapsedTime * 3.2) * 0.18;
-  });
-
-  return (
-    <group>
-      <mesh position={[0, 0.15, 0]} material={m.hullDark}><boxGeometry args={[3.2, 0.3, 1.6]} /></mesh>
-      <mesh position={[-1.2, 1.5, 0]} material={m.conduit}><boxGeometry args={[0.2, 2.8, 0.2]} /></mesh>
-      <mesh position={[1.2, 1.5, 0]} material={m.conduit}><boxGeometry args={[0.2, 2.8, 0.2]} /></mesh>
-      <mesh position={[0, 1.75, 0]} material={m.holo}><boxGeometry args={[2.3, 1.5, 0.18]} /></mesh>
-      <mesh position={[0, 2.85, 0]} material={m.circuit}><boxGeometry args={[3.0, 0.35, 1.2]} /></mesh>
-      {([-0.6, 0, 0.6] as const).map((x) => (
-        <NeonStrip key={x} position={[x, 1.78, 0.12]} args={[0.42, 0.55, 0.04]} color={x === 0 ? '#4dffa0' : '#3ff0ff'} />
-      ))}
-      <mesh ref={marker} position={[0, 3.7, 0]} material={markerMat}>
-        <octahedronGeometry args={[0.35, 0]} />
-      </mesh>
-    </group>
-  );
-}
-
 function Wall({ s }: { s: Station }) {
   const m = useMemo(getMats, []);
   return (
@@ -340,43 +222,11 @@ function Gate({ s }: { s: Station }) {
   );
 }
 
-/** Playable Quarantine Cell beneath the Under-Conduit district where arrested files wake up. */
-function QuarantineCell() {
-  const m = useMemo(getMats, []);
-  const inJail = useGame((g) => g.inJail);
-  const laserMat = useMemo(
-    () => makeCurvedBasicMaterial({ color: '#ff3b5c', transparent: true, opacity: inJail ? 0.85 : 0.25 }),
-    [inJail],
-  );
-  return (
-    <group position={[JAIL_CELL.x, 0, JAIL_CELL.z]}>
-      <mesh position={[0, 0.14, 0]} material={m.hullDark}><boxGeometry args={[7.2, 0.28, 7.2]} /></mesh>
-      {/* Back, Left, and Right containment walls */}
-      <mesh position={[0, 2.2, -3.2]} material={m.conduit}><boxGeometry args={[6.8, 4.1, 0.4]} /></mesh>
-      <mesh position={[-3.2, 2.2, 0]} material={m.conduit}><boxGeometry args={[0.4, 4.1, 6.8]} /></mesh>
-      <mesh position={[3.2, 2.2, 0]} material={m.conduit}><boxGeometry args={[0.4, 4.1, 6.8]} /></mesh>
-      <mesh position={[0, 4.35, 0]} material={m.circuit}><boxGeometry args={[7.1, 0.35, 7.1]} /></mesh>
-      {/* Southern door laser grid when locked */}
-      {inJail && [-1.8, -0.9, 0, 0.9, 1.8].map((x) => (
-        <mesh key={x} position={[x, 2.1, 3.2]} material={laserMat}>
-          <boxGeometry args={[0.1, 3.8, 0.1]} />
-        </mesh>
-      ))}
-      <SpriteText position={[0, 4.9, 0]} fontSize={0.3} hideWithin={3.5} fadeBeyond={18} maxWorldWidth={2.8} color="#ff4f6d" letterSpacing={0.08}>
-        QUARANTINE CELL
-      </SpriteText>
-    </group>
-  );
-}
-
-const BODY: Record<Station['id'], (p: { s: Station }) => JSX.Element> = {
-  bunk: Bunk,
+const BODY: Partial<Record<Station['id'], (p: { s: Station }) => JSX.Element>> = {
   locker: Locker,
-  yard: Yard,
   apothecary: Apothecary,
   smith: Smith,
   armorer: Armorer,
-  board: Board,
   wall: Wall,
   gate: Gate,
 };
@@ -385,7 +235,9 @@ const DISPLAY_LABEL: Partial<Record<Station['id'], string>> = {
   smith: 'STACK FORGE',
   armorer: 'VAULT ARMORY',
   wall: 'PRISM ATELIER',
-  locker: 'LOCKER & SPECS',
+  locker: 'GEAR LOCKER',
+  apothecary: 'RESTORE KIOSK',
+  gate: 'PURGE ARENA GATE',
 };
 
 export function Stations() {
@@ -397,8 +249,9 @@ export function Stations() {
 
   return (
     <group>
-      {STATIONS.filter((s) => s.id !== 'board').map((s) => {
+      {STATIONS.map((s) => {
         const Body = BODY[s.id];
+        if (!Body) return null;
         const title = DISPLAY_LABEL[s.id] ?? s.label;
         return (
           <group key={s.id} position={[s.pos[0], 0, s.pos[1]]}>
@@ -420,7 +273,6 @@ export function Stations() {
           </group>
         );
       })}
-      <QuarantineCell />
     </group>
   );
 }

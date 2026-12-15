@@ -327,19 +327,19 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           const ox = (row % 2) * 16;
           const bx = (x + ox) % 32;
           const by = y % 32;
-          // Deep basalt-asphalt courtyard slabs with subtle muted brass/slate joints
-          if (y === 1 || x === 1) return [112, 92, 54];
-          if ((y === 2 || x === 2) && (x + y) % 4 !== 0) return [46, 56, 68];
+          // Muted pewter-slate courtyard slabs with gentle antique-brass inlay
+          if (y === 1 || x === 1) return [136, 114, 74];
+          if ((y === 2 || x === 2) && (x + y) % 4 !== 0) return [64, 78, 92];
           // Recessed mortar joints
-          if (bx === 0 || by === 0) return [14, 16, 22];
+          if (bx === 0 || by === 0) return [38, 42, 54];
           // Subtle bevel highlight & shadow
-          if (bx === 1 || by === 1) return [46, 52, 64];
-          if (bx === 31 || by === 31) return [18, 20, 28];
+          if (bx === 1 || by === 1) return [88, 96, 112];
+          if (bx === 31 || by === 31) return [44, 50, 62];
           const slabHash = hash2(row, Math.floor((x + ox) / 32), 313);
           const grain = hash2(x, y, 709);
           const t = 0.28 + slabHash * 0.36 + grain * 0.24;
-          if (bayerPick(x, y, t)) return slabHash > 0.5 ? [34, 38, 48] : [28, 32, 40];
-          return [22, 25, 32];
+          if (bayerPick(x, y, t)) return slabHash > 0.5 ? [68, 75, 90] : [60, 66, 80];
+          return [52, 58, 72];
         });
       });
 
@@ -685,8 +685,8 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           // Framed architectural double-pane window bay (fx: 6..25, fy: 9..26)
           if (fx >= 6 && fx <= 25 && fy >= 9 && fy <= 26) {
             if (fy === 26 || fy === 25) return [230, 224, 214]; // sunlit windowsill at bottom
-            if (fx === 6 || fx === 25 || fy === 9) return [34, 40, 50]; // dark window casing
-            if (fx === 15 || fx === 16 || fy === 17) return [46, 52, 62]; // cross mullions
+            if (fx === 6 || fx === 25 || fy === 9) return [54, 60, 72]; // muted slate window casing
+            if (fx === 15 || fx === 16 || fy === 17) return [66, 72, 84]; // cross mullions
             const subPane = fx < 15 ? 0 : 1;
             const winSeed = hash2(col * 2 + subPane, fl, 443);
             if (winSeed > 0.56) {
@@ -699,10 +699,10 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
               // Cool lit studio pane
               return bayerPick(x, y, 0.62) ? [154, 226, 246] : [110, 186, 214];
             }
-            // Dark reflective glass with subtle diagonal skylight streak
+            // Muted twilight reflective glass with subtle skylight streak
             const streak = Math.abs((fx - 7) - (fy - 10)) <= 1;
-            if (streak) return [72, 102, 126];
-            return bayerPick(x, y, 0.35 + (25 - fy) * 0.015) ? [46, 68, 92] : [30, 46, 66];
+            if (streak) return [88, 116, 138];
+            return bayerPick(x, y, 0.35 + (25 - fy) * 0.015) ? [64, 88, 112] : [50, 70, 92];
           }
           // Exterior concrete/stone wall panels with fine PS1 block courses
           const seam = fy % 8 === 0 || ((x + (Math.floor(fy / 8) % 2) * 16) % 32 === 0);
@@ -727,8 +727,8 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           if (fx >= 9 && fx <= 32 && fy >= 7 && fy <= 25) {
             if (fy <= 8) return [224, 216, 204]; // stone lintel
             if (fy >= 24) return [232, 224, 212]; // projecting sill
-            if (fx === 9 || fx === 10 || fx === 31 || fx === 32) return [40, 38, 44]; // side jambs
-            if (fx === 20 || fx === 21 || fy === 15) return [54, 48, 46]; // sash bar
+            if (fx === 9 || fx === 10 || fx === 31 || fx === 32) return [56, 54, 62]; // side jambs
+            if (fx === 20 || fx === 21 || fy === 15) return [68, 62, 62]; // sash bar
             const lit = hash2(col, fl, 733);
             if (lit > 0.48) {
               const warm = bayerPick(x, y, 0.72 - (fy - 9) * 0.025);
@@ -736,8 +736,8 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
               return warm ? [246, 202, 114] : [198, 144, 72];
             }
             const glassGlint = Math.abs((fx - 11) - (fy - 9)) <= 1;
-            if (glassGlint) return [68, 92, 114];
-            return bayerPick(x, y, 0.4) ? [38, 52, 72] : [24, 34, 50];
+            if (glassGlint) return [86, 110, 132];
+            return bayerPick(x, y, 0.4) ? [60, 78, 98] : [48, 62, 82];
           }
           // Weathered running-bond brick courses
           const bRow = Math.floor(y / 6);
@@ -766,14 +766,14 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
             return bayerPick(x, y, 0.5 + hash2(x, y, 331) * 0.25) ? [222, 218, 212] : [196, 192, 186];
           }
           if (fy >= 5 && fy <= 21) {
-            if (fy === 5 || fy === 21 || fx === 3 || fx === 12) return [36, 42, 52];
+            if (fy === 5 || fy === 21 || fx === 3 || fx === 12) return [54, 60, 72];
             const wHash = hash2(bay, fl, 557);
             if (wHash > 0.55) {
               return wHash > 0.84
                 ? [144, 226, 248]
                 : bayerPick(x, y, 0.68) ? [248, 218, 136] : [214, 168, 88];
             }
-            return bayerPick(x, y, 0.42) ? [48, 72, 96] : [30, 44, 62];
+            return bayerPick(x, y, 0.42) ? [64, 88, 112] : [50, 68, 88];
           }
           return [184, 180, 174];
         });

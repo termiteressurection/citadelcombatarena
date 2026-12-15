@@ -86,11 +86,54 @@ export const CONSUMABLES: ConsumableDef[] = [
   { id: 'whetstone_oil', name: 'EDGE COMPILER', desc: 'This cycle only: +15% Hard-Light Attack Damage.', cost: 35, color: '#ff6b6b', kind: 'buff' },
 ];
 
+export interface UndefeatedBuff {
+  tier: number;
+  label: string;
+  color: string;
+  dmgBonus: number;
+  hpBonus: number;
+  stamRegenBonus: number;
+  speedBonus: number;
+  parryBonus: number;
+  summary: string;
+}
+
+export const UNDEFEATED_TIERS: readonly (Omit<UndefeatedBuff, 'summary'> & { minWins: number })[] = [
+  { minWins: 0, tier: 0, label: '', color: '#a99dc4', dmgBonus: 0, hpBonus: 0, stamRegenBonus: 0, speedBonus: 0, parryBonus: 0 },
+  { minWins: 1, tier: 1, label: 'WARMING UP', color: '#4dffa0', dmgBonus: 0.06, hpBonus: 10, stamRegenBonus: 0.08, speedBonus: 0.02, parryBonus: 0.01 },
+  { minWins: 3, tier: 2, label: 'ON FIRE', color: '#ffc95c', dmgBonus: 0.14, hpBonus: 22, stamRegenBonus: 0.16, speedBonus: 0.05, parryBonus: 0.025 },
+  { minWins: 5, tier: 3, label: 'UNSTOPPABLE', color: '#ff8a3d', dmgBonus: 0.22, hpBonus: 36, stamRegenBonus: 0.26, speedBonus: 0.09, parryBonus: 0.045 },
+  { minWins: 8, tier: 4, label: 'IMMORTAL CHAMPION', color: '#ffd866', dmgBonus: 0.32, hpBonus: 52, stamRegenBonus: 0.38, speedBonus: 0.14, parryBonus: 0.065 },
+];
+
+export function undefeatedBuffOf(winStreak: number): UndefeatedBuff {
+  const wins = Math.max(0, Math.floor(Number.isFinite(winStreak) ? winStreak : 0));
+  let pick = UNDEFEATED_TIERS[0];
+  for (const t of UNDEFEATED_TIERS) {
+    if (wins >= t.minWins) pick = t;
+  }
+  const summary = pick.tier === 0
+    ? 'Win fights without losing to ignite momentum'
+    : `+${Math.round(pick.dmgBonus * 100)}% DMG · +${pick.hpBonus} HP · +${Math.round(pick.stamRegenBonus * 100)}% STAM · +${Math.round(pick.speedBonus * 100)}% SPD`;
+  return {
+    tier: pick.tier,
+    label: pick.label,
+    color: pick.color,
+    dmgBonus: pick.dmgBonus,
+    hpBonus: pick.hpBonus,
+    stamRegenBonus: pick.stamRegenBonus,
+    speedBonus: pick.speedBonus,
+    parryBonus: pick.parryBonus,
+    summary,
+  };
+}
+
 export function buildPlayerMods(
   stats: RpgStats,
   gear: ResolvedGear,
   buffs: DailyBuffId[],
   boonMods?: Mods,
+  winStreak = 0,
 ): Mods {
   const m = boonMods ? { ...boonMods } : defaultMods();
   const vit = Math.max(0, stats.vit - 1);
@@ -98,14 +141,15 @@ export function buildPlayerMods(
   const agi = Math.max(0, stats.agi - 1);
   const end = Math.max(0, stats.end - 1);
   const tec = Math.max(0, stats.tec - 1);
+  const mom = undefeatedBuffOf(winStreak);
 
-  m.maxHp += vit * 14 + gear.bonusHp + (buffs.includes('honey_bread') ? 25 : 0);
-  m.dmg += str * 0.06 + (buffs.includes('whetstone_oil') ? 0.15 : 0);
-  m.speed += Math.min(0.38, agi * 0.035);
+  m.maxHp += vit * 14 + gear.bonusHp + (buffs.includes('honey_bread') ? 25 : 0) + mom.hpBonus;
+  m.dmg += str * 0.06 + (buffs.includes('whetstone_oil') ? 0.15 : 0) + mom.dmgBonus;
+  m.speed += Math.min(0.38, agi * 0.035) + mom.speedBonus;
   m.dodgeCost += Math.min(10, Math.round(agi * 1.2));
   m.maxStamina += end * 10;
-  m.stamRegen += end * 0.08 + (buffs.includes('iron_wine') ? 0.25 : 0);
-  m.parryWindow += Math.min(0.12, tec * 0.015);
+  m.stamRegen += end * 0.08 + (buffs.includes('iron_wine') ? 0.25 : 0) + mom.stamRegenBonus;
+  m.parryWindow += Math.min(0.12, tec * 0.015) + mom.parryBonus;
   m.riposteBonus = (m.riposteBonus ?? 0) + Math.min(0.45, tec * 0.03);
   m.glory *= gear.fameMul;
   return m;

@@ -1419,36 +1419,13 @@ export function MemoryWoodsAndFlora({
     const gcx = Math.round(px / 28);
     const gcz = Math.round(pz / 28);
 
-    // Gently bob floating lanterns & animate the 16 Memory Echo Obelisks
+    // Gently bob floating lanterns
     if (lanternRef.current && lanternRef.current.count > 0) {
       lanternRef.current.position.y = Math.sin(t * 2.1) * 0.25;
     }
-    if (echoBaseRef.current && echoCrystalRef.current) {
-      echoBaseRef.current.count = MAX_ECHOES;
-      echoCrystalRef.current.count = MAX_ECHOES;
-      for (let i = 0; i < MAX_ECHOES; i++) {
-        const ec = MEMORY_ECHOES[i];
-        const claimed = claimedSet.has(ec.id);
-        dummy.position.set(ec.x, 0, ec.z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        echoBaseRef.current.setMatrixAt(i, dummy.matrix);
-        tmpColor.set(claimed ? '#ffd866' : ec.color);
-        echoBaseRef.current.setColorAt(i, tmpColor);
-
-        dummy.position.set(ec.x, (claimed ? 2.1 : 2.7) + Math.sin(t * 2.4 + i) * 0.35, ec.z);
-        dummy.rotation.set(0, t * (claimed ? 0.5 : 1.35) + i, 0);
-        dummy.scale.setScalar(claimed ? 0.68 : 1.0);
-        dummy.updateMatrix();
-        echoCrystalRef.current.setMatrixAt(i, dummy.matrix);
-        echoCrystalRef.current.setColorAt(i, tmpColor);
-      }
-      echoBaseRef.current.instanceMatrix.needsUpdate = true;
-      echoCrystalRef.current.instanceMatrix.needsUpdate = true;
-      if (echoBaseRef.current.instanceColor) echoBaseRef.current.instanceColor.needsUpdate = true;
-      if (echoCrystalRef.current.instanceColor) echoCrystalRef.current.instanceColor.needsUpdate = true;
-    }
+    void claimedSet;
+    if (echoBaseRef.current) echoBaseRef.current.count = 0;
+    if (echoCrystalRef.current) echoCrystalRef.current.count = 0;
 
     if (skyIslandRef.current && skyIslandRef.current.count > 0) {
       skyIslandRef.current.position.y = Math.sin(t * 0.72) * 1.15;
@@ -1780,8 +1757,6 @@ export function MemoryWoodsAndFlora({
       <instancedMesh ref={archRef} args={[floraGeos.ruinArch, mats.stoneMat, MAX_ARCHES]} count={0} frustumCulled={false} />
       <instancedMesh ref={shrineRef} args={[floraGeos.holoShrine, mats.ornamentMat, MAX_SHRINES]} count={0} frustumCulled={false} />
       <instancedMesh ref={ringRef} args={[floraGeos.ring, mats.ornamentMat, MAX_RINGS]} count={0} frustumCulled={false} />
-      <instancedMesh ref={echoBaseRef} args={[floraGeos.echoBase, mats.stoneMat, MAX_ECHOES]} count={0} frustumCulled={false} />
-      <instancedMesh ref={echoCrystalRef} args={[floraGeos.echoCrystal, mats.ornamentMat, MAX_ECHOES]} count={0} frustumCulled={false} />
     </group>
   );
 }

@@ -115,21 +115,15 @@ export interface Station {
 }
 
 export const STATIONS: Station[] = [
-  { id: 'bunk', label: 'SAFE SECTOR POD', verb: 'DEFRAG & NEXT CYCLE', pos: [-18, 32], color: '#a78bfa',
-    solids: [{ x: -20.1, z: 31.8, r: 0.65 }, { x: -15.9, z: 31.8, r: 0.65 }, { x: -18, z: 30.1, r: 0.75 }] },
-  { id: 'locker', label: 'MEMORY LOCKER', verb: 'LOADOUT & SPECS [C]', pos: [18, 32], color: '#ffc95c',
+  { id: 'locker', label: 'GEAR LOCKER', verb: 'EQUIP & FORGE [C]', pos: [18, 32], color: '#ffc95c',
     solids: [{ x: 18, z: 32, r: 1.6 }] },
-  { id: 'yard', label: 'SIM TRAINING NODE', verb: 'COMBAT DRILL', pos: [-26, 12], color: '#ff6b6b',
-    solids: [{ x: -28.5, z: 12, r: 0.7 }, { x: -23.5, z: 12, r: 0.7 }] },
-  { id: 'apothecary', label: 'PATCH KIOSK', verb: 'RESTORES & STIMMS', pos: [26, 12], color: '#4dffa0',
+  { id: 'apothecary', label: 'RESTORE KIOSK', verb: 'RESTORE FLASKS [H]', pos: [26, 12], color: '#4dffa0',
     solids: [{ x: 26, z: 12, r: 1.8 }] },
-  { id: 'smith', label: 'COMPILER FORGE', verb: 'HARD-LIGHT WEAPONS', pos: [-24, -12], color: '#ff8a3d',
+  { id: 'smith', label: 'STACK FORGE', verb: 'WEAPONS & CORES', pos: [-24, -12], color: '#ff8a3d',
     solids: [{ x: -24, z: -12, r: 1.9 }] },
-  { id: 'armorer', label: 'SHELL CLINIC', verb: 'LIGHT-ARMOR & CAPES', pos: [24, -12], color: '#3ff0ff',
+  { id: 'armorer', label: 'VAULT ARMORY', verb: 'ARMOR & SHIELDS', pos: [24, -12], color: '#3ff0ff',
     solids: [{ x: 24, z: -12, r: 1.9 }] },
-  { id: 'board', label: 'BOUNTY TERMINAL', verb: 'SYS CONTRACTS', pos: [-14, -30], color: '#ffc95c',
-    solids: [{ x: -14, z: -30, r: 1.3 }] },
-  { id: 'wall', label: 'DELETION ARCHIVE', verb: 'SIGNAL & SHELL TINTS', pos: [16, -30], color: '#a78bfa',
+  { id: 'wall', label: 'PRISM ATELIER', verb: 'DYES, AURAS & TRAILS', pos: [16, -30], color: '#a78bfa',
     solids: [{ x: 14, z: -30, r: 1 }, { x: 16, z: -30, r: 1 }, { x: 18, z: -30, r: 1 }] },
   { id: 'gate', label: 'PURGE ARENA GATE', verb: 'ENTER PURGE GRID', pos: [0, -54], color: '#ff4fd8',
     solids: [{ x: -2.6, z: -54, r: 0.85 }, { x: 2.6, z: -54, r: 0.85 }] },
@@ -141,10 +135,6 @@ export const SOLIDS: Circle[] = [
   ...STATIONS.flatMap((s) => s.solids),
   ...AQUEDUCT_PIERS.map((p) => ({ x: p.x, z: p.z, r: p.r })),
   ...CITY_TOWERS.map((t) => ({ x: t.x, z: t.z, r: Math.min(t.w, t.d) * 0.48 })),
-  // Quarantine cell structural corners (leaving southern doorway at z = -22.2 open!)
-  { x: -37.2, z: -26, r: 0.9 },
-  { x: -30.8, z: -26, r: 0.9 },
-  { x: -34, z: -29.2, r: 0.9 },
 ];
 
 export const INTERACT_RANGE = 4.8;

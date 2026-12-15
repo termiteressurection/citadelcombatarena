@@ -234,14 +234,10 @@ export const Gladiator = forwardRef<GladiatorHandle, {
     const cape0 = useRef<THREE.Group>(null!), cape1 = useRef<THREE.Group>(null!), cape2 = useRef<THREE.Group>(null!);
     const tail0 = useRef<THREE.Group>(null!), tail1 = useRef<THREE.Group>(null!), tail2 = useRef<THREE.Group>(null!);
     const mediaRibbonL = useRef<THREE.Mesh>(null!), mediaRibbonR = useRef<THREE.Mesh>(null!);
-    const dustRefs = [useRef<THREE.Mesh>(null!), useRef<THREE.Mesh>(null!), useRef<THREE.Mesh>(null!), useRef<THREE.Mesh>(null!)];
-    const dustState = useRef<{ life: number; x: number; z: number }[]>([
-      { life: 0, x: 0, z: 0 },
-      { life: 0, x: 0, z: 0 },
-      { life: 0, x: 0, z: 0 },
-      { life: 0, x: 0, z: 0 },
-    ]);
-    const dustIdx = useRef(0);
+    const shadowOuterRef = useRef<THREE.Mesh>(null!);
+    const shadowInnerRef = useRef<THREE.Mesh>(null!);
+    const footShadowLRef = useRef<THREE.Mesh>(null!);
+    const footShadowRRef = useRef<THREE.Mesh>(null!);
 
     const animRuntime = useRef(createGladiatorAnimRuntime());
     const targetPose = useRef(createDefaultRigPose());
@@ -369,23 +365,24 @@ export const Gladiator = forwardRef<GladiatorHandle, {
         legR: makePs1Material({ color: colors.pantsBase, map: jeansTex, emissive: '#1a202e', emissiveIntensity: 0.28, ps1Snap: true, flatShading: false }),
         boot: makePs1Material({ color: charStyle.bootHex, map: woodTex, emissive: '#161112', emissiveIntensity: 0.24, ps1Snap: true, flatShading: false }),
         outfit: makePs1Material({ color: colors.base, map: outfitTex, side: THREE.DoubleSide, emissive: '#1d1c28', emissiveIntensity: 0.28, ps1Snap: true, flatShading: false }),
-        leather: makePs1Material({ color: '#2b2430', map: woodTex, emissive: '#121016', emissiveIntensity: 0.18, ps1Snap: true }),
+        leather: makePs1Material({ color: '#423848', map: woodTex, emissive: '#1e1924', emissiveIntensity: 0.22, ps1Snap: true }),
         bronze: makeRelicMaterial({ color: '#ffd06b', map: bronzeTex, matcap: 'gold', matcapStrength: 0.68, emissive: '#7a5218', emissiveIntensity: 0.2 + upgradeGlow * 0.2, ps1Snap: true }),
         iron: makeRelicMaterial({ color: colors.metal, map: bronzeTex, matcap: 'steel', matcapStrength: 0.64, emissive: '#1d2238', emissiveIntensity: 0.18 + upgradeGlow * 0.15, ps1Snap: true }),
-        wood: makePs1Material({ color: '#383254', map: woodTex, ps1Snap: true }),
+        wood: makePs1Material({ color: '#484066', map: woodTex, ps1Snap: true }),
         blade: makePs1Material({ color: '#e8fbff', map: bronzeTex, emissive: colors.gear, emissiveIntensity: 0.55 + upgradeGlow * 0.7, ps1Snap: true }),
         gearPaint: makeRelicMaterial({ color: colors.gear, map: bronzeTex, matcap: 'steel', matcapStrength: 0.56, emissive: colors.gear, emissiveIntensity: 0.24 + upgradeGlow * 0.35, ps1Snap: true }),
         trim: makeRelicMaterial({ color: colors.trim, map: bronzeTex, matcap: 'gold', matcapStrength: 0.62, emissive: colors.trim, emissiveIntensity: 0.24 + upgradeGlow * 0.28, side: THREE.DoubleSide, ps1Snap: true }),
         cape: makePs1Material({ color: '#ffffff', map: bannerTex, side: THREE.DoubleSide, emissive: colors.trim, emissiveIntensity: 0.08, ps1Snap: true }),
-        inkOutline: makeInkOutlineMaterial({ color: '#080612', width: 0.011, ps1Snap: true }),
+        inkOutline: makeInkOutlineMaterial({ color: '#2a2638', width: 0.011, ps1Snap: true }),
         eye: makeCurvedBasicMaterial({ color: colors.eye }),
         aura: makeCurvedBasicMaterial({ color: auraCol, transparent: true, opacity: 0.62, side: THREE.DoubleSide }),
         auraWire: makeCurvedBasicMaterial({ color: '#5cb4c2', transparent: true, opacity: 0.45, side: THREE.DoubleSide }),
         net: makeCurvedBasicMaterial({ color: '#3ff0ff', wireframe: true, transparent: true, opacity: 0.72 }),
         glint: makeCurvedBasicMaterial({ color: '#fff5c0' }),
-        dust: makeCurvedBasicMaterial({ color: '#8ae8ff', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
-        shadow: makeCurvedBasicMaterial({ color: '#04020a', transparent: true, opacity: 0.68 }),
-        shadowOuter: makeCurvedBasicMaterial({ color: '#04020a', transparent: true, opacity: 0.28 }),
+        shadow: makeCurvedBasicMaterial({ color: '#262838', transparent: true, opacity: 0.36, depthWrite: false }),
+        shadowOuter: makeCurvedBasicMaterial({ color: '#262838', transparent: true, opacity: 0.15, depthWrite: false }),
+        footShadowL: makeCurvedBasicMaterial({ color: '#242636', transparent: true, opacity: 0.30, depthWrite: false }),
+        footShadowR: makeCurvedBasicMaterial({ color: '#242636', transparent: true, opacity: 0.30, depthWrite: false }),
         ring: makeCurvedBasicMaterial({ color: colors.trim, transparent: true, opacity: 0.24 }),
         raceGlow: makeCurvedBasicMaterial({ color: species ? SPECIES_BY_ID[species].accent : race ? RACES[race].primary : colors.trim, side: THREE.DoubleSide }),
         raceSub: makeCurvedBasicMaterial({ color: race ? RACES[race].secondary : colors.gear, side: THREE.DoubleSide }),
@@ -516,33 +513,35 @@ export const Gladiator = forwardRef<GladiatorHandle, {
 
       const tp = targetPose.current;
       const rt = animRuntime.current;
-      const sinL = Math.sin(rt.phase);
 
-      // Heel-strike & hard-brake skid footstep dust/spark puffs (suppressed while seated on Light-Cycle)
-      const crossedPos = rt.prevSinL <= 0 && sinL > 0;
-      const crossedNeg = rt.prevSinL >= 0 && sinL < 0;
-      rt.prevSinL = sinL;
-      if (!isHitstop && !p.ridingCycle && ((moveMag > 0.22 && (crossedPos || crossedNeg) && (p.airY ?? 0) < 0.08) || squash > 0.72 || rt.skidDust)) {
-        const slot = dustState.current[dustIdx.current % 4];
-        dustIdx.current++;
-        slot.life = 0.26;
-        slot.x = crossedPos ? 0.14 : -0.14;
-        slot.z = rt.skidDust ? 0.08 : -0.06;
+      // Grounded body & per-boot contact shadows (adapt cleanly to step contact and airborne height)
+      const airH = Math.max(0, p.airY ?? 0);
+      const airShrink = 1 / (1 + airH * 0.48);
+      const showShadows = !p.ridingCycle;
+      if (shadowOuterRef.current) {
+        shadowOuterRef.current.visible = showShadows;
+        shadowOuterRef.current.scale.set(airShrink * 1.04, airShrink * 1.04, 1);
       }
-      for (let i = 0; i < 4; i++) {
-        const dMesh = dustRefs[i].current;
-        const stDust = dustState.current[i];
-        if (!dMesh) continue;
-        if (stDust.life > 0) {
-          stDust.life = Math.max(0, stDust.life - dt);
-          const age = 1 - stDust.life / 0.26;
-          dMesh.visible = true;
-          dMesh.position.set(stDust.x, 0.04 + age * 0.16, stDust.z - age * 0.25);
-          dMesh.scale.setScalar(0.55 + age * 1.45);
-          dMesh.rotation.y += dt * 7;
-        } else {
-          dMesh.visible = false;
-        }
+      if (shadowInnerRef.current) {
+        shadowInnerRef.current.visible = showShadows;
+        shadowInnerRef.current.scale.set(airShrink, airShrink * (1 + moveMag * 0.08), 1);
+      }
+      mats.shadow.opacity = 0.36 * airShrink;
+      mats.shadowOuter.opacity = 0.15 * airShrink;
+
+      if (footShadowLRef.current) {
+        const gL = showShadows && !(limbs?.legL.severed) ? rt.footLGround01 : 0;
+        footShadowLRef.current.visible = gL > 0.04;
+        footShadowLRef.current.position.set(rt.footLShadowX, 0.018, rt.footLShadowZ + 0.02);
+        footShadowLRef.current.scale.set(0.82 + 0.22 * gL, 1.28 + 0.18 * gL, 1);
+        mats.footShadowL.opacity = 0.30 * gL;
+      }
+      if (footShadowRRef.current) {
+        const gR = showShadows && !(limbs?.legR.severed) ? rt.footRGround01 : 0;
+        footShadowRRef.current.visible = gR > 0.04;
+        footShadowRRef.current.position.set(rt.footRShadowX, 0.018, rt.footRShadowZ + 0.02);
+        footShadowRRef.current.scale.set(0.82 + 0.22 * gR, 1.28 + 0.18 * gR, 1);
+        mats.footShadowR.opacity = 0.30 * gR;
       }
 
       // Clock-Heat Kinetic Burn
@@ -925,18 +924,19 @@ export const Gladiator = forwardRef<GladiatorHandle, {
 
     return (
       <group ref={group} scale={[scale * speciesScale.x, scale * speciesScale.y, scale * speciesScale.z]}>
-        {/* Grounded low-poly PS1 two-ring contact shadow + heel-strike dust puffs */}
-        <mesh position={[0, 0.024, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.shadowOuter}>
-          <circleGeometry args={[0.62, 10]} />
+        {/* Grounded low-poly body & per-boot contact shadows */}
+        <mesh ref={shadowOuterRef} position={[0, 0.014, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.shadowOuter}>
+          <circleGeometry args={[0.56, 12]} />
         </mesh>
-        <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.shadow}>
-          <circleGeometry args={[0.42, 8]} />
+        <mesh ref={shadowInnerRef} position={[0, 0.016, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.shadow}>
+          <circleGeometry args={[0.36, 10]} />
         </mesh>
-        {[0, 1, 2, 3].map((i) => (
-          <mesh key={`dust-${i}`} ref={dustRefs[i]} visible={false} rotation={[-Math.PI / 2, 0, 0]} material={mats.dust}>
-            <ringGeometry args={[0.07, 0.16, 6]} />
-          </mesh>
-        ))}
+        <mesh ref={footShadowLRef} position={[0.095, 0.018, 0.02]} rotation={[-Math.PI / 2, 0, 0]} material={mats.footShadowL}>
+          <circleGeometry args={[0.125, 8]} />
+        </mesh>
+        <mesh ref={footShadowRRef} position={[-0.095, 0.018, 0.02]} rotation={[-Math.PI / 2, 0, 0]} material={mats.footShadowR}>
+          <circleGeometry args={[0.125, 8]} />
+        </mesh>
 
         <group ref={root} position={[0, 1.015, 0]}>
           {/* 7.5-Head Waist, Belt & Brass Buckle */}

@@ -161,6 +161,8 @@ export interface BoutOutcome {
   beltEarned?: string;
   escrowedInStreak?: boolean;
   unlockedCosmeticNote?: string;
+  winStreakAfter?: number;
+  streakLost?: boolean;
 }
 
 interface Save {
@@ -190,6 +192,8 @@ interface Save {
   ownedTrails: TrailId[];
   defeatedWildBosses: string[];
   bestStreak: number;
+  winStreak: number;
+  bestWinStreak: number;
   ownedWeapons: string[];
   ownedOffhands: string[];
   ownedHelms: string[];
@@ -281,6 +285,8 @@ const blank = (): Save => ({
   ownedTrails: ['none'],
   defeatedWildBosses: [],
   bestStreak: 0,
+  winStreak: 0,
+  bestWinStreak: 0,
   ownedWeapons: ['iron_gladius'],
   ownedOffhands: ['none', 'wooden_buckler'],
   ownedHelms: ['none', 'leather_cap'],
@@ -468,6 +474,8 @@ export function loadSave(): Save {
       ownedTrails: mergeOwned(['none'], p.ownedTrails, VALID_TRAILS) as TrailId[],
       defeatedWildBosses: mergeOwned([], p.defeatedWildBosses, VALID_BOSSES),
       bestStreak: Number.isFinite(p.bestStreak) ? Math.max(0, p.bestStreak) : 0,
+      winStreak: Number.isFinite(p.winStreak) ? Math.max(0, p.winStreak) : 0,
+      bestWinStreak: Number.isFinite(p.bestWinStreak) ? Math.max(0, p.bestWinStreak) : 0,
       ownedWeapons,
       ownedOffhands,
       ownedHelms,
@@ -693,6 +701,8 @@ interface GameState extends Save {
   equipItem: (slot: GearSlot, id: string) => void;
   upgradeStat: (key: StatKey) => boolean;
   buyConsumable: (id: ConsumableId) => boolean;
+  refillFlasks: () => boolean;
+  shuffleFightCards: () => void;
   consumeFlaskInBout: () => boolean;
   drillTraining: () => boolean;
   acceptQuest: (q: Quest) => boolean;
@@ -764,6 +774,8 @@ export const useGame = create<GameState>((set, get) => {
       ownedTrails: s.ownedTrails,
       defeatedWildBosses: s.defeatedWildBosses,
       bestStreak: s.bestStreak,
+      winStreak: s.winStreak,
+      bestWinStreak: s.bestWinStreak,
       ownedWeapons: s.ownedWeapons,
       ownedOffhands: s.ownedOffhands,
       ownedHelms: s.ownedHelms,
@@ -1267,7 +1279,7 @@ export const useGame = create<GameState>((set, get) => {
         return true;
       }
       const price = discountedCost(core.cost, s.ownedProperties);
-      if (s.claimedEchoes.length < core.reqEchoes || s.denarii < price) return false;
+      if (s.denarii < price) return false;
       set({
         denarii: s.denarii - price,
         ownedCores: [...s.ownedCores, coreId],
@@ -1704,6 +1716,7 @@ export const useGame = create<GameState>((set, get) => {
         denarii: s.denarii - healerFee,
         fame: s.fame - lostFame,
         losses: s.losses + 1,
+        winStreak: 0,
         bounty: 0,
         inJail: false,
         weaponDrawn: false,
@@ -1783,6 +1796,24 @@ export const useGame = create<GameState>((set, get) => {
       }
       save();
       return true;
+    },
+
+    refillFlasks: () => {
+      const s = get();
+      const missing = MAX_FLASKS - s.flasks;
+      if (missing <= 0) return false;
+      const unitCost = discountedCost(20, s.ownedProperties);
+      const affordable = Math.min(missing, Math.floor(s.denarii / unitCost));
+      if (affordable <= 0) return false;
+      set({ denarii: s.denarii - affordable * unitCost, flasks: s.flasks + affordable });
+      save();
+      return true;
+    },
+
+    shuffleFightCards: () => {
+      const s = get();
+      set({ day: s.day + 1 });
+      save();
     },
 
     consumeFlaskInBout: () => {
@@ -2006,6 +2037,7 @@ export const useGame = create<GameState>((set, get) => {
           unlockedCosmeticNote = 'STREAK 3+ UNLOCK: KERNEL CROWN AURA!';
         }
 
+        const nextWinStreak = s.winStreak + 1;
         const outcome: BoutOutcome = {
           victory: true,
           denariiDelta: baseD,
@@ -2019,6 +2051,7 @@ export const useGame = create<GameState>((set, get) => {
           beltEarned: beltName,
           escrowedInStreak: isEscrowedStreak,
           unlockedCosmeticNote,
+          winStreakAfter: nextWinStreak,
         };
         set({
           denarii: isEscrowedStreak ? s.denarii : s.denarii + baseD,
@@ -2029,6 +2062,8 @@ export const useGame = create<GameState>((set, get) => {
           streakPotShards: isEscrowedStreak ? s.streakPotShards + baseShards : s.streakPotShards,
           streakPotSignal: isEscrowedStreak ? s.streakPotSignal + fameGain : s.streakPotSignal,
           bestStreak: Math.max(s.bestStreak, s.streakCount),
+          winStreak: nextWinStreak,
+          bestWinStreak: Math.max(s.bestWinStreak, nextWinStreak),
           level: lv.level,
           xp: lv.xp,
           statPoints: lv.statPoints,
@@ -2059,6 +2094,7 @@ export const useGame = create<GameState>((set, get) => {
       const lostFame = Math.min(s.fame, 15);
       const xpEarned = 15 + bonusCombatXp;
       const lv = applyXp(s.level, s.xp, s.statPoints, xpEarned);
+      const streakLost = s.winStreak > 0;
       const outcome: BoutOutcome = {
         victory: false,
         denariiDelta: -healerFee,
@@ -2069,6 +2105,8 @@ export const useGame = create<GameState>((set, get) => {
         cause: summary.cause,
         wagerId: s.activeWager,
         wagerFulfilled: false,
+        winStreakAfter: 0,
+        streakLost,
       };
       set({
         denarii: s.denarii - healerFee,
@@ -2077,6 +2115,7 @@ export const useGame = create<GameState>((set, get) => {
         xp: lv.xp,
         statPoints: lv.statPoints,
         losses: s.losses + 1,
+        winStreak: 0,
         nemesisRoster: nextNemesis,
         specialBoutKind: null,
         activeWildBossId: null,

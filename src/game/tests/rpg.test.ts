@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { drinkFlask, makeFighter } from '../arena/combat';
 import { resolveLoadout } from '../rpg/items';
 import { generateDailyQuests, generateFightCards, updateQuestProgress } from '../rpg/quests';
-import { applyXp, buildPlayerMods, xpForNextLevel } from '../rpg/stats';
+import { DEFAULT_STATS, MAX_FLASKS, applyXp, buildPlayerMods, undefeatedBuffOf, xpForNextLevel } from '../rpg/stats';
+import { useGame } from '../store';
 
 describe('modular rpg loadout resolution', () => {
   it('resolves Spear + Energy Net hybrid with thrust light and net heavy override', () => {
@@ -130,5 +131,113 @@ describe('daily quests and colosseum fight cards', () => {
     expect(cards).toHaveLength(4);
     expect(cards.map((c) => c.tier)).toEqual([1, 2, 3, 4]);
     expect(cards[3].enemies[0].loadout).toBeDefined();
+  });
+});
+
+describe('streamlined gladiator progression', () => {
+  it('computes undefeated momentum tiers and buffs player combat stats', () => {
+    expect(undefeatedBuffOf(0).tier).toBe(0);
+    expect(undefeatedBuffOf(0).dmgBonus).toBe(0);
+    expect(undefeatedBuffOf(1).label).toBe('WARMING UP');
+    expect(undefeatedBuffOf(3).label).toBe('ON FIRE');
+    expect(undefeatedBuffOf(5).label).toBe('UNSTOPPABLE');
+    expect(undefeatedBuffOf(8).label).toBe('IMMORTAL CHAMPION');
+
+    const gear = resolveLoadout({
+      weaponId: 'rust_gladius',
+      offhandId: 'wooden_buckler',
+      helmId: 'none',
+      bodyId: 'tunic',
+      capeId: 'none',
+    });
+    const base = buildPlayerMods(DEFAULT_STATS, gear, [], undefined, 0);
+    const boosted = buildPlayerMods(DEFAULT_STATS, gear, [], undefined, 5);
+    expect(boosted.maxHp).toBeGreaterThan(base.maxHp);
+    expect(boosted.dmg).toBeGreaterThan(base.dmg);
+    expect(boosted.speed).toBeGreaterThan(base.speed);
+    expect(boosted.stamRegen).toBeGreaterThan(base.stamRegen);
+    expect(boosted.parryWindow).toBeGreaterThan(base.parryWindow);
+  });
+
+  it('keeps all 4 colosseum fight card tiers open with zero fame gating', () => {
+    const cards = generateFightCards(1, 0);
+    expect(cards).toHaveLength(4);
+    expect(cards.every((c) => c.reqFame === 0)).toBe(true);
+  });
+
+  it('tracks undefeated streak progression, resets on defeat, refills flasks, and shuffles matchups', () => {
+    const snapshot = useGame.getState();
+    try {
+      useGame.setState({ winStreak: 0, bestWinStreak: 0, flasks: 3, denarii: 200 });
+      const g = useGame.getState();
+      const cards = generateFightCards(g.day, 0);
+
+      const win1 = g.settleBout({
+        victory: true,
+        kills: 1,
+        parries: 0,
+        armorsBroken: 0,
+        limbsSevered: 0,
+        usedFlask: false,
+        weaponFamily: 'gladius',
+        card: cards[0],
+      });
+      expect(win1.winStreakAfter).toBe(1);
+      expect(useGame.getState().winStreak).toBe(1);
+      expect(useGame.getState().bestWinStreak).toBe(1);
+
+      const win2 = useGame.getState().settleBout({
+        victory: true,
+        kills: 1,
+        parries: 0,
+        armorsBroken: 0,
+        limbsSevered: 0,
+        usedFlask: false,
+        weaponFamily: 'gladius',
+        card: cards[0],
+      });
+      expect(win2.winStreakAfter).toBe(2);
+      expect(useGame.getState().bestWinStreak).toBe(2);
+
+      const loss = useGame.getState().settleBout({
+        victory: false,
+        kills: 0,
+        parries: 0,
+        armorsBroken: 0,
+        limbsSevered: 0,
+        usedFlask: false,
+        weaponFamily: 'gladius',
+        card: cards[0],
+        cause: 'DEFEATED IN TEST',
+      });
+      expect(loss.streakLost).toBe(true);
+      expect(loss.winStreakAfter).toBe(0);
+      expect(useGame.getState().winStreak).toBe(0);
+      expect(useGame.getState().bestWinStreak).toBe(2);
+
+      useGame.getState().settleBout({
+        victory: true,
+        kills: 1,
+        parries: 0,
+        armorsBroken: 0,
+        limbsSevered: 0,
+        usedFlask: false,
+        weaponFamily: 'gladius',
+        card: cards[0],
+      });
+      expect(useGame.getState().winStreak).toBe(1);
+      useGame.getState().handleStreetDefeat('TEST ENFORCER');
+      expect(useGame.getState().winStreak).toBe(0);
+
+      useGame.setState({ flasks: 1, denarii: 500 });
+      expect(useGame.getState().refillFlasks()).toBe(true);
+      expect(useGame.getState().flasks).toBe(MAX_FLASKS);
+
+      const dayBefore = useGame.getState().day;
+      useGame.getState().shuffleFightCards();
+      expect(useGame.getState().day).toBe(dayBefore + 1);
+    } finally {
+      useGame.setState(snapshot, true);
+    }
   });
 });

@@ -33,7 +33,7 @@ describe('sector /dev/null open city layout', () => {
     expect(isFree(PLAYER_START.x, PLAYER_START.z, 0.55, SOLIDS, BOUNDS)).toBe(true);
   });
   it('keeps every station reachable and inside the open city', () => {
-    expect(STATIONS).toHaveLength(9);
+    expect(STATIONS).toHaveLength(6);
     for (const s of STATIONS) {
       expect(s.pos[0]).toBeGreaterThan(BOUNDS.minX);
       expect(s.pos[0]).toBeLessThan(BOUNDS.maxX);
