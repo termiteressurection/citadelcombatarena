@@ -53,7 +53,7 @@ export default function SpriteText({
   fontFamily = FONT_FAMILY,
   fontWeight = 600,
   color = '#ffffff',
-  outlineColor = '#000000',
+  outlineColor = '#282d42',
   outlineWidth = 0,
   opacity = 1,
   letterSpacing = 0,

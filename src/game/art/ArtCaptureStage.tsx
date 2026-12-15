@@ -28,7 +28,9 @@ export type CaptureMode =
   | 'armor_gameplay'
   | 'armor_armorer'
   | 'bones_world'
-  | 'armor_lineup';
+  | 'armor_lineup'
+  | 'face_front'
+  | 'face_profile';
 
 export function resolveCaptureMode(): CaptureMode | null {
   if (typeof window === 'undefined') return null;
@@ -37,7 +39,8 @@ export function resolveCaptureMode(): CaptureMode | null {
     raw === 'closeup' || raw === 'gameplay' || raw === 'midswing' ||
     raw === 'impact' || raw === 'dropped' || raw === 'armory' || raw === 'lineup' ||
     raw === 'armor_closeup' || raw === 'armor_gameplay' || raw === 'armor_armorer' ||
-    raw === 'bones_world' || raw === 'armor_lineup'
+    raw === 'bones_world' || raw === 'armor_lineup' ||
+    raw === 'face_front' || raw === 'face_profile'
   ) {
     return raw;
   }
@@ -57,6 +60,8 @@ const CAMERA_PRESETS: Record<CaptureMode, { pos: [number, number, number]; look:
   armor_armorer: { pos: [0.15, 2.05, 3.85], look: [0.10, 1.72, -0.10], fov: 54 },
   bones_world: { pos: [0.0, 2.8, 9.2], look: [0.0, 2.3, -1.0], fov: 54 },
   armor_lineup: { pos: [0.0, 1.15, 7.6], look: [0.0, 0.85, 0.0], fov: 50 },
+  face_front: { pos: [0.0, 1.75, 0.72], look: [0.0, 1.71, 0.02], fov: 38 },
+  face_profile: { pos: [0.72, 1.75, 0.02], look: [0.0, 1.71, 0.02], fov: 38 },
 };
 
 const STANDS_STUB = { shake: 0, fighters: [{ comboStep: 0 }], phase: 'fight' };
@@ -130,7 +135,7 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
 
     if (heroLeft.current) {
       const p = heroLeft.current.pose;
-      p.stance = 1;
+      p.stance = (mode === 'face_front' || mode === 'face_profile') ? 0 : 1;
       if (mode === 'closeup' || mode === 'armor_closeup') {
         p.state = 'idle';
         p.atk = null;
@@ -234,8 +239,8 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
     const row2 = WEAPONS.slice(7);
     return (
       <>
-        <color attach="background" args={['#120e24']} />
-        <hemisphereLight args={['#c8c4ff', '#2e223d', 1.35]} />
+        <color attach="background" args={['#383e5c']} />
+        <hemisphereLight args={['#dcd6fa', '#665b78', 1.55]} />
         <directionalLight position={[6, 12, 10]} intensity={2.1} color="#fff2dc" />
         <directionalLight position={[-8, 6, -6]} intensity={0.95} color="#58e4ff" />
         {[row1, row2].map((row, ri) =>
@@ -275,15 +280,15 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
   if (mode === 'armory' || mode === 'armor_armorer') {
     return (
       <>
-        <color attach="background" args={['#151029']} />
-        <fog attach="fog" args={['#22173a', 18, 70]} />
-        <hemisphereLight args={['#b8aef0', '#3a241e', 1.25]} />
-        <directionalLight position={[10, 18, 12]} intensity={1.75} color="#ffe4bd" />
-        <directionalLight position={[-10, 8, -8]} intensity={0.75} color="#7ee0ff" />
+        <color attach="background" args={['#3b4260']} />
+        <fog attach="fog" args={['#4f4870', 22, 80]} />
+        <hemisphereLight args={['#dcd6fa', '#6e5c56', 1.48]} />
+        <directionalLight position={[10, 18, 12]} intensity={1.9} color="#ffe8c8" />
+        <directionalLight position={[-10, 8, -8]} intensity={0.95} color="#8ee4ff" />
         <Ps1Sky mood="city_cycle" />
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
           <planeGeometry args={[28, 28]} />
-          <meshLambertMaterial color="#1b2238" />
+          <meshLambertMaterial color="#586280" />
         </mesh>
         <group position={[0, 0, 0]}>
           {mode === 'armor_armorer' ? <Armorer s={armorerStation} /> : <Smith s={smithStation} />}
@@ -295,15 +300,15 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
   if (mode === 'bones_world') {
     return (
       <>
-        <color attach="background" args={['#131029']} />
-        <fog attach="fog" args={['#1d173d', 20, 75]} />
-        <hemisphereLight args={['#c4bef5', '#3d2a20', 1.3]} />
-        <directionalLight position={[14, 24, 14]} intensity={1.95} color="#ffe4bd" />
-        <directionalLight position={[-12, 10, -10]} intensity={0.85} color="#58e4ff" />
+        <color attach="background" args={['#383e5c']} />
+        <fog attach="fog" args={['#4f4870', 22, 82]} />
+        <hemisphereLight args={['#dcd6fa', '#6e5c56', 1.5]} />
+        <directionalLight position={[14, 24, 14]} intensity={2.0} color="#ffe8c8" />
+        <directionalLight position={[-12, 10, -10]} intensity={0.95} color="#78e4ff" />
         <Ps1Sky mood="city_cycle" />
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
           <planeGeometry args={[36, 36]} />
-          <meshLambertMaterial color="#151b32" />
+          <meshLambertMaterial color="#586280" />
         </mesh>
         <DoricColumn position={[-4.2, 0, -2.5]} scale={0.62} playerPos={staticOrigin} />
         <IonicColumn position={[0.0, 0, -3.2]} scale={0.62} playerPos={staticOrigin} />
@@ -332,8 +337,8 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
     ];
     return (
       <>
-        <color attach="background" args={['#120e24']} />
-        <hemisphereLight args={['#c8c4ff', '#2e223d', 1.35]} />
+        <color attach="background" args={['#383e5c']} />
+        <hemisphereLight args={['#dcd6fa', '#665b78', 1.55]} />
         <directionalLight position={[6, 12, 10]} intensity={2.1} color="#fff2dc" />
         <directionalLight position={[-8, 6, -6]} intensity={0.95} color="#58e4ff" />
         {helms.map((h, i) => {
@@ -384,13 +389,34 @@ export function ArtCaptureStage({ mode }: { mode: CaptureMode }) {
     );
   }
 
+  if (mode === 'face_front' || mode === 'face_profile') {
+    return (
+      <>
+        <color attach="background" args={['#464e70']} />
+        <hemisphereLight args={['#e4e0ff', '#7d6c64', 1.55]} />
+        <directionalLight position={[1.4, 2.2, 2.0]} intensity={2.1} color="#fff0d8" />
+        <directionalLight position={[-1.5, 1.8, -1.2]} intensity={1.15} color="#9ae2ff" />
+        <Gladiator
+          ref={heroLeft}
+          color="#5a7bb8"
+          accent="#ffc95c"
+          visorColor="#3ff0ff"
+          hairKind="crop"
+          hairColor="#523b30"
+          skinColor="#ecd0b4"
+          civilian
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <color attach="background" args={[theme.bg]} />
-      <fog attach="fog" args={[theme.fog, 24, 78]} />
-      <hemisphereLight args={[theme.hemi, '#4a2e22', 1.15]} />
-      <directionalLight position={[18, 30, 14]} intensity={1.95} color={theme.key} />
-      <directionalLight position={[-18, 14, -20]} intensity={0.85} color={theme.fill} />
+      <fog attach="fog" args={[theme.fog, 28, 86]} />
+      <hemisphereLight args={[theme.hemi, '#8c766a', 1.52]} />
+      <directionalLight position={[18, 30, 14]} intensity={2.05} color={theme.key} />
+      <directionalLight position={[-18, 14, -20]} intensity={0.98} color={theme.fill} />
       <Ps1Sky mood="arena" />
       <ArenaRing />
       <ArenaStands w={STANDS_STUB} accentColor={theme.brazier} />

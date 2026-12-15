@@ -1377,8 +1377,9 @@ export function evaluateLocomotion(
   );
 
   if (isMoving) {
-    // Advance phase so ground speed stays tightly matched to foot travel (capped <= 14.0 rad/s)
-    const naturalRate = (spd / Math.max(0.75, 4 * strideHalf)) * Math.PI * 2;
+    // Advance phase so ground speed stays tightly matched to stance foot travel (capped <= 14.0 rad/s)
+    const stanceFrac = 0.56 - gearJog * 0.10 - gearSpr * 0.10;
+    const naturalRate = (spd * Math.PI * stanceFrac) / Math.max(0.18, strideHalf);
     const clampedBase = THREE.MathUtils.clamp(naturalRate, 4.6, 13.8);
     const phaseRate = Math.min(14.0, clampedBase * THREE.MathUtils.clamp(cad.freqMul, 0.85, 1.15));
     runtime.phase += phaseRate * dt * dirSign;
@@ -1430,7 +1431,7 @@ export function evaluateLocomotion(
   const idle = pers.idle;
   const basePelvisY = (idle.pelvisY ?? 0.96) + cad.pelvisBias - pers.walkBias.pelvisDrop * st * gaitScale;
   const standHeight = THREE.MathUtils.lerp(0.995 + cad.pelvisBias - gaitScale * 0.025, basePelvisY, st);
-  const bobAmp = (0.032 + gearJog * 0.014 + gearSpr * 0.018) * cad.bobMul;
+  const bobAmp = (0.022 + gearJog * 0.010 + gearSpr * 0.012) * cad.bobMul;
   const bobWave = Math.cos(phase * 2 - 0.85) * bobAmp * gaitScale;
   let desiredPelvisY =
     standHeight
@@ -1472,9 +1473,9 @@ export function evaluateLocomotion(
 
   // Upright, grounded carriage + natural hip roll counteracted by opposite shoulder tilt (contrapposto)
   out.rootPitch =
-    (gearJog * 0.015 + gearSpr * 0.045) * Math.max(0, lvz) * gaitScale
+    (gearJog * 0.012 + gearSpr * 0.038) * Math.max(0, lvz) * gaitScale
     - backpedal * 0.03
-    + cad.pitchBias * st;
+    + (gearJog > 0.02 ? cad.pitchBias * st : 0);
 
   const pelvisYawWave = -cosP * (0.095 + gearJog * 0.04 + gearSpr * 0.05) * gaitScale;
   out.rootYaw =
@@ -2011,7 +2012,7 @@ export function evaluateGladiatorPose(
   // Base locomotion + stance pose
   evaluateLocomotion(input, runtime, pers, cad, _basePoseScratch);
   copyRigPose(out, _basePoseScratch);
-  out.blendRate = input.parryReady > 0.1 ? 26 : 24;
+  out.blendRate = input.parryReady > 0.1 ? 26 : 18;
   const k = Math.max(0, Math.min(1, Number.isFinite(input.progress) ? input.progress : 0));
 
   if (input.state === 'dodge') {

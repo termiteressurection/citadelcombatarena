@@ -26,12 +26,12 @@ export function Ps1Sky({
     const isPurge = mood === 'city_purge';
     const isCity = mood === 'city_cycle' || isPurge;
 
-    const zenith = new THREE.Color(isMorning ? '#34476e' : isPurge ? '#32294a' : isCity ? '#2e3b5e' : '#302948');
+    const zenith = new THREE.Color(isMorning ? '#466294' : isPurge ? '#4a3e6e' : isCity ? '#3e5684' : '#4c406c');
     const mid = new THREE.Color(
-      isMorning ? '#5873a0' : isPurge ? '#4c3f6b' : isCity ? '#47608c' : mood === 'arena' ? '#44385c' : '#3f3659',
+      isMorning ? '#7294c4' : isPurge ? '#6c5c90' : isCity ? '#6684b4' : mood === 'arena' ? '#6d5e8e' : '#5e527e',
     );
     const horizon = new THREE.Color(
-      isMorning ? '#dab296' : isPurge ? '#aa6f7e' : isCity ? '#a6939f' : mood === 'arena' ? '#966266' : '#786388',
+      isMorning ? '#f0d6bc' : isPurge ? '#cfa0aa' : isCity ? '#d6c2ce' : mood === 'arena' ? '#cf9fa0' : '#a892b4',
     );
     const tmp = new THREE.Color();
 
@@ -60,7 +60,7 @@ export function Ps1Sky({
   const isPurge = mood === 'city_purge';
   const isCity = mood === 'city_cycle' || isPurge;
 
-  const silColor = isPurge ? '#423558' : isCity ? '#383f5c' : mood === 'arena' ? '#3e324a' : '#393352';
+  const silColor = isPurge ? '#58486e' : isCity ? '#4d5472' : mood === 'arena' ? '#544666' : '#4e486a';
   const rimColor = isPurge ? '#c9627a' : isCity ? '#5cb4c2' : '#9482c4';
   const coreColor = isMorning ? '#ffe8b8' : isPurge ? '#ffd0a0' : isCity ? '#d8eff5' : '#f4ecd2';
   const haloColor = isPurge ? '#d47c8c' : isCity ? '#7ac0cc' : '#dfb76a';
@@ -199,7 +199,7 @@ export function Brazier({
   const pt = useRef<THREE.PointLight>(null!);
 
   const mats = useMemo(() => ({
-    stone: makeRelicMaterial({ color: '#b6c5e6', map: getPs1Texture('marble_silicon'), matcap: 'obsidian', matcapStrength: 0.48, emissive: '#0c1528', emissiveIntensity: 0.14 }),
+    stone: makeRelicMaterial({ color: '#c4d0eb', map: getPs1Texture('marble_silicon'), matcap: 'obsidian', matcapStrength: 0.42, emissive: '#28324a', emissiveIntensity: 0.22 }),
     bronze: makeRelicMaterial({ color: '#dfb76a', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.82, emissive: '#4d320c', emissiveIntensity: 0.18 }),
     coal: makePs1Material({ color: '#2b160e', emissive: '#d86228', emissiveIntensity: 0.85 }),
     flameOuter: makeCurvedBasicMaterial({ color: '#e85c28', transparent: true, opacity: 0.78 }),

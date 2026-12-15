@@ -167,7 +167,7 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
     l.translate(0, 1.4, 0);
     l.rotateX(Math.PI / 2);
     const ims = Array.from({ length: SlashPool.CAP }, () => makeCurvedBasicMaterial({
-      color: '#080612', transparent: true, opacity: 0,
+      color: '#38344e', transparent: true, opacity: 0,
       depthWrite: false, side: THREE.DoubleSide,
     }));
     const ms = Array.from({ length: SlashPool.CAP }, () => makeCurvedBasicMaterial({
@@ -204,7 +204,7 @@ export function SlashRibbons({ pool }: { pool: SlashPool }) {
       const p = Math.min(1, s.life / s.max);
       const whip = evalEase('easeOutExpo', Math.min(1, p * 1.45));
       const fade = Math.pow(1 - p, 1.65);
-      inkMats[i].opacity = fade * 0.56;
+      inkMats[i].opacity = fade * 0.42;
       const mat = mats[i];
       mat.color.copy(s.color);
       mat.opacity = fade * 0.96;
@@ -409,7 +409,7 @@ export function ImpactFlashes({ pool }: { pool: ImpactPool }) {
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     }));
     const scms = Array.from({ length: ImpactPool.CAP }, () => makeCurvedBasicMaterial({
-      color: '#06040c', transparent: true, opacity: 0, depthWrite: false,
+      color: '#32374e', transparent: true, opacity: 0, depthWrite: false,
     }));
     const crms = Array.from({ length: ImpactPool.CAP }, () => makeCurvedBasicMaterial({
       color: '#ffae33', transparent: true, opacity: 0,
@@ -463,7 +463,7 @@ export function ImpactFlashes({ pool }: { pool: ImpactPool }) {
         const fade = dp < 0.25 ? 1 : 1 - (dp - 0.25) / 0.75;
         decal.position.set(s.x, 0.036, s.z);
         decal.rotation.set(0, s.rot, 0);
-        scorchMats[i].opacity = fade * 0.72;
+        scorchMats[i].opacity = fade * 0.48;
         crackMats[i].color.copy(s.color);
         crackMats[i].opacity = fade * 0.68;
       }

@@ -62,12 +62,12 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     skinColor: '#e6c2a0',
     facePreset: 'classic',
     hairKind: 'crop',
-    hairColor: '#36241d',
+    hairColor: '#523b30',
     topStyle: 'jacket',
     bottomStyle: 'trousers',
     pantsColor: '#6c84a8',
     bootStyle: 'leather',
-    bootColor: '#2e221e',
+    bootColor: '#523f35',
     accessoryStyle: 'none',
     armorDye: 'cyan',
     trimGlow: 'gold',
@@ -91,12 +91,12 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     skinColor: '#5d844b',
     facePreset: 'scarred',
     hairKind: 'mohawk',
-    hairColor: '#1c1b24',
+    hairColor: '#3c435a',
     topStyle: 'vest',
     bottomStyle: 'cargo',
     pantsColor: '#667564',
     bootStyle: 'greaves',
-    bootColor: '#242228',
+    bootColor: '#4a5066',
     accessoryStyle: 'bandolier',
     armorDye: 'amber',
     trimGlow: 'flame',
@@ -125,7 +125,7 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     bottomStyle: 'kilt',
     pantsColor: '#7e738c',
     bootStyle: 'greaves',
-    bootColor: '#3a2b24',
+    bootColor: '#523f35',
     accessoryStyle: 'halfcape',
     armorDye: 'violet',
     trimGlow: 'gold',
@@ -149,12 +149,12 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     skinColor: '#a83644',
     facePreset: 'warpaint',
     hairKind: 'bob',
-    hairColor: '#6b2f22',
+    hairColor: '#7d3e34',
     topStyle: 'trench',
     bottomStyle: 'leggings',
-    pantsColor: '#2e2b33',
+    pantsColor: '#4a5066',
     bootStyle: 'hightops',
-    bootColor: '#1f1c26',
+    bootColor: '#3c435a',
     accessoryStyle: 'scarf',
     armorDye: 'magenta',
     trimGlow: 'cyan',
@@ -183,7 +183,7 @@ export const ORIGIN_CHARACTERS: OriginDef[] = [
     bottomStyle: 'cargo',
     pantsColor: '#363d4a',
     bootStyle: 'hightops',
-    bootColor: '#26242c',
+    bootColor: '#4a5066',
     accessoryStyle: 'pack',
     armorDye: 'obsidian',
     trimGlow: 'mint',
@@ -310,9 +310,9 @@ export const SYNTH_INSTRUMENTS: InstrumentDef[] = [
 ];
 
 export const SKIN_SWATCHES = ['#f0d4b8', '#e6c2a0', '#d4a67e', '#b57e56', '#8a5a3c'] as const;
-export const HAIR_SWATCHES = ['#36241d', '#1c1b24', '#6b2f22', '#b59460', '#c4cdd8', '#ff4fd8', '#3ff0ff', '#4dffa0'] as const;
-export const PANT_SWATCHES = ['#6c84a8', '#8c94a8', '#a39274', '#667564', '#7e738c', '#2e2b33', '#1c2436', '#7a3b3b'] as const;
-export const BOOT_SWATCHES = ['#2e221e', '#1a1b24', '#5c3c28', '#4f5666', '#6b222a', '#d8cfba'] as const;
+export const HAIR_SWATCHES = ['#523b30', '#3c435a', '#4e365a', '#8c5e3e', '#b59460', '#c4cdd8', '#ff4fd8', '#3ff0ff', '#4dffa0'] as const;
+export const PANT_SWATCHES = ['#6c84a8', '#8c94a8', '#a39274', '#667564', '#7e738c', '#4a5066', '#3b4c78', '#7a3b3b'] as const;
+export const BOOT_SWATCHES = ['#523f35', '#3c435a', '#6d4a36', '#566078', '#783640', '#d8cfba'] as const;
 
 export const FACE_PRESETS: { id: FacePresetId; label: string; note: string }[] = [
   { id: 'classic', label: 'CLASSIC PS1', note: 'Clean 1998 painted brows & shading' },
@@ -331,7 +331,7 @@ export const HAIR_STYLES: { id: HairKind; label: string }[] = [
   { id: 'long', label: 'LONG FLOW' },
   { id: 'mohawk', label: 'MOHAWK' },
   { id: 'dreads', label: 'DREADS' },
-  { id: 'shaved', label: 'SHAVED' },
+  { id: 'shaved', label: 'BALD' },
 ];
 
 export const TOP_STYLES: { id: TopStyleId; label: string; desc: string }[] = [

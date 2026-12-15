@@ -998,11 +998,11 @@ export function ArenaRing() {
     const stoneCapTex = cloneTex(getPs1Texture('marble_silicon'), 2, 2);
     const bronzeTex = getPs1Texture('bronze');
     return {
-      sand: makePs1Material({ color: '#7884a0', map: sandTex, emissive: '#0e1424', emissiveIntensity: 0.12 }),
-      stoneWall: makeRelicMaterial({ color: '#39466e', map: stoneWallTex, matcap: 'obsidian', matcapStrength: 0.45, side: THREE.DoubleSide, emissive: '#0a1226', emissiveIntensity: 0.14 }),
-      stoneCap: makeRelicMaterial({ color: '#2b3454', map: stoneCapTex, matcap: 'obsidian', matcapStrength: 0.52, emissive: '#091224', emissiveIntensity: 0.16 }),
-      bronze: makeRelicMaterial({ color: '#f0bc5e', map: bronzeTex, matcap: 'gold', matcapStrength: 0.62, emissive: '#382208', emissiveIntensity: 0.16 }),
-      iron: new THREE.MeshBasicMaterial({ color: '#07050c' }),
+      sand: makePs1Material({ color: '#bfb09a', map: sandTex, emissive: '#383028', emissiveIntensity: 0.22 }),
+      stoneWall: makeRelicMaterial({ color: '#687496', map: stoneWallTex, matcap: 'obsidian', matcapStrength: 0.36, side: THREE.DoubleSide, emissive: '#283048', emissiveIntensity: 0.22 }),
+      stoneCap: makeRelicMaterial({ color: '#566284', map: stoneCapTex, matcap: 'obsidian', matcapStrength: 0.42, emissive: '#252c44', emissiveIntensity: 0.22 }),
+      bronze: makeRelicMaterial({ color: '#f0bc5e', map: bronzeTex, matcap: 'gold', matcapStrength: 0.62, emissive: '#4d3312', emissiveIntensity: 0.20 }),
+      iron: new THREE.MeshBasicMaterial({ color: '#343952' }),
       markGold: new THREE.MeshBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.44, side: THREE.DoubleSide }),
       markCrimson: new THREE.MeshBasicMaterial({ color: '#ff4fd8', transparent: true, opacity: 0.32, side: THREE.DoubleSide }),
     };
@@ -1090,11 +1090,11 @@ export function ArenaRing() {
 const CROWD_COLORS = ['#3ff0ff', '#ff4fd8', '#ffc95c', '#a78bfa', '#4dffa0'];
 
 export const ARENA_THEME: Record<CapitalId, { bg: string; fog: string; hemi: string; key: string; fill: string; brazier: string }> = {
-  cache_city: { bg: '#2e2845', fog: '#42385c', hemi: '#aba0e6', key: '#ffe4bd', fill: '#80d4ff', brazier: '#3ff0ff' },
-  drift_bazaars: { bg: '#473124', fog: '#614432', hemi: '#ffcc8c', key: '#ffe09e', fill: '#ff9d57', brazier: '#ffc95c' },
-  cold_vaults: { bg: '#2a3154', fog: '#3e4770', hemi: '#cbc4ff', key: '#f5f8ff', fill: '#b8a0ff', brazier: '#a78bfa' },
-  rust_citadel: { bg: '#47242e', fog: '#633240', hemi: '#ff8591', key: '#ffb091', fill: '#ff5270', brazier: '#ff3b5c' },
-  kernel_spire: { bg: '#3d3624', fog: '#594f36', hemi: '#ffefb3', key: '#fffae6', fill: '#ffe07d', brazier: '#ffd866' },
+  cache_city: { bg: '#423c60', fog: '#5e5680', hemi: '#d6d0f8', key: '#ffedd2', fill: '#9edcff', brazier: '#3ff0ff' },
+  drift_bazaars: { bg: '#5c4336', fog: '#785a48', hemi: '#ffd8a8', key: '#ffeaaf', fill: '#ffae72', brazier: '#ffc95c' },
+  cold_vaults: { bg: '#3c466e', fog: '#54608c', hemi: '#dad4ff', key: '#f8faff', fill: '#c8b6ff', brazier: '#a78bfa' },
+  rust_citadel: { bg: '#5e3642', fog: '#7a4a58', hemi: '#ff9ea8', key: '#ffc4a8', fill: '#ff768e', brazier: '#ff3b5c' },
+  kernel_spire: { bg: '#564c38', fog: '#72664c', hemi: '#fff2c4', key: '#fffbe8', fill: '#ffe896', brazier: '#ffd866' },
 };
 
 export function ArenaStands({ w, accentColor }: { w?: { shake: number; fighters: { comboStep?: number }[]; phase: string }; accentColor: string }) {
@@ -1104,12 +1104,12 @@ export function ArenaStands({ w, accentColor }: { w?: { shake: number; fighters:
     const bannerTex = getPs1Texture('armor_cape');
     const bronzeTex = getPs1Texture('bronze');
     return {
-      tier: makeRelicMaterial({ color: '#2b3459', map: stoneTierTex, matcap: 'obsidian', matcapStrength: 0.40, side: THREE.DoubleSide, emissive: '#071022', emissiveIntensity: 0.14 }),
-      pier: makeRelicMaterial({ color: '#384470', map: stonePierTex, matcap: 'obsidian', matcapStrength: 0.45, emissive: '#081424', emissiveIntensity: 0.14 }),
-      darkBay: new THREE.MeshBasicMaterial({ color: '#05040e' }),
-      bronze: makeRelicMaterial({ color: '#f0bc5e', map: bronzeTex, matcap: 'gold', matcapStrength: 0.58, emissive: '#382208', emissiveIntensity: 0.15 }),
-      banner: makePs1Material({ color: '#ffffff', map: bannerTex, side: THREE.DoubleSide, emissive: '#1e1028', emissiveIntensity: 0.22 }),
-      crowdBody: makePs1Material({ color: '#ffffff', map: getPs1Texture('tunic'), emissive: '#1b1638', emissiveIntensity: 0.22 }),
+      tier: makeRelicMaterial({ color: '#586488', map: stoneTierTex, matcap: 'obsidian', matcapStrength: 0.34, side: THREE.DoubleSide, emissive: '#262d46', emissiveIntensity: 0.22 }),
+      pier: makeRelicMaterial({ color: '#6a769c', map: stonePierTex, matcap: 'obsidian', matcapStrength: 0.38, emissive: '#2a324d', emissiveIntensity: 0.22 }),
+      darkBay: new THREE.MeshBasicMaterial({ color: '#353a54' }),
+      bronze: makeRelicMaterial({ color: '#f0bc5e', map: bronzeTex, matcap: 'gold', matcapStrength: 0.58, emissive: '#4d3312', emissiveIntensity: 0.20 }),
+      banner: makePs1Material({ color: '#ffffff', map: bannerTex, side: THREE.DoubleSide, emissive: '#34243e', emissiveIntensity: 0.28 }),
+      crowdBody: makePs1Material({ color: '#ffffff', map: getPs1Texture('tunic'), emissive: '#2d2846', emissiveIntensity: 0.28 }),
       crowdHead: new THREE.MeshLambertMaterial({ color: '#d0e2f5', flatShading: true }),
     };
   }, []);
@@ -1281,7 +1281,7 @@ export function WeaponPropView({ prop }: { prop: ArenaWeaponProp }) {
   const dent = useRef<THREE.Mesh>(null!);
   const mats = useMemo(() => ({
     ring: new THREE.MeshBasicMaterial({ color: '#3ff0ff', transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
-    shadow: new THREE.MeshBasicMaterial({ color: '#04020a', transparent: true, opacity: 0.72 }),
+    shadow: new THREE.MeshBasicMaterial({ color: '#30354c', transparent: true, opacity: 0.48 }),
     dent: new THREE.MeshBasicMaterial({ color: prop.color, transparent: true, opacity: 0.42, side: THREE.DoubleSide }),
   }), [prop.color]);
 
@@ -1564,12 +1564,12 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
   return (
     <>
       <color attach="background" args={[theme.bg]} />
-      <fog attach="fog" args={[theme.fog, 24, 78]} />
-      <hemisphereLight args={[theme.hemi, '#684c40', 1.35]} />
+      <fog attach="fog" args={[theme.fog, 28, 86]} />
+      <hemisphereLight args={[theme.hemi, '#8c766a', 1.52]} />
       <directionalLight
         castShadow
         position={[18, 30, 14]}
-        intensity={1.95}
+        intensity={2.05}
         color={theme.key}
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0008}
@@ -1580,7 +1580,7 @@ function Scene({ w, bout }: { w: ArenaWorld; bout: number }) {
         shadow-camera-near={2}
         shadow-camera-far={72}
       />
-      <directionalLight position={[-18, 14, -20]} intensity={0.85} color={theme.fill} />
+      <directionalLight position={[-18, 14, -20]} intensity={0.98} color={theme.fill} />
       <Ps1Sky mood="arena" />
       <Starfield playerPosRef={playerPos} />
       <ArenaRing />

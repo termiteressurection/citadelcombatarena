@@ -41,7 +41,7 @@ export const HelmMesh = forwardRef<ArmorMeshHandle, {
     upgradeGlow = 0,
     ps1Snap = false,
     curved = true,
-    outlineWidth = 0.009,
+    outlineWidth = 0.0075,
   },
   ref,
 ) {
@@ -56,7 +56,7 @@ export const HelmMesh = forwardRef<ArmorMeshHandle, {
       map: plateTex,
       matcap: bundle.theme.matcap,
       matcapStrength: 0.68 + upgradeGlow * 0.14,
-      emissive: '#14182b',
+      emissive: '#2c324a',
       emissiveIntensity: 0.10 + upgradeGlow * 0.10,
       heatColor: accentColor,
       vertexColors: true,
@@ -87,7 +87,7 @@ export const HelmMesh = forwardRef<ArmorMeshHandle, {
       curved,
     });
     const visor = makeCurvedBasicMaterial({ color: visorColor || bundle.theme.accentTint });
-    const outline = makeInkOutlineMaterial({ color: '#080612', width: outlineWidth, ps1Snap, curved });
+    const outline = makeInkOutlineMaterial({ color: '#36334c', width: outlineWidth, ps1Snap, curved });
 
     return {
       plate,
@@ -166,7 +166,7 @@ export const BodyArmorMesh = forwardRef<ArmorMeshHandle, {
     upgradeGlow = 0,
     ps1Snap = false,
     curved = true,
-    outlineWidth = 0.010,
+    outlineWidth = 0.0085,
   },
   ref,
 ) {
@@ -180,7 +180,7 @@ export const BodyArmorMesh = forwardRef<ArmorMeshHandle, {
       map: plateTex,
       matcap: bundle.theme.matcap,
       matcapStrength: 0.70 + upgradeGlow * 0.14,
-      emissive: '#14182b',
+      emissive: '#2c324a',
       emissiveIntensity: 0.10 + upgradeGlow * 0.10,
       heatColor: accentColor,
       vertexColors: true,
@@ -200,7 +200,7 @@ export const BodyArmorMesh = forwardRef<ArmorMeshHandle, {
       curved,
     });
     const core = makeCurvedBasicMaterial({ color: gearColor || bundle.theme.accentTint });
-    const outline = makeInkOutlineMaterial({ color: '#080612', width: outlineWidth, ps1Snap, curved });
+    const outline = makeInkOutlineMaterial({ color: '#36334c', width: outlineWidth, ps1Snap, curved });
 
     return {
       plate,

@@ -249,7 +249,7 @@ function buildHelmBundle(visual: HelmVisual): HelmModelBundle {
         { geo: ear, x: -0.094, y: 0.15, z: -0.01, rz: -0.12, color: '#bd9175' },
       ]);
       const trimGeo = mergeColoredParts([
-        { geo: brow, y: 0.20, z: 0.095, topColor: '#ffe9a8', botColor: '#8d5d1a' },
+        { geo: brow, y: 0.20, z: 0.106, topColor: '#ffe9a8', botColor: '#8d5d1a' },
         { geo: seam, y: 0.32, z: -0.005, topColor: '#ffe082', botColor: '#8d5d1a' },
       ]);
       const comb = mergeColoredParts([{ geo: plateGeo }, { geo: trimGeo }]);
@@ -283,8 +283,8 @@ function buildHelmBundle(visual: HelmVisual): HelmModelBundle {
 
       const plateGeo = mergeColoredParts([
         { geo: crown, topColor: '#dfe6fa', botColor: '#4c567a' },
-        { geo: mask, y: 0.18, z: 0.095, topColor: '#eef5ff', botColor: '#626f99' },
-        { geo: jaw, y: 0.095, z: 0.088, topColor: '#b5c2e4', botColor: '#424b6e' },
+        { geo: mask, y: 0.18, z: 0.100, topColor: '#eef5ff', botColor: '#626f99' },
+        { geo: jaw, y: 0.095, z: 0.096, topColor: '#b5c2e4', botColor: '#424b6e' },
       ]);
       const trimGeo = mergeColoredParts([
         { geo: socket, x: 0.095, y: 0.25, z: 0.035, rz: -0.78, topColor: '#fff0be', botColor: '#8d5d1a' },
@@ -295,8 +295,8 @@ function buildHelmBundle(visual: HelmVisual): HelmModelBundle {
         { geo: hornB, x: -0.195, y: 0.40, z: 0.065, rx: 0.25, rz: 0.28, topColor: '#fff2e4', botColor: '#8c3c4c' },
       ]);
       const visorGeo = mergeColoredParts([
-        { geo: slit, x: 0.042, y: 0.175, z: 0.128, rz: 0.14, color: '#ffffff' },
-        { geo: slit, x: -0.042, y: 0.175, z: 0.128, rz: -0.14, color: '#ffffff' },
+        { geo: slit, x: 0.042, y: 0.175, z: 0.134, rz: 0.14, color: '#ffffff' },
+        { geo: slit, x: -0.042, y: 0.175, z: 0.134, rz: -0.14, color: '#ffffff' },
       ]);
       const comb = mergeColoredParts([{ geo: plateGeo }, { geo: trimGeo }]);
       const outlineGeo = buildSmoothNormalOutlineGeo(comb);
@@ -333,10 +333,10 @@ function buildHelmBundle(visual: HelmVisual): HelmModelBundle {
         { geo: neckGuard, y: 0.135, z: -0.105, rx: 0.38, topColor: '#cfdcf7', botColor: '#455175' },
       ]);
       const trimGeo = mergeColoredParts([
-        { geo: brow, y: 0.205, z: 0.095, topColor: '#fff4c4', botColor: '#8d5d1a' },
+        { geo: brow, y: 0.205, z: 0.102, topColor: '#fff4c4', botColor: '#8d5d1a' },
       ]);
       const visorGeo = mergeColoredParts([
-        { geo: slit, y: 0.168, z: 0.116, color: '#ffffff' },
+        { geo: slit, y: 0.170, z: 0.120, color: '#ffffff' },
       ]);
       const comb = mergeColoredParts([{ geo: plateGeo }, { geo: trimGeo }, { geo: crestFin }]);
       const outlineGeo = buildSmoothNormalOutlineGeo(comb);
@@ -417,11 +417,11 @@ function buildHelmBundle(visual: HelmVisual): HelmModelBundle {
         { geo: nasal, y: 0.165, z: 0.116, topColor: '#fff8d8', botColor: '#a8701a' },
       ]);
       const trimGeo = mergeColoredParts([
-        { geo: diadem, y: 0.22, z: 0.096, topColor: '#fffbe6', botColor: '#a36b18' },
+        { geo: diadem, y: 0.22, z: 0.102, topColor: '#fffbe6', botColor: '#a36b18' },
       ]);
       const visorGeo = mergeColoredParts([
-        { geo: eye, x: 0.038, y: 0.166, z: 0.114, color: '#ffffff' },
-        { geo: eye, x: -0.038, y: 0.166, z: 0.114, color: '#ffffff' },
+        { geo: eye, x: 0.038, y: 0.172, z: 0.118, color: '#ffffff' },
+        { geo: eye, x: -0.038, y: 0.172, z: 0.118, color: '#ffffff' },
       ]);
       const comb = mergeColoredParts([{ geo: plateGeo }, { geo: trimGeo }, { geo: crestPlume }]);
       const outlineGeo = buildSmoothNormalOutlineGeo(comb);

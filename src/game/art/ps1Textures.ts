@@ -24,6 +24,12 @@ export type Ps1TexKind =
   | 'ps1_face_circuit'
   | 'ps1_face_freckles'
   | 'ps1_face_stern'
+  | 'ps1_face_bald'
+  | 'ps1_face_scar_bald'
+  | 'ps1_face_paint_bald'
+  | 'ps1_face_circuit_bald'
+  | 'ps1_face_freckles_bald'
+  | 'ps1_face_stern_bald'
   | 'ps1_jeans'
   | 'ps1_outfit_exec'
   | 'ps1_outfit_arch'
@@ -110,56 +116,42 @@ function fillDither(
   ctx.putImageData(img, 0, 0);
 }
 
-function buildFaceCanvas(variant: 'classic' | 'scarred' | 'warpaint' | 'circuit' | 'freckled' | 'stern') {
-  return buildCanvas(32, 32, (ctx, w, h) => {
+function buildFaceCanvas(variant: 'classic' | 'scarred' | 'warpaint' | 'circuit' | 'freckled' | 'stern', bald = false) {
+  return buildCanvas(64, 64, (ctx, w, h) => {
     fillDither(ctx, w, h, (x, y) => {
-      const isBackHair = y < 5 || x < 8 || x > 23;
-      const sideburn = (x === 8 || x === 23) && y >= 5 && y <= 19;
-      if (isBackHair || sideburn) {
-        const hShade = bayerPick(x, y, 0.4 + (y / h) * 0.25 + hash2(x, y, 13) * 0.25);
-        return hShade ? [68, 52, 46] : [38, 28, 26];
+      if (!bald) {
+        const isBackHair = y < 9 || x < 15 || x > 48;
+        const sideburn = (x === 15 || x === 16 || x === 47 || x === 48) && y >= 9 && y <= 34;
+        if (isBackHair || sideburn) {
+          const strand = ((x + Math.floor(y / 6)) % 4 === 0) ? 1 : 0;
+          return strand ? [116, 94, 84] : [86, 68, 62];
+        }
       }
-      const browY = variant === 'stern' ? 11 : 10;
-      const browArch = (y === browY || (variant === 'stern' && y === 10)) && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
-      const eyeSocket = y >= 11 && y <= 14 && ((x >= 11 && x <= 14) || (x >= 17 && x <= 20));
-      const sclera = y === 13 && ((x === 11 || x === 14) || (x === 17 || x === 20));
-      const iris = y === 13 && (x === 12 || x === 13 || x === 18 || x === 19);
-      const noseBridge = (x === 15 || x === 16) && y >= 12 && y <= 18;
-      const noseShadow = y === 19 && (x === 15 || x === 16);
-      const mouthLine = y === 23 && x >= 14 && x <= 17;
-      const lipShadow = y === 24 && (x === 15 || x === 16);
-      const cheekShadow = (x === 9 || x === 10 || x === 21 || x === 22) && y >= 15 && y <= 26;
-      const chinShade = y >= 27;
+      const browY = variant === 'stern' ? 22 : 21;
+      const browArch = ((y === browY || y === browY + 1) && ((x >= 22 && x <= 29) || (x >= 34 && x <= 41)));
+      const mouthLine = y === 38 && x >= 29 && x <= 34;
+      const underJawPlane = y >= 47 && y <= 49;
+      const neckColumn = y >= 50;
 
-      // Per-preset facial markings
-      if (variant === 'scarred' && y >= 10 && y <= 21 && Math.abs((x - 18) - Math.round((y - 10) * 0.35)) === 0) {
-        return y === 13 ? [210, 88, 92] : [168, 72, 74];
+      // Per-preset facial markings (subtle & clean over smooth base skin)
+      if (variant === 'scarred' && y >= 19 && y <= 41 && Math.abs((x - 36) - Math.round((y - 19) * 0.34)) <= 1) {
+        return y === 25 || y === 26 ? [216, 108, 112] : [184, 94, 98];
       }
-      if (variant === 'warpaint' && y >= 16 && y <= 18 && ((x >= 10 && x <= 13) || (x >= 18 && x <= 21))) {
-        return y === 17 ? [232, 78, 178] : [168, 42, 128];
+      if (variant === 'warpaint' && y >= 31 && y <= 34 && ((x >= 20 && x <= 26) || (x >= 37 && x <= 43))) {
+        return y === 32 || y === 33 ? [238, 96, 186] : [184, 62, 142];
       }
-      if (variant === 'circuit' && ((y === 16 && (x === 11 || x === 12 || x === 19 || x === 20)) || (x === 10 && y >= 17 && y <= 21) || (x === 21 && y >= 17 && y <= 21))) {
-        return [84, 240, 255];
+      if (variant === 'circuit' && ((y === 31 && (x >= 21 && x <= 25 || x >= 38 && x <= 42)) || ((x === 20 || x === 43) && y >= 32 && y <= 41))) {
+        return [96, 240, 255];
       }
-      if (variant === 'freckled' && y >= 15 && y <= 19 && x >= 11 && x <= 20 && hash2(x, y, 709) > 0.72) {
-        return [168, 110, 82];
+      if (variant === 'freckled' && y >= 29 && y <= 35 && x >= 22 && x <= 41 && ((x * 7 + y * 13) % 17 === 0)) {
+        return [182, 128, 98];
       }
 
-      if (browArch) return variant === 'stern' ? [28, 20, 22] : [42, 30, 26];
-      if (iris) return variant === 'circuit' ? [48, 224, 255] : [28, 26, 36];
-      if (sclera) return [228, 224, 218];
-      if (eyeSocket) return variant === 'stern' ? [126, 92, 76] : [156, 118, 96];
-      if (noseShadow || lipShadow) return [154, 112, 92];
-      if (mouthLine) return [132, 86, 74];
-      if (noseBridge) return bayerPick(x, y, 0.78) ? [242, 210, 178] : [224, 184, 150];
-      if (chinShade || cheekShadow) {
-        const darkMul = variant === 'stern' ? 0.85 : 1.0;
-        return bayerPick(x, y, 0.48)
-          ? [Math.round(196 * darkMul), Math.round(152 * darkMul), Math.round(120 * darkMul)]
-          : [Math.round(168 * darkMul), Math.round(126 * darkMul), Math.round(98 * darkMul)];
-      }
-      const skinPick = bayerPick(x, y, 0.56 + hash2(x, y, 31) * 0.18);
-      return skinPick ? [234, 196, 162] : [214, 172, 138];
+      if (browArch) return variant === 'stern' ? [66, 54, 60] : [86, 66, 58];
+      if (mouthLine) return [172, 126, 114];
+      if (underJawPlane) return [196, 164, 142];
+      if (neckColumn) return [206, 174, 150];
+      return [234, 206, 180];
     });
   });
 }
@@ -185,13 +177,13 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           const offset = (row % 2) * 16;
           const bx = (x + offset) % 32;
           const by = y % 16;
-          if (by === 0 || bx === 0) return [34, 28, 46]; // deep mortar
-          if (by === 1 || bx === 1) return [118, 108, 134]; // bevel highlight
-          if (by === 15 || bx === 31) return [46, 38, 62]; // bottom/right shadow
-          const blockNoise = hash2(row, Math.floor((x + offset) / 32), 55);
-          const grit = hash2(x, y, 203);
-          const hi = bayerPick(x, y, 0.35 + blockNoise * 0.25 + grit * 0.3);
-          return hi ? [98, 88, 114] : [74, 66, 90];
+          if (by === 0 || bx === 0) return [84, 80, 98]; // soft mortar
+          if (by === 1 || bx === 1) return [156, 150, 170]; // bevel highlight
+          if (by === 15 || bx === 31) return [96, 92, 112]; // bottom/right shadow
+          const blockNoise = (hash2(row, Math.floor((x + offset) / 32), 55) - 0.5) * 18;
+          const grit = (hash2(x >> 1, y >> 1, 203) - 0.5) * 10;
+          const drift = blockNoise + grit;
+          return [126 + drift, 120 + drift, 140 + drift];
         });
       });
 
@@ -327,19 +319,20 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           const ox = (row % 2) * 16;
           const bx = (x + ox) % 32;
           const by = y % 32;
-          // Muted pewter-slate courtyard slabs with gentle antique-brass inlay
-          if (y === 1 || x === 1) return [136, 114, 74];
-          if ((y === 2 || x === 2) && (x + y) % 4 !== 0) return [64, 78, 92];
-          // Recessed mortar joints
-          if (bx === 0 || by === 0) return [38, 42, 54];
-          // Subtle bevel highlight & shadow
-          if (bx === 1 || by === 1) return [88, 96, 112];
-          if (bx === 31 || by === 31) return [44, 50, 62];
+          // Sunlit cool limestone-slate courtyard slabs with antique-brass inlay
+          if (y === 1 || x === 1) return [178, 154, 108];
+          if ((y === 2 || x === 2) && (x + y) % 4 !== 0) return [104, 118, 136];
+          // Soft recessed mortar joints
+          if (bx === 0 || by === 0) return [88, 94, 110];
+          // Sunlit top/left bevel & soft shadow edge
+          if (bx === 1 || by === 1) return [142, 150, 166];
+          if (bx === 31 || by === 31) return [98, 106, 122];
           const slabHash = hash2(row, Math.floor((x + ox) / 32), 313);
-          const grain = hash2(x, y, 709);
-          const t = 0.28 + slabHash * 0.36 + grain * 0.24;
-          if (bayerPick(x, y, t)) return slabHash > 0.5 ? [68, 75, 90] : [60, 66, 80];
-          return [52, 58, 72];
+          const grain = (hash2(x >> 1, y >> 1, 709) - 0.5) * 10;
+          const baseR = slabHash > 0.5 ? 126 : 114;
+          const baseG = slabHash > 0.5 ? 134 : 122;
+          const baseB = slabHash > 0.5 ? 150 : 138;
+          return [baseR + grain, baseG + grain, baseB + grain];
         });
       });
 
@@ -408,6 +401,24 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
     case 'ps1_face_stern':
       return buildFaceCanvas('stern');
 
+    case 'ps1_face_bald':
+      return buildFaceCanvas('classic', true);
+
+    case 'ps1_face_scar_bald':
+      return buildFaceCanvas('scarred', true);
+
+    case 'ps1_face_paint_bald':
+      return buildFaceCanvas('warpaint', true);
+
+    case 'ps1_face_circuit_bald':
+      return buildFaceCanvas('circuit', true);
+
+    case 'ps1_face_freckles_bald':
+      return buildFaceCanvas('freckled', true);
+
+    case 'ps1_face_stern_bald':
+      return buildFaceCanvas('stern', true);
+
     case 'ps1_jeans':
       return buildCanvas(64, 64, (ctx, w, h) => {
         fillDither(ctx, w, h, (x, y) => {
@@ -436,7 +447,7 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           if (shirtV) return [224, 226, 232];
           if (lapel) return [236, 170, 96];
           if (harness) return [72, 64, 62];
-          if (innerVest) return bayerPick(x, y, (y % 4 === 0 ? 0.65 : 0.32)) ? [66, 72, 86] : [42, 46, 58];
+          if (innerVest) return bayerPick(x, y, (y % 4 === 0 ? 0.65 : 0.32)) ? [82, 88, 108] : [60, 66, 84];
           if (pocket) return [114, 108, 118];
           const jShade = bayerPick(x, y, 0.45 + Math.sin(y * 0.22) * 0.12 + hash2(x, y, 71) * 0.2);
           return jShade ? [196, 198, 208] : [152, 156, 168];
@@ -456,7 +467,7 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           if (collar) return [232, 228, 218];
           if (brassBtn || hemTrim) return [238, 196, 102];
           if (lapelEdge) return [124, 98, 72];
-          if (innerVest) return bayerPick(x, y, 0.4 + hash2(x, y, 47) * 0.2) ? [78, 74, 88] : [48, 46, 58];
+          if (innerVest) return bayerPick(x, y, 0.4 + hash2(x, y, 47) * 0.2) ? [92, 88, 108] : [66, 64, 82];
           const fabric = bayerPick(x, y, 0.45 + Math.sin(x * 0.3) * 0.1 + hash2(x, y, 89) * 0.22);
           return fabric ? [214, 206, 194] : [172, 162, 150];
         });
@@ -656,99 +667,96 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           const ox = (row % 2) * 16;
           const bx = (x + ox) % 32;
           const by = y % 16;
-          if (by === 0 || bx === 0) return [40, 40, 56];
-          if (by === 1 || bx === 1) return [212, 208, 204];
+          if (by === 0 || bx === 0) return [162, 156, 146];
+          if (by === 1 || bx === 1) return [236, 230, 218];
           // Delicate warm gold-quartz mineral vein running diagonally
-          const vein = Math.abs((x - y * 0.7) % 28 - 14) < 0.75 && hash2(x >> 1, y >> 1, 907) > 0.35;
-          if (vein) return [207, 176, 110];
-          const blockTint = hash2(row, Math.floor((x + ox) / 32), 353) * 0.24;
-          return bayerPick(x, y, 0.34 + blockTint + hash2(x, y, 109) * 0.24)
-            ? [180, 176, 180]
-            : [150, 148, 156];
+          const vein = Math.abs((x - y * 0.7) % 28 - 14) < 0.85 && hash2(x >> 1, y >> 1, 907) > 0.35;
+          if (vein) return [214, 186, 128];
+          const blockTint = hash2(row, Math.floor((x + ox) / 32), 353) > 0.5;
+          const drift = (hash2(x >> 1, y >> 1, 109) - 0.5) * 10;
+          return blockTint
+            ? [226 + drift, 220 + drift, 208 + drift]
+            : [212 + drift, 206 + drift, 194 + drift];
         });
       });
 
     case 'building_tower':
       return buildCanvas(128, 128, (ctx, w, h) => {
         fillDither(ctx, w, h, (x, y) => {
-          // 4 columns x 4 floor bays (32x32 px each) on neutral bright masonry so material tints pop
+          // 4 columns x 4 floor bays (32x32 px each) on clean painted plaster masonry
           const col = Math.floor(x / 32);
           const fl = Math.floor(y / 32);
           const fx = x % 32;
           const fy = y % 32;
-          // Floor spandrel ledge & shadow under cornice (fy=0 is top of floor in CanvasTexture)
-          if (fy <= 2) return [236, 232, 224];
-          if (fy >= 3 && fy <= 5) return [176, 170, 162];
-          if (fy === 6) return [114, 108, 102];
+          // Floor spandrel ledge & shadow under cornice
+          if (fy <= 2) return [242, 238, 230];
+          if (fy >= 3 && fy <= 5) return [196, 190, 182];
+          if (fy === 6) return [142, 136, 128];
           // Vertical stone pilaster joints between bays
-          if (fx === 0 || fx === 31) return [168, 162, 154];
+          if (fx === 0 || fx === 31) return [184, 178, 170];
           // Framed architectural double-pane window bay (fx: 6..25, fy: 9..26)
           if (fx >= 6 && fx <= 25 && fy >= 9 && fy <= 26) {
-            if (fy === 26 || fy === 25) return [230, 224, 214]; // sunlit windowsill at bottom
-            if (fx === 6 || fx === 25 || fy === 9) return [54, 60, 72]; // muted slate window casing
-            if (fx === 15 || fx === 16 || fy === 17) return [66, 72, 84]; // cross mullions
+            if (fy === 26 || fy === 25) return [238, 232, 222]; // sunlit windowsill at bottom
+            if (fx === 6 || fx === 25 || fy === 9) return [66, 74, 92]; // muted slate window casing
+            if (fx === 15 || fx === 16 || fy === 17) return [80, 88, 106]; // cross mullions
             const subPane = fx < 15 ? 0 : 1;
             const winSeed = hash2(col * 2 + subPane, fl, 443);
             if (winSeed > 0.56) {
-              // Warm lit office/interior window
-              const shade = bayerPick(x, y, 0.65 - (fy - 10) * 0.02);
-              if (winSeed > 0.86) return shade ? [252, 234, 182] : [236, 198, 118];
-              return shade ? [246, 212, 128] : [214, 162, 84];
+              const topGlow = fy < 17 ? 12 : -6;
+              if (winSeed > 0.86) return [250, 232 + topGlow, 178 + topGlow];
+              return [242, 206 + topGlow, 128 + topGlow];
             }
             if (winSeed > 0.44) {
-              // Cool lit studio pane
-              return bayerPick(x, y, 0.62) ? [154, 226, 246] : [110, 186, 214];
+              return fy < 17 ? [154, 224, 242] : [124, 194, 218];
             }
             // Muted twilight reflective glass with subtle skylight streak
             const streak = Math.abs((fx - 7) - (fy - 10)) <= 1;
-            if (streak) return [88, 116, 138];
-            return bayerPick(x, y, 0.35 + (25 - fy) * 0.015) ? [64, 88, 112] : [50, 70, 92];
+            if (streak) return [106, 134, 158];
+            return fy < 17 ? [78, 104, 128] : [66, 88, 112];
           }
-          // Exterior concrete/stone wall panels with fine PS1 block courses
+          // Clean painterly masonry panels with soft tonal drift
           const seam = fy % 8 === 0 || ((x + (Math.floor(fy / 8) % 2) * 16) % 32 === 0);
-          if (seam) return [188, 182, 174];
-          const grit = hash2(x, y, 617);
-          return bayerPick(x, y, 0.45 + grit * 0.32) ? [222, 218, 210] : [202, 196, 188];
+          if (seam) return [198, 192, 184];
+          const drift = (hash2(x >> 1, y >> 1, 617) - 0.5) * 12;
+          return [224 + drift, 218 + drift, 210 + drift];
         });
       });
 
     case 'building_tenement':
       return buildCanvas(128, 128, (ctx, w, h) => {
         fillDither(ctx, w, h, (x, y) => {
-          // 3 apartment bays across (42/43px) x 4 stories down (32px each) on textured brick/masonry
+          // 3 apartment bays across (42/43px) x 4 stories down (32px each) on painterly plaster & brick
           const col = Math.min(2, Math.floor(x / 42));
           const fl = Math.floor(y / 32);
           const fx = x - col * 42;
           const fy = y % 32;
-          // Ledge between apartment stories
-          if (fy === 0 || fy === 1) return [228, 222, 212];
-          if (fy === 2) return [132, 124, 116];
+          if (fy === 0 || fy === 1) return [238, 232, 222];
+          if (fy === 2) return [152, 144, 136];
           // Apartment window (fx: 9..32, fy: 7..25)
           if (fx >= 9 && fx <= 32 && fy >= 7 && fy <= 25) {
-            if (fy <= 8) return [224, 216, 204]; // stone lintel
-            if (fy >= 24) return [232, 224, 212]; // projecting sill
-            if (fx === 9 || fx === 10 || fx === 31 || fx === 32) return [56, 54, 62]; // side jambs
-            if (fx === 20 || fx === 21 || fy === 15) return [68, 62, 62]; // sash bar
+            if (fy <= 8) return [236, 228, 216]; // stone lintel
+            if (fy >= 24) return [242, 234, 222]; // projecting sill
+            if (fx === 9 || fx === 10 || fx === 31 || fx === 32) return [66, 68, 84]; // side jambs
+            if (fx === 20 || fx === 21 || fy === 15) return [80, 78, 92]; // sash bar
             const lit = hash2(col, fl, 733);
             if (lit > 0.48) {
-              const warm = bayerPick(x, y, 0.72 - (fy - 9) * 0.025);
-              if (lit > 0.82) return warm ? [252, 232, 174] : [230, 188, 108];
-              return warm ? [246, 202, 114] : [198, 144, 72];
+              const warmShift = fy < 15 ? 10 : -8;
+              if (lit > 0.82) return [250, 228 + warmShift, 170 + warmShift];
+              return [240, 196 + warmShift, 118 + warmShift];
             }
             const glassGlint = Math.abs((fx - 11) - (fy - 9)) <= 1;
-            if (glassGlint) return [86, 110, 132];
-            return bayerPick(x, y, 0.4) ? [60, 78, 98] : [48, 62, 82];
+            if (glassGlint) return [102, 126, 148];
+            return fy < 15 ? [74, 94, 116] : [62, 80, 100];
           }
-          // Weathered running-bond brick courses
+          // Smooth weathered running-bond brick courses
           const bRow = Math.floor(y / 6);
           const bOff = (bRow % 2) * 8;
           const bx = (x + bOff) % 16;
           const by = y % 6;
-          if (by === 0 || bx === 0) return [170, 162, 154];
-          const bTone = hash2(bRow, Math.floor((x + bOff) / 16), 211);
-          return bayerPick(x, y, 0.35 + bTone * 0.45 + hash2(x, y, 89) * 0.15)
-            ? [216, 208, 200]
-            : [194, 186, 176];
+          if (by === 0 || bx === 0) return [184, 176, 168];
+          const bTone = (hash2(bRow, Math.floor((x + bOff) / 16), 211) - 0.5) * 18;
+          const drift = (hash2(x >> 1, y >> 1, 89) - 0.5) * 8 + bTone;
+          return [216 + drift, 208 + drift, 198 + drift];
         });
       });
 
@@ -760,22 +768,23 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           const fl = Math.floor(y / 24);
           const fx = x % 16;
           const fy = y % 24;
-          if (fy <= 2) return [232, 228, 220];
-          if (fy === 3) return [124, 120, 116];
+          if (fy <= 2) return [238, 234, 226];
+          if (fy === 3) return [146, 142, 138];
           if (fx <= 2 || fx >= 13) {
-            return bayerPick(x, y, 0.5 + hash2(x, y, 331) * 0.25) ? [222, 218, 212] : [196, 192, 186];
+            const drift = (hash2(x >> 1, y >> 1, 331) - 0.5) * 12;
+            return [218 + drift, 214 + drift, 206 + drift];
           }
           if (fy >= 5 && fy <= 21) {
-            if (fy === 5 || fy === 21 || fx === 3 || fx === 12) return [54, 60, 72];
+            if (fy === 5 || fy === 21 || fx === 3 || fx === 12) return [66, 74, 92];
             const wHash = hash2(bay, fl, 557);
             if (wHash > 0.55) {
               return wHash > 0.84
-                ? [144, 226, 248]
-                : bayerPick(x, y, 0.68) ? [248, 218, 136] : [214, 168, 88];
+                ? [150, 226, 246]
+                : fy < 13 ? [246, 214, 136] : [224, 184, 108];
             }
-            return bayerPick(x, y, 0.42) ? [64, 88, 112] : [50, 68, 88];
+            return fy < 13 ? [78, 104, 128] : [64, 86, 108];
           }
-          return [184, 180, 174];
+          return [196, 192, 184];
         });
       });
 
@@ -787,17 +796,16 @@ function createTexture(kind: Ps1TexKind): THREE.CanvasTexture | null {
           const ox = (row % 2) * 16;
           const bx = (x + ox) % 32;
           const by = y % 16;
-          if (y >= 54) return [110, 104, 98]; // base plinth kickplate
+          if (y >= 54) return [134, 128, 122]; // base plinth kickplate
           if (row === 1 && (x % 32 >= 6 && x % 32 <= 25) && by >= 3 && by <= 13) {
-            if (by === 3 || x % 32 === 6 || x % 32 === 25) return [42, 38, 36];
-            return hash2(Math.floor(x / 32), row, 907) > 0.35 ? [242, 204, 122] : [48, 66, 86];
+            if (by === 3 || x % 32 === 6 || x % 32 === 25) return [62, 60, 72];
+            return hash2(Math.floor(x / 32), row, 907) > 0.35 ? [242, 206, 132] : [70, 92, 114];
           }
-          if (bx === 0 || by === 0) return [96, 90, 84];
-          if (bx === 1 || by === 1) return [218, 212, 204];
-          const shade = hash2(row, Math.floor((x + ox) / 32), 401);
-          return bayerPick(x, y, 0.4 + shade * 0.35 + hash2(x, y, 59) * 0.2)
-            ? [198, 192, 184]
-            : [172, 166, 158];
+          if (bx === 0 || by === 0) return [124, 118, 112];
+          if (bx === 1 || by === 1) return [226, 220, 212];
+          const shade = (hash2(row, Math.floor((x + ox) / 32), 401) - 0.5) * 16;
+          const drift = (hash2(x >> 1, y >> 1, 59) - 0.5) * 8 + shade;
+          return [198 + drift, 192 + drift, 184 + drift];
         });
       });
   }
@@ -852,7 +860,7 @@ export function makePs1Material(opts: {
   const mat = new THREE.MeshLambertMaterial({
     color: opts.color,
     map: opts.map ?? null,
-    emissive: opts.emissive ?? 0x000000,
+    ...(opts.emissive !== undefined ? { emissive: opts.emissive } : {}),
     emissiveIntensity: opts.emissiveIntensity ?? 0,
     side: opts.side ?? THREE.FrontSide,
     transparent: opts.transparent ?? false,

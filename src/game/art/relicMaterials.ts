@@ -45,32 +45,32 @@ function createMatcapTexture(kind: MatcapKind): THREE.CanvasTexture | null {
     rim: [number, number, number];
   }> = {
     steel: {
-      shadow: [18, 22, 42],
-      mid: [82, 102, 148],
-      band: [176, 224, 255],
+      shadow: [48, 56, 84],
+      mid: [104, 124, 168],
+      band: [188, 228, 255],
       spec: [255, 255, 255],
-      rim: [70, 210, 245],
+      rim: [96, 214, 245],
     },
     gold: {
-      shadow: [42, 22, 10],
-      mid: [176, 118, 34],
-      band: [255, 212, 92],
+      shadow: [88, 58, 30],
+      mid: [184, 128, 44],
+      band: [255, 216, 104],
       spec: [255, 250, 224],
-      rim: [235, 142, 48],
+      rim: [238, 154, 62],
     },
     obsidian: {
-      shadow: [12, 8, 24],
-      mid: [48, 34, 86],
-      band: [186, 86, 236],
-      spec: [248, 212, 255],
-      rim: [128, 72, 210],
+      shadow: [44, 38, 68],
+      mid: [74, 62, 110],
+      band: [192, 108, 238],
+      spec: [248, 216, 255],
+      rim: [142, 92, 216],
     },
     crimson: {
-      shadow: [28, 8, 18],
-      mid: [148, 28, 52],
-      band: [255, 96, 118],
+      shadow: [72, 32, 46],
+      mid: [162, 46, 70],
+      band: [255, 110, 130],
       spec: [255, 232, 220],
-      rim: [220, 62, 168],
+      rim: [224, 82, 174],
     },
   };
 
@@ -159,7 +159,7 @@ export function makeRelicMaterial(opts: {
   const mat = new THREE.MeshLambertMaterial({
     color: opts.color,
     map: opts.map ?? null,
-    emissive: opts.emissive ?? 0x000000,
+    ...(opts.emissive !== undefined ? { emissive: opts.emissive } : {}),
     emissiveIntensity: opts.emissiveIntensity ?? 0,
     side: opts.side ?? THREE.FrontSide,
     transparent: opts.transparent ?? false,
@@ -312,10 +312,10 @@ export function makeInkOutlineMaterial(opts?: {
   ps1Snap?: boolean;
 }): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({
-    color: opts?.color ?? '#080612',
+    color: opts?.color ?? '#36334c',
     side: THREE.BackSide,
   });
-  const widthUniform = { value: opts?.width ?? 0.014 };
+  const widthUniform = { value: opts?.width ?? 0.009 };
   mat.userData.outlineWidth = widthUniform;
 
   const ps1Snap = Boolean(opts?.ps1Snap);

@@ -26,15 +26,15 @@ let cachedMats: StationMats | null = null;
 function getMats(): StationMats {
   if (!cachedMats) {
     cachedMats = {
-      hull: makeRelicMaterial({ color: '#c4d2ea', map: cloneTex(getPs1Texture('marble_silicon'), 2, 2), matcap: 'obsidian', matcapStrength: 0.45, emissive: '#0c162b', emissiveIntensity: 0.24 }),
-      hullDark: makePs1Material({ color: '#14172b', map: cloneTex(getPs1Texture('armor_plate'), 2, 2) }),
-      circuit: makePs1Material({ color: '#47598f', map: cloneTex(getPs1Texture('circuit'), 2, 2), emissive: '#143352', emissiveIntensity: 0.4 }),
-      conduit: makePs1Material({ color: '#2b3454', map: cloneTex(getPs1Texture('armor_plate'), 2, 1), emissive: '#10243d', emissiveIntensity: 0.35 }),
-      chrome: makeRelicMaterial({ color: '#a8bce0', map: getPs1Texture('armor_plate'), matcap: 'steel', matcapStrength: 0.72, emissive: '#162440', emissiveIntensity: 0.18 }),
+      hull: makeRelicMaterial({ color: '#e0e4ee', map: cloneTex(getPs1Texture('marble_silicon'), 2, 2), matcap: 'obsidian', matcapStrength: 0.30, emissive: '#30364c', emissiveIntensity: 0.26 }),
+      hullDark: makePs1Material({ color: '#48506c', map: cloneTex(getPs1Texture('armor_plate'), 2, 2), emissive: '#282e42', emissiveIntensity: 0.22 }),
+      circuit: makePs1Material({ color: '#6072a0', map: cloneTex(getPs1Texture('circuit'), 2, 2), emissive: '#2e4464', emissiveIntensity: 0.36 }),
+      conduit: makePs1Material({ color: '#566284', map: cloneTex(getPs1Texture('armor_plate'), 2, 1), emissive: '#283652', emissiveIntensity: 0.30 }),
+      chrome: makeRelicMaterial({ color: '#b8cae8', map: getPs1Texture('armor_plate'), matcap: 'steel', matcapStrength: 0.68, emissive: '#2c3854', emissiveIntensity: 0.22 }),
       holo: makePs1Material({ color: '#ffffff', map: getPs1Texture('holo'), emissive: '#ff4fd8', emissiveIntensity: 0.35 }),
-      banner: makePs1Material({ color: '#ffffff', map: getPs1Texture('armor_cape'), side: THREE.DoubleSide, emissive: '#183f6b', emissiveIntensity: 0.35 }),
-      grid: makePs1Material({ color: '#14263b', map: cloneTex(getPs1Texture('grid'), 4, 4), emissive: '#103547', emissiveIntensity: 0.35 }),
-      gold: makeRelicMaterial({ color: '#ffd478', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.78, emissive: '#784c0e', emissiveIntensity: 0.24 }),
+      banner: makePs1Material({ color: '#ffffff', map: getPs1Texture('armor_cape'), side: THREE.DoubleSide, emissive: '#2d466e', emissiveIntensity: 0.35 }),
+      grid: makePs1Material({ color: '#4a5c78', map: cloneTex(getPs1Texture('grid'), 4, 4), emissive: '#264458', emissiveIntensity: 0.30 }),
+      gold: makeRelicMaterial({ color: '#ffd478', map: getPs1Texture('armor_plate'), matcap: 'gold', matcapStrength: 0.72, emissive: '#6e4a18', emissiveIntensity: 0.24 }),
     };
   }
   return cachedMats;
@@ -266,6 +266,8 @@ export function Stations() {
               fadeBeyond={22}
               maxWorldWidth={3.4}
               color={s.color}
+              outlineWidth={0.04}
+              outlineColor="#282d42"
               letterSpacing={0.08}
             >
               {title}

@@ -7,7 +7,7 @@ export interface LoftRing {
   rz: number;
   ox?: number;
   oz?: number;
-  sculpt?: (phi: number, cosP: number, sinP: number) => { dx?: number; dy?: number; dz?: number };
+  sculpt?: (phi: number, cosP: number, sinP: number) => { dx?: number; dy?: number; dz?: number } | undefined;
 }
 
 /**
@@ -158,8 +158,68 @@ function mergeLoftParts(
   return out;
 }
 
+export type SpeciesHeadKey = 'human' | 'cat' | 'dragon' | 'demon' | 'elf' | 'elfMid' | 'orc' | 'halfling' | 'giant';
+
+export interface SpeciesEyeSpec {
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+  rotZ: number;
+  w: number;
+  h: number;
+}
+
+export function getSpeciesEyeSpec(species: string, orcRatio = 0): SpeciesEyeSpec {
+  if (species === 'cat') {
+    return { x: 0.030, y: 0.179, z: 0.0885, rotY: 0.44, rotZ: 0.16, w: 0.034, h: 0.0135 };
+  }
+  if (species === 'dragon') {
+    return { x: 0.033, y: 0.186, z: 0.0965, rotY: 0.46, rotZ: 0.14, w: 0.031, h: 0.0115 };
+  }
+  if (species === 'demon') {
+    return { x: 0.029, y: 0.179, z: 0.0875, rotY: 0.42, rotZ: 0.12, w: 0.033, h: 0.013 };
+  }
+  if (species === 'elf') {
+    const t = THREE.MathUtils.clamp(orcRatio, 0, 1);
+    return {
+      x: THREE.MathUtils.lerp(0.028, 0.030, t),
+      y: THREE.MathUtils.lerp(0.180, 0.178, t),
+      z: THREE.MathUtils.lerp(0.086, 0.091, t),
+      rotY: THREE.MathUtils.lerp(0.43, 0.36, t),
+      rotZ: THREE.MathUtils.lerp(0.09, -0.05, t),
+      w: THREE.MathUtils.lerp(0.032, 0.033, t),
+      h: THREE.MathUtils.lerp(0.0135, 0.012, t),
+    };
+  }
+  if (species === 'halfling') {
+    return { x: 0.030, y: 0.178, z: 0.0875, rotY: 0.38, rotZ: 0, w: 0.035, h: 0.0165 };
+  }
+  if (species === 'giant') {
+    return { x: 0.032, y: 0.177, z: 0.0925, rotY: 0.35, rotZ: -0.06, w: 0.035, h: 0.012 };
+  }
+  return { x: 0.028, y: 0.178, z: 0.0865, rotY: 0.41, rotZ: 0, w: 0.033, h: 0.0145 };
+}
+
 export interface Ps1CharGeos {
   head: THREE.BufferGeometry;
+  speciesHeads: Record<SpeciesHeadKey, THREE.BufferGeometry>;
+  speciesHeadOutlines: Record<SpeciesHeadKey, THREE.BufferGeometry>;
+  speciesParts: {
+    catEarOuter: THREE.BufferGeometry;
+    catEarInner: THREE.BufferGeometry;
+    catNose: THREE.BufferGeometry;
+    dragonHorn: THREE.BufferGeometry;
+    dragonCrest: THREE.BufferGeometry;
+    bladedEar: THREE.BufferGeometry;
+    halflingEar: THREE.BufferGeometry;
+    demonHornCurved: THREE.BufferGeometry;
+    demonHornCrown: THREE.BufferGeometry;
+    demonHornOni: THREE.BufferGeometry;
+    demonHornBroken: THREE.BufferGeometry;
+    orcTusk: THREE.BufferGeometry;
+    giantShoulder: THREE.BufferGeometry;
+  };
   torso: THREE.BufferGeometry;
   pelvis: THREE.BufferGeometry;
   coatSkirt: THREE.BufferGeometry;
@@ -212,16 +272,430 @@ let cachedCharGeos: Ps1CharGeos | null = null;
 export function getPs1CharGeos(): Ps1CharGeos {
   if (cachedCharGeos) return cachedCharGeos;
 
-  // 1. Realistic 7.5-head PS1 Head & Slim Neck (0.00 -> 0.295m)
+  // 1. Clean Classic Low-Poly PS1 Head & Neck (12 radial segs, smooth minimal planes)
   const head = buildLoftGeo([
-    { y: 0.00, rx: 0.044, rz: 0.046, oz: -0.008 },
-    { y: 0.055, rx: 0.046, rz: 0.048, oz: -0.004 },
-    { y: 0.095, rx: 0.062, rz: 0.068, oz: 0.010, sculpt: (_, c) => ({ dz: c > 0.6 ? 0.026 : 0 }) },
-    { y: 0.155, rx: 0.078, rz: 0.084, oz: 0.012, sculpt: (_, c) => ({ dz: c > 0.72 ? 0.018 : 0 }) },
-    { y: 0.215, rx: 0.084, rz: 0.088, oz: 0.006, sculpt: (_, c) => ({ dz: c > 0.6 ? 0.015 : 0 }) },
-    { y: 0.268, rx: 0.076, rz: 0.084, oz: -0.008 },
-    { y: 0.300, rx: 0.044, rz: 0.052, oz: -0.012 },
-  ], 8);
+    { y: 0.000, rx: 0.044, rz: 0.044, oz: -0.010 },
+    { y: 0.072, rx: 0.043, rz: 0.043, oz: -0.012 },
+    {
+      y: 0.086,
+      rx: 0.062,
+      rz: 0.076,
+      oz: 0.010,
+      sculpt: (_, c) => (c > 0.85 ? { dz: 0.010 } : c < 0.1 ? { dy: 0.022 } : undefined),
+    },
+    {
+      y: 0.122,
+      rx: 0.074,
+      rz: 0.084,
+      oz: 0.008,
+      sculpt: (_, c) => (c > 0.95 ? { dz: 0.008 } : undefined),
+    },
+    {
+      y: 0.154,
+      rx: 0.079,
+      rz: 0.086,
+      oz: 0.006,
+      sculpt: (_, c) => (c > 0.95 ? { dz: 0.016 } : undefined),
+    },
+    {
+      // Level, smooth eye line (zero dy skew across front)
+      y: 0.180,
+      rx: 0.081,
+      rz: 0.087,
+      oz: 0.004,
+      sculpt: (_, c) => (c > 0.95 ? { dz: 0.005 } : undefined),
+    },
+    { y: 0.214, rx: 0.082, rz: 0.088, oz: 0.002 },
+    { y: 0.264, rx: 0.076, rz: 0.084, oz: -0.006 },
+    { y: 0.296, rx: 0.042, rz: 0.048, oz: -0.010 },
+  ], 12, true, false);
+
+  // 1b. Bespoke Sculpted PS1 Species Heads (true integrated skulls — zero pasted-on muzzle cubes)
+  const catHead = buildLoftGeo([
+    { y: 0.000, rx: 0.041, rz: 0.041, oz: -0.010 },
+    { y: 0.072, rx: 0.040, rz: 0.040, oz: -0.012 },
+    {
+      y: 0.088,
+      rx: 0.056,
+      rz: 0.075,
+      oz: 0.012,
+      sculpt: (_, c, s) => {
+        if (c > 0.90) return { dz: 0.022 };
+        if (c > 0.70) return { dx: -Math.sign(s) * 0.008, dz: 0.014 };
+        if (c < 0.1) return { dy: 0.022 };
+        return undefined;
+      },
+    },
+    {
+      y: 0.118,
+      rx: 0.076,
+      rz: 0.084,
+      oz: 0.010,
+      sculpt: (_, c, s) => {
+        if (c > 0.92) return { dz: 0.036 };
+        if (c > 0.72) return { dx: -Math.sign(s) * 0.010, dz: 0.024 };
+        if (c > 0.20) return { dx: Math.sign(s) * 0.010 };
+        return undefined;
+      },
+    },
+    {
+      y: 0.148,
+      rx: 0.083,
+      rz: 0.086,
+      oz: 0.008,
+      sculpt: (_, c, s) => {
+        if (c > 0.92) return { dy: -0.004, dz: 0.036 };
+        if (c > 0.72) return { dz: 0.016 };
+        if (c > 0.20) return { dx: Math.sign(s) * 0.012, dy: -0.004 };
+        return undefined;
+      },
+    },
+    {
+      y: 0.180,
+      rx: 0.083,
+      rz: 0.088,
+      oz: 0.004,
+      sculpt: (_, c) => (c > 0.92 ? { dz: 0.010 } : undefined),
+    },
+    { y: 0.214, rx: 0.082, rz: 0.088, oz: 0.002 },
+    { y: 0.264, rx: 0.076, rz: 0.084, oz: -0.006 },
+    { y: 0.296, rx: 0.042, rz: 0.048, oz: -0.010 },
+  ], 12, true, false);
+
+  const dragonHead = buildLoftGeo([
+    { y: 0.000, rx: 0.050, rz: 0.050, oz: -0.010 },
+    { y: 0.072, rx: 0.048, rz: 0.048, oz: -0.012 },
+    {
+      y: 0.090,
+      rx: 0.068,
+      rz: 0.084,
+      oz: 0.018,
+      sculpt: (_, c, s) => {
+        if (c > 0.92) return { dz: 0.064 };
+        if (c > 0.72) return { dx: -Math.sign(s) * 0.016, dz: 0.046 };
+        if (c > 0.20) return { dx: Math.sign(s) * 0.015, dy: 0.012 };
+        return { dy: 0.022 };
+      },
+    },
+    {
+      y: 0.126,
+      rx: 0.078,
+      rz: 0.088,
+      oz: 0.016,
+      sculpt: (_, c, s) => {
+        if (c > 0.92) return { dz: 0.078 };
+        if (c > 0.72) return { dx: -Math.sign(s) * 0.018, dz: 0.056 };
+        if (c > 0.20) return { dx: Math.sign(s) * 0.012 };
+        return undefined;
+      },
+    },
+    {
+      y: 0.158,
+      rx: 0.082,
+      rz: 0.088,
+      oz: 0.012,
+      sculpt: (_, c, s) => {
+        if (c > 0.92) return { dy: -0.008, dz: 0.068 };
+        if (c > 0.72) return { dx: -Math.sign(s) * 0.014, dz: 0.042 };
+        return undefined;
+      },
+    },
+    {
+      y: 0.186,
+      rx: 0.084,
+      rz: 0.088,
+      oz: 0.006,
+      sculpt: (_, c) => {
+        if (c > 0.92) return { dz: 0.022 };
+        if (c > 0.72) return { dz: 0.014 };
+        return undefined;
+      },
+    },
+    {
+      y: 0.218,
+      rx: 0.084,
+      rz: 0.088,
+      oz: 0.002,
+      sculpt: (_, c) => (c > 0.72 ? { dz: 0.014 } : undefined),
+    },
+    { y: 0.264, rx: 0.077, rz: 0.084, oz: -0.006 },
+    { y: 0.296, rx: 0.043, rz: 0.049, oz: -0.010 },
+  ], 12, true, false);
+
+  const demonHead = buildLoftGeo([
+    { y: 0.000, rx: 0.042, rz: 0.042, oz: -0.010 },
+    { y: 0.072, rx: 0.041, rz: 0.041, oz: -0.012 },
+    {
+      y: 0.086,
+      rx: 0.050,
+      rz: 0.074,
+      oz: 0.012,
+      sculpt: (_, c) => (c > 0.85 ? { dz: 0.014 } : c < 0.1 ? { dy: 0.022 } : undefined),
+    },
+    {
+      y: 0.122,
+      rx: 0.070,
+      rz: 0.084,
+      oz: 0.008,
+      sculpt: (_, c) => (c > 0.95 ? { dz: 0.009 } : undefined),
+    },
+    {
+      y: 0.154,
+      rx: 0.083,
+      rz: 0.086,
+      oz: 0.006,
+      sculpt: (_, c, s) => {
+        if (c > 0.95) return { dz: 0.017 };
+        if (c > 0.30) return { dx: Math.sign(s) * 0.006 };
+        return undefined;
+      },
+    },
+    {
+      y: 0.180,
+      rx: 0.081,
+      rz: 0.087,
+      oz: 0.004,
+      sculpt: (_, c) => (c > 0.95 ? { dz: 0.007 } : undefined),
+    },
+    {
+      y: 0.214,
+      rx: 0.082,
+      rz: 0.088,
+      oz: 0.002,
+      sculpt: (_, c) => (c > 0.92 ? { dz: 0.008 } : undefined),
+    },
+    { y: 0.264, rx: 0.076, rz: 0.084, oz: -0.006 },
+    { y: 0.296, rx: 0.042, rz: 0.048, oz: -0.010 },
+  ], 12, true, false);
+
+  const buildElfOrcHead = (t: number) => buildLoftGeo([
+    { y: 0.000, rx: THREE.MathUtils.lerp(0.040, 0.054, t), rz: THREE.MathUtils.lerp(0.040, 0.052, t), oz: -0.010 },
+    { y: 0.072, rx: THREE.MathUtils.lerp(0.039, 0.052, t), rz: THREE.MathUtils.lerp(0.039, 0.050, t), oz: -0.012 },
+    {
+      y: 0.086,
+      rx: THREE.MathUtils.lerp(0.050, 0.078, t),
+      rz: THREE.MathUtils.lerp(0.073, 0.084, t),
+      oz: THREE.MathUtils.lerp(0.010, 0.016, t),
+      sculpt: (_, c, s) => {
+        if (c > 0.72) return { dx: Math.sign(s) * 0.004 * t, dz: THREE.MathUtils.lerp(0.012, 0.024, t) };
+        if (c < 0.1) return { dy: 0.022 };
+        return undefined;
+      },
+    },
+    {
+      y: 0.122,
+      rx: THREE.MathUtils.lerp(0.068, 0.085, t),
+      rz: THREE.MathUtils.lerp(0.082, 0.088, t),
+      oz: THREE.MathUtils.lerp(0.008, 0.012, t),
+      sculpt: (_, c) => (c > 0.95 ? { dz: THREE.MathUtils.lerp(0.007, 0.012, t) } : undefined),
+    },
+    {
+      y: 0.154,
+      rx: THREE.MathUtils.lerp(0.075, 0.088, t),
+      rz: THREE.MathUtils.lerp(0.085, 0.089, t),
+      oz: 0.006,
+      sculpt: (_, c, s) => {
+        if (c > 0.95) return { dz: THREE.MathUtils.lerp(0.015, 0.019, t) };
+        if (c > 0.30) return { dx: Math.sign(s) * 0.005 };
+        return undefined;
+      },
+    },
+    {
+      y: 0.180,
+      rx: THREE.MathUtils.lerp(0.079, 0.087, t),
+      rz: 0.087,
+      oz: 0.004,
+      sculpt: (_, c) => (c > 0.95 ? { dz: THREE.MathUtils.lerp(0.006, 0.010, t) } : undefined),
+    },
+    {
+      y: 0.214,
+      rx: THREE.MathUtils.lerp(0.080, 0.088, t),
+      rz: 0.088,
+      oz: 0.002,
+      sculpt: (_, c) => (c > 0.72 && t > 0.25 ? { dz: 0.018 * t } : undefined),
+    },
+    { y: 0.264, rx: 0.076, rz: 0.084, oz: -0.006 },
+    { y: 0.296, rx: 0.042, rz: 0.048, oz: -0.010 },
+  ], 12, true, false);
+
+  const elfHead = buildElfOrcHead(0);
+  const elfMidHead = buildElfOrcHead(0.5);
+  const orcHead = buildElfOrcHead(1.0);
+
+  const halflingHead = buildLoftGeo([
+    { y: 0.000, rx: 0.043, rz: 0.043, oz: -0.010 },
+    { y: 0.072, rx: 0.042, rz: 0.042, oz: -0.012 },
+    {
+      y: 0.086,
+      rx: 0.068,
+      rz: 0.076,
+      oz: 0.010,
+      sculpt: (_, c) => (c > 0.85 ? { dz: 0.008 } : c < 0.1 ? { dy: 0.020 } : undefined),
+    },
+    {
+      y: 0.122,
+      rx: 0.084,
+      rz: 0.085,
+      oz: 0.008,
+      sculpt: (_, c) => (c > 0.95 ? { dz: 0.006 } : undefined),
+    },
+    {
+      y: 0.154,
+      rx: 0.086,
+      rz: 0.087,
+      oz: 0.006,
+      sculpt: (_, c) => (c > 0.95 ? { dz: 0.013 } : undefined),
+    },
+    { y: 0.180, rx: 0.085, rz: 0.088, oz: 0.004 },
+    { y: 0.214, rx: 0.085, rz: 0.089, oz: 0.002 },
+    { y: 0.264, rx: 0.079, rz: 0.085, oz: -0.005 },
+    { y: 0.296, rx: 0.045, rz: 0.050, oz: -0.009 },
+  ], 12, true, false);
+
+  const giantHead = buildLoftGeo([
+    { y: 0.000, rx: 0.056, rz: 0.054, oz: -0.010 },
+    { y: 0.072, rx: 0.054, rz: 0.052, oz: -0.012 },
+    {
+      y: 0.086,
+      rx: 0.078,
+      rz: 0.082,
+      oz: 0.012,
+      sculpt: (_, c, s) => {
+        if (c > 0.72) return { dx: Math.sign(s) * 0.005, dz: 0.016 };
+        if (c > 0.25) return { dx: Math.sign(s) * 0.008 };
+        if (c < 0.1) return { dy: 0.022 };
+        return undefined;
+      },
+    },
+    { y: 0.122, rx: 0.086, rz: 0.088, oz: 0.010, sculpt: (_, c) => (c > 0.95 ? { dz: 0.010 } : undefined) },
+    { y: 0.154, rx: 0.090, rz: 0.090, oz: 0.008, sculpt: (_, c) => (c > 0.95 ? { dz: 0.018 } : undefined) },
+    { y: 0.180, rx: 0.089, rz: 0.090, oz: 0.005, sculpt: (_, c) => (c > 0.95 ? { dz: 0.009 } : undefined) },
+    {
+      y: 0.214,
+      rx: 0.089,
+      rz: 0.090,
+      oz: 0.003,
+      sculpt: (_, c) => (c > 0.92 ? { dz: 0.022 } : c > 0.72 ? { dz: 0.020 } : undefined),
+    },
+    { y: 0.264, rx: 0.081, rz: 0.086, oz: -0.006 },
+    { y: 0.296, rx: 0.046, rz: 0.051, oz: -0.010 },
+  ], 12, true, false);
+
+  const speciesHeads: Record<SpeciesHeadKey, THREE.BufferGeometry> = {
+    human: head,
+    cat: catHead,
+    dragon: dragonHead,
+    demon: demonHead,
+    elf: elfHead,
+    elfMid: elfMidHead,
+    orc: orcHead,
+    halfling: halflingHead,
+    giant: giantHead,
+  };
+
+  // Sculpted organic lofted species features (ears, curved horns, tusks, dragon crest, giant pauldrons)
+  const catEarOuter = buildLoftGeo([
+    { y: 0.00, rx: 0.032, rz: 0.022 },
+    { y: 0.04, rx: 0.028, rz: 0.017, oz: 0.004 },
+    { y: 0.09, rx: 0.014, rz: 0.009, oz: 0.008 },
+    { y: 0.125, rx: 0.003, rz: 0.003, oz: 0.010 },
+  ], 6);
+  const catEarInner = buildLoftGeo([
+    { y: 0.01, rx: 0.018, rz: 0.008, oz: 0.010 },
+    { y: 0.05, rx: 0.014, rz: 0.006, oz: 0.012 },
+    { y: 0.095, rx: 0.004, rz: 0.003, oz: 0.011 },
+  ], 5);
+  const catNose = buildLoftGeo([
+    { y: -0.009, rx: 0.006, rz: 0.008 },
+    { y: 0.004, rx: 0.015, rz: 0.012, oz: 0.004 },
+    { y: 0.009, rx: 0.011, rz: 0.008 },
+  ], 6);
+  const dragonHorn = buildLoftGeo([
+    { y: 0.00, rx: 0.026, rz: 0.026 },
+    { y: 0.05, rx: 0.022, rz: 0.022, oz: -0.012 },
+    { y: 0.11, rx: 0.015, rz: 0.015, oz: -0.030 },
+    { y: 0.17, rx: 0.008, rz: 0.008, oz: -0.042 },
+    { y: 0.21, rx: 0.002, rz: 0.002, oz: -0.046 },
+  ], 6);
+  const dragonCrest = buildLoftGeo([
+    { y: 0.00, rx: 0.010, rz: 0.052 },
+    { y: 0.035, rx: 0.006, rz: 0.038, oz: -0.018 },
+    { y: 0.068, rx: 0.002, rz: 0.016, oz: -0.032 },
+  ], 6);
+  const bladedEar = buildLoftGeo([
+    { y: 0.00, rx: 0.018, rz: 0.028 },
+    { y: 0.05, rx: 0.013, rz: 0.022, oz: -0.008 },
+    { y: 0.11, rx: 0.007, rz: 0.012, oz: -0.020 },
+    { y: 0.16, rx: 0.002, rz: 0.003, oz: -0.028 },
+  ], 6);
+  const halflingEar = buildLoftGeo([
+    { y: 0.00, rx: 0.012, rz: 0.020 },
+    { y: 0.035, rx: 0.009, rz: 0.015, oz: -0.004 },
+    { y: 0.075, rx: 0.003, rz: 0.005, oz: -0.008 },
+  ], 6);
+  const demonHornCurved = buildLoftGeo([
+    { y: 0.00, rx: 0.028, rz: 0.028 },
+    { y: 0.055, rx: 0.024, rz: 0.024, ox: 0.014, oz: -0.010 },
+    { y: 0.115, rx: 0.019, rz: 0.019, ox: 0.026, oz: -0.036 },
+    { y: 0.165, rx: 0.012, rz: 0.012, ox: 0.018, oz: -0.062 },
+    { y: 0.205, rx: 0.003, rz: 0.003, ox: 0.004, oz: -0.056 },
+  ], 6);
+  const demonHornCrown = buildLoftGeo([
+    { y: 0.00, rx: 0.026, rz: 0.026 },
+    { y: 0.07, rx: 0.021, rz: 0.020, oz: -0.008 },
+    { y: 0.15, rx: 0.013, rz: 0.013, ox: 0.008, oz: -0.002 },
+    { y: 0.23, rx: 0.003, rz: 0.003, ox: 0.014, oz: 0.010 },
+  ], 6);
+  const demonHornOni = buildLoftGeo([
+    { y: 0.00, rx: 0.028, rz: 0.028 },
+    { y: 0.05, rx: 0.021, rz: 0.021, oz: 0.020 },
+    { y: 0.11, rx: 0.012, rz: 0.012, oz: 0.044 },
+    { y: 0.155, rx: 0.003, rz: 0.003, oz: 0.056 },
+  ], 6);
+  const demonHornBroken = buildLoftGeo([
+    { y: 0.00, rx: 0.028, rz: 0.028 },
+    { y: 0.05, rx: 0.025, rz: 0.025, ox: 0.012, oz: -0.008 },
+    { y: 0.075, rx: 0.022, rz: 0.022, ox: 0.016, oz: -0.014 },
+  ], 6);
+  const orcTusk = buildLoftGeo([
+    { y: 0.00, rx: 0.011, rz: 0.012 },
+    { y: 0.022, rx: 0.009, rz: 0.010, oz: 0.004 },
+    { y: 0.044, rx: 0.005, rz: 0.006, oz: 0.002 },
+    { y: 0.060, rx: 0.0015, rz: 0.0015, oz: -0.002 },
+  ], 5);
+  const giantShoulder = buildLoftGeo([
+    { y: -0.045, rx: 0.078, rz: 0.095 },
+    { y: 0.005, rx: 0.106, rz: 0.118, sculpt: (_, c) => ({ dz: c > 0.5 ? 0.012 : 0 }) },
+    { y: 0.048, rx: 0.068, rz: 0.082 },
+  ], 6);
+
+  const speciesParts = {
+    catEarOuter,
+    catEarInner,
+    catNose,
+    dragonHorn,
+    dragonCrest,
+    bladedEar,
+    halflingEar,
+    demonHornCurved,
+    demonHornCrown,
+    demonHornOni,
+    demonHornBroken,
+    orcTusk,
+    giantShoulder,
+  };
+
+  const speciesHeadOutlines: Record<SpeciesHeadKey, THREE.BufferGeometry> = {
+    human: buildSmoothNormalOutlineGeo(head),
+    cat: buildSmoothNormalOutlineGeo(catHead),
+    dragon: buildSmoothNormalOutlineGeo(dragonHead),
+    demon: buildSmoothNormalOutlineGeo(demonHead),
+    elf: buildSmoothNormalOutlineGeo(elfHead),
+    elfMid: buildSmoothNormalOutlineGeo(elfMidHead),
+    orc: buildSmoothNormalOutlineGeo(orcHead),
+    halfling: buildSmoothNormalOutlineGeo(halflingHead),
+    giant: buildSmoothNormalOutlineGeo(giantHead),
+  };
 
   // 2. Realistic PS1 Open-Jacket Upper Torso (narrow waist -> angled ribcage -> sloped shoulders)
   const torso = buildLoftGeo([
@@ -302,24 +776,24 @@ export function getPs1CharGeos(): Ps1CharGeos {
 
   const forearmHand = mergeLoftParts([{ geo: forearmSleeve }, { geo: hand }]);
 
-  // 10. Hairstyles: Harry Mason / Leon Kennedy Parted Low-Poly Crop
+  // 10. Hairstyles: Parted Low-Poly Hero Crop (12-seg sleek fit over smooth forehead)
   const hairCrop = buildLoftGeo([
-    { y: 0.12, rx: 0.088, rz: 0.094, oz: -0.015, sculpt: (_, c) => ({ dz: c > 0.35 ? -0.038 : 0 }) },
-    { y: 0.21, rx: 0.092, rz: 0.098, oz: -0.010, sculpt: (_, c, s) => ({ dz: c > 0.55 ? (s > 0 ? 0.018 : 0.006) : 0 }) },
-    { y: 0.285, rx: 0.088, rz: 0.098, oz: -0.006, sculpt: (_, c) => ({ dy: c > 0.5 ? 0.015 : 0 }) },
-    { y: 0.322, rx: 0.048, rz: 0.058, oz: -0.012 },
-  ], 8);
+    { y: 0.136, rx: 0.086, rz: 0.092, oz: -0.014, sculpt: (_, c) => ({ dz: c > 0.35 ? -0.040 : 0 }) },
+    { y: 0.216, rx: 0.088, rz: 0.094, oz: -0.006, sculpt: (_, c, s) => ({ dz: c > 0.55 ? (s > 0 ? 0.012 : 0.006) : 0 }) },
+    { y: 0.270, rx: 0.080, rz: 0.088, oz: -0.006 },
+    { y: 0.304, rx: 0.043, rz: 0.050, oz: -0.010 },
+  ], 12);
 
-  // 11. Tomb Raider Lara Croft / Claire Redfield Hair Cap + Hanging Segmented Braid/Ponytail
+  // 11. Tomb Raider / Claire Redfield Hair Cap + Hanging Segmented Braid/Ponytail
   const ponytCap = buildLoftGeo([
-    { y: 0.13, rx: 0.086, rz: 0.092, oz: -0.014, sculpt: (_, c) => ({ dz: c > 0.4 ? -0.036 : 0 }) },
-    { y: 0.22, rx: 0.090, rz: 0.096, oz: -0.008 },
-    { y: 0.29, rx: 0.082, rz: 0.090, oz: -0.008 },
-    { y: 0.315, rx: 0.042, rz: 0.048, oz: -0.012 },
-  ], 8);
+    { y: 0.135, rx: 0.089, rz: 0.094, oz: -0.014, sculpt: (_, c) => ({ dz: c > 0.35 ? -0.040 : 0 }) },
+    { y: 0.220, rx: 0.092, rz: 0.098, oz: -0.006, sculpt: (_, c) => ({ dz: c > 0.65 ? 0.012 : 0 }) },
+    { y: 0.290, rx: 0.084, rz: 0.092, oz: -0.008 },
+    { y: 0.318, rx: 0.042, rz: 0.048, oz: -0.012 },
+  ], 12);
   const braid = buildLoftGeo([
-    { y: 0.19, rx: 0.028, rz: 0.028, oz: -0.095 },
-    { y: 0.11, rx: 0.036, rz: 0.034, oz: -0.115 },
+    { y: 0.19, rx: 0.028, rz: 0.028, oz: -0.098 },
+    { y: 0.11, rx: 0.036, rz: 0.034, oz: -0.116 },
     { y: 0.00, rx: 0.030, rz: 0.028, oz: -0.128 },
     { y: -0.12, rx: 0.022, rz: 0.020, oz: -0.138 },
     { y: -0.22, rx: 0.008, rz: 0.008, oz: -0.145 },
@@ -327,15 +801,15 @@ export function getPs1CharGeos(): Ps1CharGeos {
   const hairPonytail = mergeLoftParts([{ geo: ponytCap }, { geo: braid }]);
   const hairPonytailCap = ponytCap;
   const hairPonytailBraid = braid.clone();
-  hairPonytailBraid.translate(0, -0.19, 0.095);
+  hairPonytailBraid.translate(0, -0.19, 0.098);
   braid.dispose();
 
   // 12. Iconic Multi-Spike PS1 Hero Hair (6 distinct angular low-poly spikes)
   const spikeCap = buildLoftGeo([
-    { y: 0.16, rx: 0.084, rz: 0.090, oz: -0.014, sculpt: (_, c) => ({ dz: c > 0.4 ? -0.036 : 0 }) },
-    { y: 0.25, rx: 0.088, rz: 0.094, oz: -0.008 },
-    { y: 0.31, rx: 0.056, rz: 0.062, oz: -0.012 },
-  ], 8);
+    { y: 0.165, rx: 0.088, rz: 0.094, oz: -0.014, sculpt: (_, c) => ({ dz: c > 0.35 ? -0.040 : 0 }) },
+    { y: 0.248, rx: 0.090, rz: 0.096, oz: -0.006, sculpt: (_, c) => ({ dz: c > 0.65 ? 0.012 : 0 }) },
+    { y: 0.312, rx: 0.056, rz: 0.062, oz: -0.012 },
+  ], 12);
   const spikeCone = new THREE.ConeGeometry(0.036, 0.145, 4);
   const hairSpikes = mergeLoftParts([
     { geo: spikeCap },
@@ -351,11 +825,11 @@ export function getPs1CharGeos(): Ps1CharGeos {
 
   // 12b. Sharp Chin-Length PS1 Bob
   const hairBob = buildLoftGeo([
-    { y: 0.075, rx: 0.104, rz: 0.104, oz: -0.024, sculpt: (_, c) => ({ dz: c > 0.42 ? -0.048 : 0 }) },
-    { y: 0.17, rx: 0.098, rz: 0.102, oz: -0.014, sculpt: (_, c) => ({ dz: c > 0.55 ? -0.032 : 0 }) },
-    { y: 0.27, rx: 0.092, rz: 0.098, oz: -0.006 },
-    { y: 0.318, rx: 0.050, rz: 0.060, oz: -0.012 },
-  ], 8);
+    { y: 0.078, rx: 0.106, rz: 0.106, oz: -0.024, sculpt: (_, c) => ({ dz: c > 0.38 ? -0.052 : 0 }) },
+    { y: 0.175, rx: 0.100, rz: 0.104, oz: -0.014, sculpt: (_, c) => ({ dz: c > 0.50 ? -0.036 : 0 }) },
+    { y: 0.270, rx: 0.094, rz: 0.100, oz: -0.006 },
+    { y: 0.320, rx: 0.050, rz: 0.060, oz: -0.012 },
+  ], 12);
 
   // 12c. Long Flowing Mane (cap + cascading back cloak of hair)
   const longMane = buildLoftGeo([
@@ -363,7 +837,7 @@ export function getPs1CharGeos(): Ps1CharGeos {
     { y: 0.02, rx: 0.116, rz: 0.052, oz: -0.102 },
     { y: 0.18, rx: 0.102, rz: 0.064, oz: -0.072 },
     { y: 0.27, rx: 0.088, rz: 0.088, oz: -0.025 },
-  ], 6);
+  ], 8);
   const hairLong = mergeLoftParts([{ geo: hairCrop }, { geo: longMane }]);
   longMane.dispose();
 
@@ -371,10 +845,10 @@ export function getPs1CharGeos(): Ps1CharGeos {
   const finPart = new THREE.BoxGeometry(0.038, 0.145, 0.19);
   const finBack = new THREE.BoxGeometry(0.034, 0.12, 0.08);
   const mohawkBase = buildLoftGeo([
-    { y: 0.17, rx: 0.084, rz: 0.088, oz: -0.012, sculpt: (_, c) => ({ dz: c > 0.35 ? -0.036 : 0 }) },
-    { y: 0.27, rx: 0.076, rz: 0.084, oz: -0.008 },
+    { y: 0.18, rx: 0.086, rz: 0.094, oz: -0.012, sculpt: (_, c) => ({ dz: c > 0.35 ? -0.038 : 0 }) },
+    { y: 0.27, rx: 0.078, rz: 0.088, oz: -0.008 },
     { y: 0.31, rx: 0.040, rz: 0.052, oz: -0.012 },
-  ], 8);
+  ], 12);
   const hairMohawk = mergeLoftParts([
     { geo: mohawkBase, sx: 0.42, sz: 0.98 },
     { geo: finPart, x: 0, y: 0.34, z: -0.005, rx: -0.12 },
@@ -384,24 +858,53 @@ export function getPs1CharGeos(): Ps1CharGeos {
   finBack.dispose();
   mohawkBase.dispose();
 
-  // 12e. Clustered PS1 Dreads / Locs
-  const locCyl = new THREE.CylinderGeometry(0.022, 0.018, 0.26, 5);
+  // 12e. Symmetrical Tiered PS1 Dreads / Locs (sweeping sides & back, zero front-face blocking)
+  const dreadCap = buildLoftGeo([
+    { y: 0.175, rx: 0.085, rz: 0.092, oz: -0.012, sculpt: (_, c) => ({ dz: c > 0.45 ? -0.042 : 0 }) },
+    { y: 0.220, rx: 0.088, rz: 0.094, oz: -0.008, sculpt: (_, c) => ({ dz: c > 0.55 ? -0.014 : 0 }) },
+    { y: 0.275, rx: 0.080, rz: 0.088, oz: -0.008 },
+    { y: 0.305, rx: 0.044, rz: 0.052, oz: -0.010 },
+  ], 12);
+  const locGeo = buildLoftGeo([
+    { y: -0.24, rx: 0.008, rz: 0.008 },
+    { y: -0.15, rx: 0.014, rz: 0.014 },
+    { y: -0.05, rx: 0.017, rz: 0.017 },
+    { y: 0.00, rx: 0.018, rz: 0.018 },
+  ], 5);
+  const locShortGeo = buildLoftGeo([
+    { y: -0.18, rx: 0.007, rz: 0.007 },
+    { y: -0.09, rx: 0.013, rz: 0.013 },
+    { y: 0.00, rx: 0.016, rz: 0.016 },
+  ], 5);
   const dreadParts: { geo: THREE.BufferGeometry; x?: number; y?: number; z?: number; rx?: number; rz?: number }[] = [
-    { geo: hairCrop },
+    { geo: dreadCap },
   ];
-  for (let i = 0; i < 7; i++) {
-    const a = Math.PI * 0.55 + (i / 6) * Math.PI * 0.9;
+  for (let i = 0; i < 9; i++) {
+    const theta = Math.PI * 0.50 + (i / 8) * Math.PI * 1.00;
     dreadParts.push({
-      geo: locCyl,
-      x: Math.cos(a) * 0.098,
-      y: 0.11,
-      z: -0.02 - Math.sin(a) * 0.095,
-      rx: 0.24,
-      rz: Math.cos(a) * -0.22,
+      geo: locGeo,
+      x: Math.sin(theta) * 0.090,
+      y: 0.215,
+      z: -0.008 + Math.cos(theta) * 0.092,
+      rx: 0.16 + (-Math.cos(theta)) * 0.12,
+      rz: Math.sin(theta) * 0.16,
+    });
+  }
+  for (let i = 0; i < 5; i++) {
+    const theta = Math.PI * 0.65 + (i / 4) * Math.PI * 0.70;
+    dreadParts.push({
+      geo: locShortGeo,
+      x: Math.sin(theta) * 0.062,
+      y: 0.275,
+      z: -0.014 + Math.cos(theta) * 0.068,
+      rx: 0.28 + (-Math.cos(theta)) * 0.16,
+      rz: Math.sin(theta) * 0.22,
     });
   }
   const hairDreads = mergeLoftParts(dreadParts);
-  locCyl.dispose();
+  dreadCap.dispose();
+  locGeo.dispose();
+  locShortGeo.dispose();
 
   // Extra Wardrobe Meshes: Long Trench Drape, War Kilt, Cargo Legs & Chunky Hightops
   const trenchSkirt = buildLoftGeo([
@@ -438,11 +941,11 @@ export function getPs1CharGeos(): Ps1CharGeos {
 
   // 13. Low-Profile Parka Hood
   const hood = buildLoftGeo([
-    { y: 0.02, rx: 0.098, rz: 0.106, oz: -0.02 },
-    { y: 0.15, rx: 0.104, rz: 0.112, oz: -0.022, sculpt: (_, c) => ({ dz: c > 0.55 ? -0.042 : 0 }) },
-    { y: 0.26, rx: 0.100, rz: 0.116, oz: -0.026, sculpt: (_, c) => ({ dz: c < -0.4 ? -0.035 : c > 0.6 ? -0.028 : 0 }) },
-    { y: 0.325, rx: 0.068, rz: 0.088, oz: -0.042 },
-  ], 8, true, false);
+    { y: 0.02, rx: 0.100, rz: 0.110, oz: -0.02 },
+    { y: 0.15, rx: 0.106, rz: 0.116, oz: -0.022, sculpt: (_, c) => ({ dz: c > 0.55 ? -0.044 : 0 }) },
+    { y: 0.26, rx: 0.102, rz: 0.120, oz: -0.026, sculpt: (_, c) => ({ dz: c < -0.4 ? -0.035 : c > 0.6 ? -0.024 : 0 }) },
+    { y: 0.328, rx: 0.068, rz: 0.090, oz: -0.042 },
+  ], 12, true, false);
 
   // 14. Upturned Jacket Collar (Harry / Leon open lapel neck)
   const highCollar = buildLoftGeo([
@@ -480,10 +983,10 @@ export function getPs1CharGeos(): Ps1CharGeos {
   const crowdWalker = mergeLoftParts([
     { geo: thigh, x: -0.095, y: 1.04, z: 0.02, rx: -0.1, color: '#6b7e9c' },
     { geo: shinTrouser, x: -0.095, y: 0.56, z: 0.06, rx: 0.14, color: '#6b7e9c' },
-    { geo: boot, x: -0.095, y: 0.56, z: 0.06, rx: 0.14, color: '#2b201e' },
+    { geo: boot, x: -0.095, y: 0.56, z: 0.06, rx: 0.14, color: '#4a3934' },
     { geo: thigh, x: 0.095, y: 1.04, z: -0.02, rx: 0.1, color: '#6b7e9c' },
     { geo: shinTrouser, x: 0.095, y: 0.56, z: -0.06, rx: -0.08, color: '#6b7e9c' },
-    { geo: boot, x: 0.095, y: 0.56, z: -0.06, rx: -0.08, color: '#2b201e' },
+    { geo: boot, x: 0.095, y: 0.56, z: -0.06, rx: -0.08, color: '#4a3934' },
     { geo: coatSkirt, x: 0, y: 1.06, z: 0, color: '#8f6246' },
     { geo: torso, x: 0, y: 1.06, z: 0, color: '#8f6246' },
     { geo: upperArm, x: -0.21, y: 1.56, z: 0, rx: 0.1, rz: 0.12, color: '#8f6246' },
@@ -493,7 +996,7 @@ export function getPs1CharGeos(): Ps1CharGeos {
     { geo: forearmSleeve, x: 0.24, y: 1.25, z: -0.03, rx: -0.12, rz: -0.06, color: '#8f6246' },
     { geo: hand, x: 0.24, y: 1.25, z: -0.03, rx: -0.12, rz: -0.06, color: '#e2b896' },
     { geo: head, x: 0, y: 1.61, z: 0.01, color: '#e8c4a4' },
-    { geo: hairCrop, x: 0, y: 1.61, z: 0.01, color: '#2e201a' },
+    { geo: hairCrop, x: 0, y: 1.61, z: 0.01, color: '#4e3830' },
   ]);
 
   const crowdTrim = mergeLoftParts([
@@ -502,6 +1005,9 @@ export function getPs1CharGeos(): Ps1CharGeos {
 
   cachedCharGeos = {
     head,
+    speciesHeads,
+    speciesHeadOutlines,
+    speciesParts,
     torso,
     pelvis,
     coatSkirt,
@@ -538,7 +1044,7 @@ export function getPs1CharGeos(): Ps1CharGeos {
     crowdWalker,
     crowdTrim,
     outlines: {
-      head: buildSmoothNormalOutlineGeo(head),
+      head: speciesHeadOutlines.human,
       torso: buildSmoothNormalOutlineGeo(torso),
       upperArm: buildSmoothNormalOutlineGeo(upperArm),
       forearmSleeve: buildSmoothNormalOutlineGeo(forearmSleeve),

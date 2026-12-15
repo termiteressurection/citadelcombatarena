@@ -70,7 +70,7 @@ function TopRightControls() {
       >
         PS1 CRT: {ps1Mode ? 'ON' : 'OFF'}
       </button>
-      <div ref={el} style={{ fontSize: 11, fontWeight: 700, color: '#e8dcc0', opacity: 0.92, minWidth: 56, textAlign: 'right', background: 'rgba(10, 8, 20, 0.72)', padding: '4px 8px', borderRadius: 2, border: '1px solid #6e5a88' }} />
+      <div ref={el} style={{ fontSize: 11, fontWeight: 700, color: '#e8dcc0', opacity: 0.94, minWidth: 56, textAlign: 'right', background: 'rgba(42, 48, 68, 0.82)', padding: '4px 8px', borderRadius: 2, border: '1px solid #7e6c9c' }} />
     </div>
   );
 }
@@ -133,7 +133,7 @@ function TownStatusStrip() {
         </div>
 
         {g.winStreak > 0 && (
-          <div style={{ fontSize: 9, color: streakBuff.color, letterSpacing: '.06em', background: '#110b22', padding: '3px 6px', border: `1px solid ${streakBuff.color}66` }}>
+          <div style={{ fontSize: 9, color: streakBuff.color, letterSpacing: '.06em', background: '#2e344b', padding: '3px 6px', border: `1px solid ${streakBuff.color}66` }}>
             {streakBuff.summary}
           </div>
         )}
@@ -165,8 +165,8 @@ function TownStatusStrip() {
         {g.bounty > 0 && (
           <div
             style={{
-              fontSize: 9, padding: '2px 6px', background: '#260814',
-              border: '1px solid #ff3b5c', color: '#ff4f6d', letterSpacing: '.1em', textAlign: 'center',
+              fontSize: 9, padding: '2px 6px', background: '#4f2c3c',
+              border: '1px solid #ff3b5c', color: '#ff708a', letterSpacing: '.1em', textAlign: 'center',
             }}
           >
             SYSWATCH BOUNTY: {g.bounty}C
@@ -204,7 +204,7 @@ function StreetOverlays() {
         <div
           className="ps1-box"
           style={{
-            position: 'absolute', top: 52, left: '50%', transform: 'translateX(-50%)',
+            position: 'absolute', bottom: 52, left: '50%', transform: 'translateX(-50%)',
             padding: '4px 12px', fontSize: 11, letterSpacing: '.14em',
             borderColor: g.streetArmed ? '#3ff0ff' : '#ff4fd8',
             color: '#e9e6ff', whiteSpace: 'nowrap', display: 'flex', gap: 10,
@@ -226,7 +226,7 @@ function StreetOverlays() {
             position: 'absolute', top: 132, left: '50%', transform: 'translateX(-50%)',
             fontSize: 22, fontWeight: 700, letterSpacing: '.24em',
             color: g.streetCallout.color,
-            textShadow: `2px 2px 0 #05030a, 0 0 18px ${g.streetCallout.color}`,
+            textShadow: `2px 2px 0 #23283b, 0 0 18px ${g.streetCallout.color}`,
             pointerEvents: 'none',
             whiteSpace: 'nowrap',
           }}
@@ -259,7 +259,7 @@ function StreetOverlays() {
           style={{
             position: 'absolute', bottom: 108, left: '50%', transform: 'translateX(-50%)',
             padding: '7px 18px', borderColor: '#ffc95c',
-            background: '#22060ee6', color: '#ffc95c',
+            background: 'rgba(79, 44, 60, 0.92)', color: '#ffc95c',
             fontSize: 14, fontWeight: 700, letterSpacing: '.2em',
             textShadow: '0 0 10px #ff3b5c',
           }}
@@ -402,7 +402,7 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' }) {
               padding: '6px 4px', fontSize: 10, letterSpacing: '.08em', width: '100%',
               borderColor: tab === t.id ? t.col : '#4d3f66',
               color: tab === t.id ? t.col : '#cfc6e8',
-              background: tab === t.id ? '#1e1633' : '#0b0816',
+              background: tab === t.id ? '#3d4464' : '#2e344b',
             }}
             onClick={() => setTab(t.id)}
           >
@@ -413,7 +413,7 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' }) {
 
       {tab === 'gear' && (
         <div style={{ display: 'grid', gap: 9 }}>
-          <div style={{ padding: '7px 10px', background: '#110b22', border: `1px solid ${g.winStreak > 0 ? streakBuff.color : '#4d3f66'}`, display: 'grid', gap: 2, fontSize: 10 }}>
+          <div style={{ padding: '7px 10px', background: '#2e344b', border: `1px solid ${g.winStreak > 0 ? streakBuff.color : '#685b86'}`, display: 'grid', gap: 2, fontSize: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ color: g.winStreak > 0 ? streakBuff.color : '#cfc6e8', fontWeight: 700, letterSpacing: '.1em' }}>
                 {g.winStreak > 0 ? `★ ${streakBuff.label} (${g.winStreak} WIN STREAK)` : 'UNDEFEATED MOMENTUM · 0 WINS'}
@@ -425,7 +425,7 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' }) {
             </div>
           </div>
 
-          <div style={{ padding: '8px 10px', background: '#07050e', border: `1px solid ${activeDyeHex}`, display: 'grid', gap: 3, fontSize: 10 }}>
+          <div style={{ padding: '8px 10px', background: '#2e344b', border: `1px solid ${activeDyeHex}`, display: 'grid', gap: 3, fontSize: 10 }}>
             <div style={{ color: activeDyeHex, fontSize: 12, fontWeight: 700 }}>{gear.name}</div>
             <div style={{ color: activeTrimHex }}>Light: {gear.moves.light.name} · Heavy: {gear.moves.heavy.name}</div>
             <div style={{ color: '#cfc6e8' }}>
@@ -456,7 +456,7 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' }) {
                             display: 'grid', gap: 2, letterSpacing: '.05em',
                             borderColor: eq ? '#4dffa0' : '#4d3f66',
                             color: eq ? '#4dffa0' : '#e9e6ff',
-                            background: eq ? '#162420' : '#0b0816',
+                            background: eq ? '#2d4a46' : '#2e344b',
                           }}
                           onClick={() => g.equipItem(slot, it.id)}
                         >
@@ -504,7 +504,7 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' }) {
                       width: '100%', textAlign: 'left', padding: '5px 8px', display: 'grid', gap: 2,
                       borderColor: eq ? c.color : '#4d3f66',
                       color: eq ? c.color : '#e9e6ff',
-                      background: eq ? '#141a29' : '#0b0816',
+                      background: eq ? '#364160' : '#2e344b',
                     }}
                     onClick={() => g.buyOrEquipCore(c.id)}
                   >
@@ -556,7 +556,7 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' }) {
                   disabled={disabled}
                   style={{
                     padding: '4px 8px', fontSize: 9, borderColor: eq ? '#ffffff' : d.hex,
-                    color: d.hex, background: eq ? '#1d1833' : '#0b0816', opacity: disabled ? 0.42 : 1,
+                    color: d.hex, background: eq ? '#3d4464' : '#2e344b', opacity: disabled ? 0.42 : 1,
                   }}
                   onClick={() => g.buyOrEquipDye(d.id)}
                 >
@@ -579,7 +579,7 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' }) {
                   disabled={disabled}
                   style={{
                     padding: '4px 8px', fontSize: 9, borderColor: eq ? '#ffffff' : t.hex,
-                    color: t.hex, background: eq ? '#1d1833' : '#0b0816', opacity: disabled ? 0.42 : 1,
+                    color: t.hex, background: eq ? '#3d4464' : '#2e344b', opacity: disabled ? 0.42 : 1,
                   }}
                   onClick={() => g.buyOrEquipTrim(t.id)}
                 >
@@ -600,7 +600,7 @@ function LockerDrawer({ initialTab }: { initialTab?: 'gear' | 'atelier' }) {
                   style={{
                     padding: '4px 8px', fontSize: 9,
                     borderColor: eq ? '#ffffff' : v.hex, color: v.hex,
-                    background: eq ? '#1d1833' : '#0b0816',
+                    background: eq ? '#3d4464' : '#2e344b',
                   }}
                   onClick={() => g.setVisorColor(v.hex)}
                 >
@@ -725,7 +725,7 @@ function ShopDrawer({ kind }: { kind: 'smith' | 'armorer' }) {
                       borderColor: eq ? '#4dffa0' : owned ? '#3ff0ff' : col,
                       color: eq ? '#4dffa0' : lockedSignal || cantAfford ? '#8c81a8' : '#e9e6ff',
                       opacity: lockedSignal ? 0.52 : cantAfford ? 0.72 : 1,
-                      background: eq ? '#162420' : '#0b0816',
+                      background: eq ? '#2d4a46' : '#2e344b',
                     }}
                     onClick={() => g.buyAndEquipItem(slot, it.id)}
                   >
@@ -780,7 +780,7 @@ function ShopDrawer({ kind }: { kind: 'smith' | 'armorer' }) {
                   borderColor: eq ? '#4dffa0' : c.color,
                   color: eq ? '#4dffa0' : cantAfford ? '#8c81a8' : c.color,
                   opacity: cantAfford ? 0.65 : 1,
-                  background: eq ? '#162420' : '#0b0816',
+                  background: eq ? '#2d4a46' : '#2e344b',
                 }}
                 onClick={() => g.buyOrEquipCore(c.id)}
               >
@@ -877,7 +877,7 @@ function StationPanel() {
             </span>
           </div>
 
-          <div style={{ padding: '7px 10px', background: '#110b22', border: `1px solid ${g.winStreak > 0 ? streakBuff.color : '#4d3f66'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 10 }}>
+          <div style={{ padding: '7px 10px', background: '#2e344b', border: `1px solid ${g.winStreak > 0 ? streakBuff.color : '#685b86'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 10 }}>
             <span style={{ color: g.winStreak > 0 ? streakBuff.color : '#cfc6e8', fontWeight: 700, letterSpacing: '.08em' }}>
               {g.winStreak > 0 ? `★ ${streakBuff.label} (${g.winStreak}W)` : 'UNDEFEATED STREAK: 0'}
             </span>
@@ -886,7 +886,7 @@ function StationPanel() {
             </span>
           </div>
 
-          <div style={{ padding: '8px 10px', background: '#07050e', border: '1px solid #c99b4366', display: 'grid', gap: 6 }}>
+          <div style={{ padding: '8px 10px', background: '#2e344b', border: '1px solid #c99b4366', display: 'grid', gap: 6 }}>
             <div style={{ fontSize: 10, color: '#ffc95c', letterSpacing: '.14em' }}>HIGH-STAKES WAGER OATH</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
               {(['standard', 'blood', 'executioner'] as const).map((wId) => {
@@ -900,7 +900,7 @@ function StationPanel() {
                       width: '100%', padding: '6px 4px', fontSize: 10,
                       borderColor: active ? '#ffc95c' : '#4d3f66',
                       color: active ? '#ffc95c' : '#cfc6e8',
-                      background: active ? '#1e1633' : '#0b0816',
+                      background: active ? '#3d4464' : '#2e344b',
                     }}
                     onClick={() => g.setActiveWager(wId)}
                   >
@@ -931,7 +931,7 @@ function StationPanel() {
                   key={card.id}
                   style={{
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
-                    padding: '10px 12px', background: '#07050e',
+                    padding: '10px 12px', background: '#2e344b',
                     border: `1px solid ${card.tier === 4 ? '#ff4fd8' : '#c99b43'}`,
                   }}
                 >
@@ -964,7 +964,7 @@ function StationPanel() {
             if (!rival) return null;
             const cyberKeys = Object.entries(rival.cyberLimbs).filter(([, on]) => on).map(([k]) => k.toUpperCase());
             return (
-              <div style={{ padding: '10px 12px', background: '#0e0717', border: `1px solid ${rival.color}`, display: 'grid', gap: 6, textAlign: 'left' }}>
+              <div style={{ padding: '10px 12px', background: '#38304d', border: `1px solid ${rival.color}`, display: 'grid', gap: 6, textAlign: 'left' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
                   <span style={{ color: rival.color, fontWeight: 700, letterSpacing: '.14em' }}>
                     NEMESIS RIVAL · {rival.name}
@@ -1001,7 +1001,7 @@ function StationPanel() {
   return (
     <div className="panel clickable">
       <div className="ps1-box" style={{ display: 'grid', gap: 14, width: 'min(640px, 92vw)', maxHeight: '86vh', overflowY: 'auto', justifyItems: 'center' }}>
-        <h1 style={{ color: headingColor, fontSize: 26, textShadow: `2px 2px 0 #05030a, 0 0 18px ${headingColor}77` }}>{headingLabel}</h1>
+        <h1 style={{ color: headingColor, fontSize: 26, textShadow: `2px 2px 0 #23283b, 0 0 18px ${headingColor}77` }}>{headingLabel}</h1>
         {body[g.panel]}
         <p style={{ opacity: 0.55, fontSize: 11 }}>[ESC] to close</p>
       </div>
@@ -1177,7 +1177,7 @@ function CalloutFlash() {
       style={{
         position: 'absolute', top: '24%', left: '50%', transform: 'translateX(-50%)',
         fontSize: 24, letterSpacing: '.26em', color: callout.color, fontWeight: 700,
-        textShadow: `2px 2px 0 #05030a, 0 0 18px ${callout.color}`, fontFamily: 'Menlo, "SF Mono", monospace',
+        textShadow: `2px 2px 0 #23283b, 0 0 18px ${callout.color}`, fontFamily: 'Menlo, "SF Mono", monospace',
         whiteSpace: 'nowrap',
       }}
     >
@@ -1201,7 +1201,7 @@ function LimbDoll({ limbs, size = 56 }: { limbs: LimbHud; size?: number }) {
       width={Math.round((size * 44) / 64)}
       height={size}
       viewBox="0 0 44 64"
-      style={{ background: '#07050ee6', border: '2px solid #c99b4388', padding: 2, flexShrink: 0, boxShadow: '2px 2px 0 #040208' }}
+      style={{ background: 'rgba(44, 50, 72, 0.90)', border: '2px solid #cfa45c88', padding: 2, flexShrink: 0, boxShadow: '2px 2px 0 #222638' }}
     >
       {DOLL_SEGMENTS.map((seg) => {
         const l = limbs[seg.key];
@@ -1301,7 +1301,7 @@ function ArenaHud() {
               fontSize: 11, letterSpacing: '.12em', padding: '3px 8px',
               border: `1px solid ${a.lockedName ? '#3ff0ff88' : '#c99b4366'}`,
               color: a.lockedName ? '#3ff0ff' : '#cfc6e8aa',
-              background: '#0d0919cc',
+              background: 'rgba(44, 50, 72, 0.88)',
             }}
           >
             {a.lockedName ? `SHADOW-BOX LOCK · ${a.lockedName} [TAB]` : 'SHADOW-BOX STAGE [TAB TARGET]'}
@@ -1309,9 +1309,9 @@ function ArenaHud() {
           <div
             style={{
               fontSize: 11, letterSpacing: '.12em', padding: '3px 8px',
-              border: `1px solid ${flasks > 0 ? '#4dffa0' : '#4d3f66'}`,
-              color: flasks > 0 ? '#4dffa0' : '#8c81a8',
-              background: '#0d0919cc',
+              border: `1px solid ${flasks > 0 ? '#4dffa0' : '#685b86'}`,
+              color: flasks > 0 ? '#4dffa0' : '#a99dc4',
+              background: 'rgba(44, 50, 72, 0.88)',
             }}
           >
             [H] RESTORE ×{flasks}
@@ -1322,7 +1322,7 @@ function ArenaHud() {
               <div
                 style={{
                   fontSize: 10, padding: '3px 7px', border: `1px solid ${sb.color}99`,
-                  color: sb.color, background: '#0d0919cc',
+                  color: sb.color, background: 'rgba(44, 50, 72, 0.88)',
                 }}
               >
                 {sb.label} ({winStreak}W)
@@ -1332,19 +1332,19 @@ function ArenaHud() {
         </div>
 
         {a.combo >= 2 && (
-          <div style={{ fontSize: 18, letterSpacing: '.25em', color: '#ffc95c', textShadow: '2px 2px 0 #05030a, 0 0 12px #ffc95caa' }}>
+          <div style={{ fontSize: 18, letterSpacing: '.25em', color: '#ffc95c', textShadow: '2px 2px 0 #23283b, 0 0 12px #ffc95caa' }}>
             {a.combo} HIT
           </div>
         )}
         <BoonList ids={a.boons} />
       </div>
 
-      <div style={{ position: 'absolute', top: 52, left: '50%', transform: 'translateX(-50%)', display: 'grid', gap: 8, justifyItems: 'center' }}>
+      <div style={{ position: 'absolute', top: 52, right: 20, display: 'grid', gap: 8, justifyItems: 'end' }}>
         {a.enemies.filter((e) => e.hp > 0).map((e) => (
           <div key={e.id} className="ps1-box" style={{ padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ display: 'grid', gap: 4, justifyItems: 'center' }}>
-              <div style={{ letterSpacing: '.22em', fontSize: 12, color: '#ff6b6b' }}>{e.name} · {e.styleName}</div>
-              <Bar v={e.hp} max={e.max} color="#ff6b6b" w={210} />
+            <div style={{ display: 'grid', gap: 4, justifyItems: 'end' }}>
+              <div style={{ letterSpacing: '.16em', fontSize: 11, color: '#ff6b6b' }}>{e.name} · {e.styleName}</div>
+              <Bar v={e.hp} max={e.max} color="#ff6b6b" w={185} />
             </div>
             <LimbDoll limbs={e.limbs} size={44} />
           </div>
@@ -1370,7 +1370,7 @@ function ArenaHud() {
         <div
           className="ps1-box"
           style={{
-            position: 'absolute', top: 112, left: '50%', transform: 'translateX(-50%)',
+            position: 'absolute', top: 132, left: '50%', transform: 'translateX(-50%)',
             padding: '4px 14px', fontSize: 11, letterSpacing: '.14em',
             borderColor: a.armed ? '#3ff0ff88' : '#ff4fd8',
             color: '#e9e6ff', whiteSpace: 'nowrap', display: 'flex', gap: 12, alignItems: 'center',
@@ -1393,7 +1393,7 @@ function ArenaHud() {
           style={{
             position: 'absolute', bottom: 84, left: '50%', transform: 'translateX(-50%)',
             padding: '7px 18px', borderColor: '#ffc95c',
-            background: '#22060ee6', color: '#ffc95c',
+            background: 'rgba(79, 44, 60, 0.92)', color: '#ffc95c',
             fontSize: 14, fontWeight: 700, letterSpacing: '.2em',
             textShadow: '0 0 10px #ff3b5c',
           }}
@@ -1421,7 +1421,7 @@ function ArenaHud() {
       {ended && (
         <div className="panel clickable">
           <div className="ps1-box" style={{ display: 'grid', gap: 12, justifyItems: 'center', minWidth: 380 }}>
-            <h1 style={a.phase === 'defeat' ? { color: '#ff4f6d', textShadow: '2px 2px 0 #05030a, 0 0 20px #ff4f6d88' } : undefined}>
+            <h1 style={a.phase === 'defeat' ? { color: '#ff4f6d', textShadow: '2px 2px 0 #23283b, 0 0 20px #ff4f6d88' } : undefined}>
               {spectatorBout
                 ? (a.phase === 'victory' ? 'EXHIBITION WAGER WON!' : 'EXHIBITION WAGER LOST')
                 : a.phase === 'champion' ? 'ROOT ACCESS SECURED' : a.phase === 'victory' ? 'PROCESS RETAINED' : 'DE-REZZED ON THE GRID'}
@@ -1449,7 +1449,7 @@ function ArenaHud() {
                   </div>
                 )}
                 {(streakPotCycles > 0 || streakPotShards > 0) && (
-                  <div style={{ padding: '6px 10px', background: '#171026', border: '1px solid #ffd866', color: '#ffd866', fontSize: 11 }}>
+                  <div style={{ padding: '6px 10px', background: '#383252', border: '1px solid #ffd866', color: '#ffd866', fontSize: 11 }}>
                     UNBANKED STREAK POT ({streakCount} ROUNDS): {streakPotCycles}C + {streakPotShards} SHARDS
                   </div>
                 )}
@@ -1651,8 +1651,8 @@ function CharacterCreatorIntro() {
           display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', zIndex: 35,
         }}
       >
-        <button className="clickable btn" style={{ padding: '5px 10px', fontSize: 10 }} onClick={() => g.rotateAtelier(-0.6)}>◀ ROTATE</button>
-        <button className="clickable btn" style={{ padding: '5px 10px', fontSize: 10 }} onClick={() => g.rotateAtelier(0.6)}>ROTATE ▶</button>
+        <button className="clickable btn" style={{ padding: '5px 10px', fontSize: 10 }} onClick={() => g.rotateAtelier(-Math.PI / 4)}>◀ ROTATE</button>
+        <button className="clickable btn" style={{ padding: '5px 10px', fontSize: 10 }} onClick={() => g.rotateAtelier(Math.PI / 4)}>ROTATE ▶</button>
         <button
           className="clickable btn"
           style={{
@@ -1695,12 +1695,12 @@ function CharacterCreatorIntro() {
                 CHARACTER CREATION
               </h2>
             </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: draft.corruptedShell ? '#4dffa0' : '#ffc95c', letterSpacing: '.08em' }}>
+            <div style={{ textAlign: 'right', minWidth: 0, flexShrink: 1 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: draft.corruptedShell ? '#4dffa0' : '#ffc95c', letterSpacing: '.06em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {fullHandle}
               </div>
-              <div style={{ fontSize: 9, color: '#cfc6e8' }}>
-                {speciesDef.fileType} FILE · {raceDef.name} · {CLASS_PRESETS.find((p) => p.id === draft.presetId)?.name}
+              <div style={{ fontSize: 8.5, color: '#cfc6e8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {speciesDef.fileType} · {raceDef.name} · {CLASS_PRESETS.find((p) => p.id === draft.presetId)?.name}
               </div>
             </div>
           </div>
@@ -1719,7 +1719,7 @@ function CharacterCreatorIntro() {
                 padding: '7px 3px', fontSize: 9.5, letterSpacing: '.06em', width: '100%',
                 borderColor: tab === t.id ? t.color : '#4d3f66',
                 color: tab === t.id ? t.color : '#cfc6e8',
-                background: tab === t.id ? '#1c1530' : '#090713',
+                background: tab === t.id ? '#3d4464' : '#2e344b',
               }}
               onClick={() => switchTab(t.id)}
             >
@@ -1745,7 +1745,7 @@ function CharacterCreatorIntro() {
                       style={{
                         textAlign: 'left', padding: '7px 9px',
                         borderColor: sel ? sp.accent : '#4d3f66',
-                        background: sel ? '#18132b' : '#0a0714',
+                        background: sel ? '#3d4464' : '#2e344b',
                         display: 'grid', gap: 2,
                       }}
                       onClick={() => selectSpecies(sp.id)}
@@ -1765,7 +1765,7 @@ function CharacterCreatorIntro() {
               </div>
 
               {/* Selected File Type Spotlight Card */}
-              <div style={{ padding: '8px 10px', background: '#07050e', border: `1px solid ${speciesDef.accent}88`, display: 'grid', gap: 4 }}>
+              <div style={{ padding: '8px 10px', background: '#2e344b', border: `1px solid ${speciesDef.accent}88`, display: 'grid', gap: 4 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                   <span style={{ fontSize: 11, fontWeight: 700, color: speciesDef.accent }}>
                     {speciesDef.fileType} ARCHITECTURE
@@ -1779,7 +1779,7 @@ function CharacterCreatorIntro() {
 
               {/* .DLL: 4 Selectable Horn Arrays */}
               {draft.species === 'demon' && (
-                <div style={{ padding: '8px 10px', background: '#160b1d', border: '1px solid #ff48b0', display: 'grid', gap: 6 }}>
+                <div style={{ padding: '8px 10px', background: '#3b2b49', border: '1px solid #ff48b0', display: 'grid', gap: 6 }}>
                   <div style={{ fontSize: 10, fontWeight: 700, color: '#ff48b0', letterSpacing: '.1em' }}>
                     .DLL HORN ARRAY (4 SILHOUETTES)
                   </div>
@@ -1792,8 +1792,8 @@ function CharacterCreatorIntro() {
                           className="clickable btn"
                           style={{
                             textAlign: 'left', padding: '5px 8px', fontSize: 9.5,
-                            borderColor: sel ? '#ff48b0' : '#4d3f66',
-                            background: sel ? '#2a1235' : '#0b0714',
+                            borderColor: sel ? '#ff48b0' : '#685b86',
+                            background: sel ? '#493656' : '#2e344b',
                             color: sel ? '#ff85e2' : '#cfc6e8',
                           }}
                           onClick={() => updateDraft({ demonHorns: hs.id as DemonHornStyle })}
@@ -1809,7 +1809,7 @@ function CharacterCreatorIntro() {
 
               {/* .PNG: Continuous Slim <-> Heavy Build Morph Slider + Presets */}
               {draft.species === 'elf' && (
-                <div style={{ padding: '8px 10px', background: '#0b1810', border: '1px solid #8cf05a', display: 'grid', gap: 6 }}>
+                <div style={{ padding: '8px 10px', background: '#2b3e38', border: '1px solid #8cf05a', display: 'grid', gap: 6 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: 10, fontWeight: 700, color: '#8cf05a', letterSpacing: '.1em' }}>
                       .PNG BUILD MORPH (SLIM ↔ HEAVY)
@@ -1868,7 +1868,7 @@ function CharacterCreatorIntro() {
                       style={{
                         textAlign: 'left', padding: '6px 8px',
                         borderColor: sel ? r.primary : '#4d3f66',
-                        background: sel ? '#18132b' : '#0a0714',
+                        background: sel ? '#3d4464' : '#2e344b',
                         display: 'grid', gap: 1,
                       }}
                       onClick={() => updateDraft({ race: r.id })}
@@ -1887,7 +1887,7 @@ function CharacterCreatorIntro() {
                 style={{
                   width: '100%', textAlign: 'left', padding: '8px 10px',
                   borderColor: draft.corruptedShell ? '#4dffa0' : '#4d3f66',
-                  background: draft.corruptedShell ? '#0e241b' : '#0a0714',
+                  background: draft.corruptedShell ? '#2d4a46' : '#2e344b',
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                 }}
                 onClick={() => updateDraft({ corruptedShell: !draft.corruptedShell })}
@@ -1918,7 +1918,7 @@ function CharacterCreatorIntro() {
                     maxLength={16}
                     onChange={(e) => updateDraft({ handleBase: e.target.value })}
                     style={{
-                      flex: 1, padding: '6px 9px', background: '#07050e', color: '#e9e6ff',
+                      flex: 1, padding: '6px 9px', background: '#2e344b', color: '#e9e6ff',
                       border: '1px solid #3ff0ff', fontFamily: 'inherit', fontSize: 12,
                     }}
                     placeholder="ENTER HANDLE"
@@ -1948,7 +1948,7 @@ function CharacterCreatorIntro() {
                         style={{
                           padding: '6px 7px', fontSize: 9, textAlign: 'left',
                           borderColor: sel ? '#ff4fd8' : '#4d3f66',
-                          background: sel ? '#261233' : '#0a0714',
+                          background: sel ? '#493656' : '#2e344b',
                           color: sel ? '#ff85e2' : '#cfc6e8',
                         }}
                         onClick={() => updateDraft({ facePreset: fp.id, helmId: 'none' })}
@@ -1971,7 +1971,7 @@ function CharacterCreatorIntro() {
                       style={{
                         padding: '5px 6px', fontSize: 9,
                         borderColor: draft.hairKind === hs.id ? '#ffc95c' : '#4d3f66',
-                        background: draft.hairKind === hs.id ? '#241b0c' : '#0a0714',
+                        background: draft.hairKind === hs.id ? '#4c4034' : '#2e344b',
                         color: draft.hairKind === hs.id ? '#ffc95c' : '#cfc6e8',
                       }}
                       onClick={() => updateDraft({ hairKind: hs.id, helmId: 'none' })}
@@ -2063,7 +2063,7 @@ function CharacterCreatorIntro() {
           {tab === 'clothes' && (
             <div style={{ display: 'grid', gap: 9 }}>
               {/* Top Garment + Dye */}
-              <div style={{ padding: '7px 9px', background: '#07050e', border: '1px solid #3d335c', display: 'grid', gap: 6 }}>
+              <div style={{ padding: '7px 9px', background: '#2e344b', border: '1px solid #564c78', display: 'grid', gap: 6 }}>
                 <div style={{ fontSize: 9.5, color: '#a78bfa', fontWeight: 700, letterSpacing: '.08em' }}>TOP LAYER &amp; DYE</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
                   {TOP_STYLES.map((tp) => (
@@ -2075,7 +2075,7 @@ function CharacterCreatorIntro() {
                         padding: '5px 6px', fontSize: 9,
                         borderColor: draft.topStyle === tp.id ? '#a78bfa' : '#4d3f66',
                         color: draft.topStyle === tp.id ? '#d8c8ff' : '#cfc6e8',
-                        background: draft.topStyle === tp.id ? '#1f1638' : '#0a0714',
+                        background: draft.topStyle === tp.id ? '#3d4464' : '#2e344b',
                       }}
                       onClick={() => updateDraft({ topStyle: tp.id })}
                     >
@@ -2103,7 +2103,7 @@ function CharacterCreatorIntro() {
               </div>
 
               {/* Bottoms + Color */}
-              <div style={{ padding: '7px 9px', background: '#07050e', border: '1px solid #3d335c', display: 'grid', gap: 6 }}>
+              <div style={{ padding: '7px 9px', background: '#2e344b', border: '1px solid #564c78', display: 'grid', gap: 6 }}>
                 <div style={{ fontSize: 9.5, color: '#4dffa0', fontWeight: 700, letterSpacing: '.08em' }}>BOTTOMS &amp; COLOR</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                   {BOTTOM_STYLES.map((bt) => (
@@ -2135,7 +2135,7 @@ function CharacterCreatorIntro() {
               </div>
 
               {/* Footwear + Color */}
-              <div style={{ padding: '7px 9px', background: '#07050e', border: '1px solid #3d335c', display: 'grid', gap: 6 }}>
+              <div style={{ padding: '7px 9px', background: '#2e344b', border: '1px solid #564c78', display: 'grid', gap: 6 }}>
                 <div style={{ fontSize: 9.5, color: '#ffc95c', fontWeight: 700, letterSpacing: '.08em' }}>FOOTWEAR &amp; COLOR</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
                   {BOOT_STYLES.map((ft) => (
@@ -2246,7 +2246,7 @@ function CharacterCreatorIntro() {
                       style={{
                         textAlign: 'left', padding: '8px 10px',
                         borderColor: sel ? '#4dffa0' : '#4d3f66',
-                        background: sel ? '#11241c' : '#0a0714',
+                        background: sel ? '#2d4a46' : '#2e344b',
                         display: 'grid', gap: 3,
                       }}
                       onClick={() => selectPreset(pr.id)}
@@ -2265,7 +2265,7 @@ function CharacterCreatorIntro() {
                 const wDef = WEAPONS.find((w) => w.id === chosen.weaponId);
                 const oDef = OFFHANDS.find((o) => o.id === chosen.offhandId);
                 return (
-                  <div style={{ padding: '9px 11px', background: '#07050e', border: '1px solid #4dffa066', display: 'grid', gap: 4, fontSize: 10 }}>
+                  <div style={{ padding: '9px 11px', background: '#2e344b', border: '1px solid #4dffa066', display: 'grid', gap: 4, fontSize: 10 }}>
                     <div style={{ color: '#4dffa0', fontWeight: 700, letterSpacing: '.1em' }}>
                       EQUIPPED LOADOUT · {chosen.style.toUpperCase()} STANCE
                     </div>
@@ -2307,7 +2307,7 @@ function CharacterCreatorIntro() {
             className="clickable btn"
             style={{
               padding: '9px 16px', fontSize: 11, fontWeight: 700, letterSpacing: '.1em',
-              borderColor: '#4dffa0', color: '#07140d', background: '#4dffa0',
+              borderColor: '#4dffa0', color: '#1f2b26', background: '#4dffa0',
             }}
             onClick={() => {
               sfx.restoreWave();
@@ -2356,7 +2356,7 @@ export function HUD() {
       <TopRightControls />
       {!showIntro && <TownStatusStrip />}
       {!showIntro && <StreetOverlays />}
-      {!showIntro && hint && !modalOpen && (
+      {scene === 'ludus' && !showIntro && hint && !modalOpen && (
         <div className="hint" style={{ borderColor: hint.color, color: hint.color }}>{hint.text}</div>
       )}
       {scene === 'ludus' && !showIntro && (

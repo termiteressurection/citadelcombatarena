@@ -1,7 +1,7 @@
 // Mindmap chamber palette — neon wireframe on an indigo void.
 // A curated neon family (cyan, magenta and gold anchor it). Glow is a reward for focus, never wallpaper.
 
-export const VOID = "#06050d";
+export const VOID = "#262b3d";
 export const INK = "#e9e6ff";
 
 type Rgb = readonly [number, number, number];

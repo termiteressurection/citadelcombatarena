@@ -73,7 +73,7 @@ export function Ps1Overlay() {
         style={{
           position: 'absolute',
           inset: 0,
-          boxShadow: 'inset 0 0 115px rgba(5, 4, 12, 0.42)',
+          boxShadow: 'inset 0 0 95px rgba(34, 39, 58, 0.26)',
         }}
       />
       {ps1Mode && (
@@ -83,7 +83,7 @@ export function Ps1Overlay() {
               position: 'absolute',
               inset: 0,
               background:
-                'repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(4, 2, 10, 0.22) 2px, rgba(4, 2, 10, 0.22) 3px)',
+                'repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(34, 39, 58, 0.14) 2px, rgba(34, 39, 58, 0.14) 3px)',
             }}
           />
           <div
@@ -91,7 +91,7 @@ export function Ps1Overlay() {
               position: 'absolute',
               inset: 0,
               boxShadow:
-                'inset 0 0 0 6px #07050c, inset 0 0 0 8px #2a2138, inset 0 0 90px rgba(0, 0, 0, 0.58)',
+                'inset 0 0 0 6px #282d42, inset 0 0 0 8px #4a5372, inset 0 0 70px rgba(32, 37, 56, 0.34)',
             }}
           />
         </>

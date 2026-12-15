@@ -58,7 +58,7 @@ export const WeaponMesh = forwardRef<WeaponMeshHandle, {
     weaponTier = 1,
     ps1Snap = false,
     curved = true,
-    outlineWidth = 0.013,
+    outlineWidth = 0.0095,
     staticHeat = 0,
   },
   ref,
@@ -122,7 +122,7 @@ export const WeaponMesh = forwardRef<WeaponMeshHandle, {
       opacity: 0.9,
     });
     const outline = makeInkOutlineMaterial({
-      color: '#080612',
+      color: '#36334c',
       width: outlineWidth,
       ps1Snap,
       curved,
@@ -270,7 +270,7 @@ export const OffhandMesh = forwardRef<{ setDynamicState: (opts: { telegraph: num
     accentColor = '#ffc95c',
     ps1Snap = false,
     curved = true,
-    outlineWidth = 0.013,
+    outlineWidth = 0.0095,
   },
   ref,
 ) {
@@ -304,7 +304,7 @@ export const OffhandMesh = forwardRef<{ setDynamicState: (opts: { telegraph: num
       curved,
     });
     const outline = makeInkOutlineMaterial({
-      color: '#080612',
+      color: '#36334c',
       width: outlineWidth,
       ps1Snap,
       curved,

@@ -232,6 +232,27 @@ export function getArchGeos(): ArchGeoBundle {
   dummy.scale.set(1.0, 0.72, 1.0);
   dummy.updateMatrix();
   arcBodyPieces.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: '#f4f0e8', uvScale: [1.3, 2.6] });
+  // 3D projecting stone window sills along shaft faces (4 bays per side, 4 main stories)
+  for (let r = 0; r < 4; r++) {
+    const sy = 0.275 + r * 0.165;
+    for (let c = 0; c < 4; c++) {
+      const off = ((c + 0.5) / 4 - 0.5) * 0.84;
+      for (const sz of [-1, 1] as const) {
+        dummy.position.set(off, sy, sz * 0.514);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(0.15, 0.012, 0.026);
+        dummy.updateMatrix();
+        arcBodyPieces.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: '#f2ece2', uvScale: [0.2, 0.1] });
+      }
+      for (const sx of [-1, 1] as const) {
+        dummy.position.set(sx * 0.514, sy, off);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(0.026, 0.012, 0.15);
+        dummy.updateMatrix();
+        arcBodyPieces.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: '#f2ece2', uvScale: [0.2, 0.1] });
+      }
+    }
+  }
   // Stone cornice belt ledges along shaft
   for (const cy of [0.44, 0.68, 0.92]) {
     dummy.position.set(0, cy, 0);
@@ -301,6 +322,30 @@ export function getArchGeos(): ArchGeoBundle {
   dummy.scale.set(1.32, 0.5, 1.1);
   dummy.updateMatrix();
   tenBodyPieces.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: '#f2ece2', uvScale: [1.4, 2.0] });
+  // 3D projecting apartment window sills & lintels on front/back & side facades
+  for (let r = 0; r < 4; r++) {
+    const sy = 0.25 + r * 0.102;
+    for (let c = 0; c < 4; c++) {
+      const ox = ((c + 0.5) / 4 - 0.5) * 1.32 * 0.84;
+      for (const sz of [-1, 1] as const) {
+        dummy.position.set(ox, sy, sz * 0.562);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(0.20, 0.012, 0.026);
+        dummy.updateMatrix();
+        tenBodyPieces.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: '#f2ece2', uvScale: [0.2, 0.1] });
+      }
+    }
+    for (let c = 0; c < 3; c++) {
+      const oz = ((c + 0.5) / 3 - 0.5) * 1.1 * 0.84;
+      for (const sx of [-1, 1] as const) {
+        dummy.position.set(sx * 0.672, sy, oz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(0.026, 0.012, 0.21);
+        dummy.updateMatrix();
+        tenBodyPieces.push({ geo: unitBox, matrix: dummy.matrix.clone(), color: '#f2ece2', uvScale: [0.2, 0.1] });
+      }
+    }
+  }
   // Belt cornice ledges (lower + upper parapet)
   for (const cy of [0.19, 0.685]) {
     dummy.position.set(0, cy, 0);
@@ -460,10 +505,17 @@ export interface PlacedBuilding {
 }
 
 const STYLE_BUILDING_PALETTES: Record<'cache' | 'capital' | 'satellite', readonly string[]> = {
-  cache: ['#d8825e', '#d9c094', '#c8bfb0', '#b86352', '#ded6c6', '#d4a262', '#9ea98e', '#b89f8a'],
+  cache: ['#d48868', '#dab67e', '#92aa9a', '#b690a8', '#ded6c6', '#cf9c66', '#c27a6c', '#9ea6b8'],
   capital: ['#dcd4c4', '#d9cbb2', '#cc7d5c', '#c8a472', '#b8b2a8', '#bd8c98'],
   satellite: ['#d47f5a', '#dac49c', '#dfd8ca', '#c47852', '#cfc8ba', '#d6ae72'],
 };
+
+const CACHE_QUADRANT_WALL_PALETTES = {
+  sw: ['#d48868', '#c67862', '#dab67e', '#cf9c66'], // Stack Forge: terracotta & weathered ochre
+  nw: ['#ded6c6', '#d4c8b2', '#b690a8', '#c6b49e'], // Vault Bazaar: warm sandstone & dusty plum
+  se: ['#b690a8', '#c88e96', '#d8c8bc', '#a88cb0'], // Neon Promenade: dusty plum & rose-cream
+  ne: ['#92aa9a', '#a8b89e', '#dab67e', '#b4bcc2'], // Swap-Alleys: sage-slate & ochre-stone
+} as const;
 
 export const CACHE_CITY_QUARTER_OBELISKS: readonly { x: number; z: number; r: number }[] = [
   { x: -42, z: 40, r: 1.45 },
@@ -576,7 +628,15 @@ export function computeDenseCityBuildings({
               : i % 2 === 0 ? '#4dffa0' : '#2ee6c5' // NE: Swap-Alleys (Scratch-Kin)
         : palette[i % palette.length];
 
-    const wallPalette = STYLE_BUILDING_PALETTES[style];
+    const wallPalette = style === 'cache'
+      ? (dx < 0 && dz >= 0
+          ? CACHE_QUADRANT_WALL_PALETTES.sw
+          : dx < 0 && dz < 0
+            ? CACHE_QUADRANT_WALL_PALETTES.nw
+            : dx >= 0 && dz >= 0
+              ? CACHE_QUADRANT_WALL_PALETTES.se
+              : CACHE_QUADRANT_WALL_PALETTES.ne)
+      : STYLE_BUILDING_PALETTES[style];
     const wallCol = wallPalette[(out.length + Math.floor(r1 * wallPalette.length)) % wallPalette.length];
 
     out.push({
@@ -684,22 +744,22 @@ export function DenseCityDistrict({
         color: wallTint,
         vertexColors: true,
         map: cloneTex(getPs1Texture('building_tower'), 1, 1),
-        emissive: '#2c251e',
-        emissiveIntensity: 0.22,
+        emissive: '#3a342e',
+        emissiveIntensity: 0.24,
       }),
       t: makePs1Material({
         color: wallTint,
         vertexColors: true,
         map: cloneTex(getPs1Texture('building_tenement'), 1, 1),
-        emissive: '#2c251e',
-        emissiveIntensity: 0.22,
+        emissive: '#3a342e',
+        emissiveIntensity: 0.24,
       }),
       s: makePs1Material({
         color: wallTint,
         vertexColors: true,
         map: cloneTex(getPs1Texture('building_spire'), 1, 1),
-        emissive: '#2c251e',
-        emissiveIntensity: 0.22,
+        emissive: '#3a342e',
+        emissiveIntensity: 0.24,
       }),
     }),
     [wallTint],
@@ -721,7 +781,7 @@ export function DenseCityDistrict({
     [],
   );
   const ringRoadMat = useMemo(
-    () => patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#3e4454' })),
+    () => patchCurvedMaterial(new THREE.MeshBasicMaterial({ color: '#586178' })),
     [],
   );
   const ringBorderMat = useMemo(

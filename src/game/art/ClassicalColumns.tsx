@@ -24,9 +24,9 @@ function getColumnMats() {
     const stoneTex = cloneTex(getPs1Texture('marble_silicon'), 2, 4);
     const bronzeTex = cloneTex(getPs1Texture('armor_plate'), 2, 1);
     sharedMats = {
-      stone: makeRelicMaterial({ color: '#d4dff5', map: stoneTex, matcap: 'obsidian', matcapStrength: 0.42, emissive: '#0d1a33', emissiveIntensity: 0.24 }),
-      stoneAccent: makeRelicMaterial({ color: '#2b3458', map: stoneTex, matcap: 'obsidian', matcapStrength: 0.55, emissive: '#091224', emissiveIntensity: 0.2 }),
-      bronze: makeRelicMaterial({ color: '#ffd87a', map: bronzeTex, matcap: 'gold', matcapStrength: 0.82, emissive: '#6e470c', emissiveIntensity: 0.25 }),
+      stone: makeRelicMaterial({ color: '#eae2d4', map: stoneTex, matcap: 'obsidian', matcapStrength: 0.26, emissive: '#34323e', emissiveIntensity: 0.28 }),
+      stoneAccent: makeRelicMaterial({ color: '#5c6888', map: stoneTex, matcap: 'obsidian', matcapStrength: 0.36, emissive: '#2e364c', emissiveIntensity: 0.24 }),
+      bronze: makeRelicMaterial({ color: '#edd08a', map: bronzeTex, matcap: 'gold', matcapStrength: 0.72, emissive: '#6e4c1a', emissiveIntensity: 0.24 }),
     };
   }
   return sharedMats;
